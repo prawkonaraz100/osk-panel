@@ -28,6 +28,8 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Throwable;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -88,5 +90,24 @@ return Application::configure(basePath: dirname(__DIR__))
                     'request_id' => (string) $request->attributes->get('request_id'),
                 ],
             ], $exception->httpStatus);
+        });
+
+        // Route middleware may not observe every exception raised by earlier
+        // framework middleware. Keep the public API error envelope consistent
+        // at the final exception boundary without exposing internal details.
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $requestId = (string) ($request->attributes->get('request_id') ?: Str::uuid7());
+
+            return response()->json([
+                'error' => [
+                    'code' => 'INTERNAL_ERROR',
+                    'message' => 'Unexpected server error.',
+                    'request_id' => $requestId,
+                ],
+            ], 500)->header('X-Request-Id', $requestId);
         });
     })->create();
