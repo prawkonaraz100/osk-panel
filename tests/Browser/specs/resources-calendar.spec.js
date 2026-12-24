@@ -8189,7 +8189,7 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
     await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
     const writesBeforeConfirm = []
     const observeWrites = request => {
-      if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/' + first.id)) writesBeforeConfirm.push(request)
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writesBeforeConfirm.push(request)
     }
     timezonePage.on('request', observeWrites)
     expect(writesBeforeConfirm).toHaveLength(0)
