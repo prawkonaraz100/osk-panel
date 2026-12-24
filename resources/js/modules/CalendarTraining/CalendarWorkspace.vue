@@ -1968,6 +1968,7 @@ function dropLessonAtAvailability(
     time: formatTime(slot.starts_at),
     ...(resource.kind === 'instructor' ? { instructorId: resource.id } : { vehicleId: resource.id }),
   }
+  if (!buildDateTime(target.date, target.time)) return
   openLessonEditor(item, target)
 }
 
