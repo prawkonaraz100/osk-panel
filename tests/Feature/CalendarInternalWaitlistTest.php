@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService;
+use App\Modules\CalendarTraining\CalendarWaitlistRetentionService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
@@ -475,6 +476,60 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/calendar/waitlist')
             ->assertForbidden();
+    }
+
+    public function test_waitlist_legal_hold_requires_both_scoped_grants_and_cannot_cross_tenant(): void
+    {
+        $fixture = $this->fixture();
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent([
+                'student_id' => $fixture['student']['id'],
+                'note' => 'Dane objęte kontrolą retencji',
+            ]))->assertCreated()->json();
+
+        foreach (['calendar.manage.organization', 'students.view'] as $permission) {
+            DB::table('membership_permissions')
+                ->where('membership_id', $fixture['actor']['membership_id'])
+                ->where('permission_code', $permission)
+                ->update(['granted' => false]);
+
+            $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/retention-hold', [
+                    'reason' => 'Kontrola uprawnień retencji',
+                ])->assertForbidden();
+            $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->deleteJson('/api/v1/calendar/waitlist/'.$entry['id'].'/retention-hold')
+                ->assertForbidden();
+
+            FoundationSchema::grant($fixture['actor']['membership_id'], $permission, ['organization']);
+        }
+
+        $foreignActor = FoundationSchema::actor();
+        try {
+            app(CalendarWaitlistRetentionService::class)->setLegalHold(
+                $foreignActor['organization_id'],
+                $entry['id'],
+                $foreignActor['membership_id'],
+                true,
+                'Próba przekroczenia granicy organizacji',
+            );
+            $this->fail('A membership from another organization must not place a hold on this entry.');
+        } catch (\LogicException $exception) {
+            $this->assertSame(
+                'Waitlist entry is not available in the requested organization.',
+                $exception->getMessage(),
+            );
+        }
+
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entry['id'],
+            'retention_legal_hold' => false,
+            'note' => 'Dane objęte kontrolą retencji',
+        ]);
+        $this->assertSame(0, DB::table('calendar_waitlist_events')
+            ->where('waitlist_entry_id', $entry['id'])
+            ->whereIn('event_type', ['retention_hold_placed', 'retention_hold_released'])
+            ->count());
     }
 
     public function test_offered_slot_version_change_blocks_acceptance_and_keeps_entry_offered(): void
