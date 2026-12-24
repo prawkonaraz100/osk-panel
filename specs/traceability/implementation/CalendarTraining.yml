@@ -1191,3 +1191,13 @@ changed_scope:
     authority: consent evidence is physically separate from student reference/note; waitlist entries and audit events are never physically deleted; contact, consent and audit evidence have separate 30-day/36-month clocks with one-way redaction; no automatic retention schedule
     acceptance_test: CalendarInternalWaitlistTest covers 30-day boundary, active course relationship, contact/evidence separation, 36-month boundary, legal hold place/release audit, idempotency, and concurrent expiry/acceptance; RetentionExecutorContractTest and PrivacyRetentionPolicyTest cover class allowlist and clocks
     status: IN_PROGRESS
+
+  - evidence: docs/601-calendar-free-window-search.md + docs/602-calendar-free-window-search-operator.md + app/Modules/CalendarTraining/FreeDrivingLessonWindowSearchService.php + tests/Feature/CalendarFreeDrivingWindowSearchTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office searches OSK-local candidate driving lesson windows generated from instructor weekly templates, bounded to 90 days and supported durations, excluding overlapping instructor/resource/student claims and instructor absences; suggestions are read-only and normal scheduling revalidates claims
+    domain_data: organization_settings.instructor_weekly_templates + organization_settings.instructor_absences + calendar_resource_claims + tenant staff_profiles, vehicles, locations and students; no new persistence
+    api_use_case: GET /api/v1/calendar/free-driving-windows (calendar.free_windows.search)
+    permission: existing calendar.view visibility scopes; no new permission or grant; tenant and assigned resource/student scope enforced
+    ui: CalendarWorkspace opens FreeDrivingWindowSearchPanel; results are explicitly marked as suggestions and never trigger a booking or schedule mutation
+    authority: organization IANA timezone; UTC instants; half-open overlap predicates; ambiguous/nonexistent local wall-clock endpoints fail closed; maximum 100 ordered results with truncation metadata; subsequent write command remains authoritative
+    acceptance_test: PostgreSQL feature tests cover claim exclusion, read-only persistence boundary, supported duration and 90-day range validation; Chromium verifies template projection, filters and that a newly inserted claim disappears from the next search; existing scheduling commands retain transactional conflict enforcement
+    status: IN_PROGRESS
