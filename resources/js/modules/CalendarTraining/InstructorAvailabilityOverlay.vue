@@ -139,6 +139,10 @@ watch(
 .overlay-actions button { min-height: 36px; }
 .overlay-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .overlay-day { display: flex; min-width: 0; min-height: 48px; flex-direction: column; gap: 3px; padding: 5px; border-radius: 5px; background: #f8fafc; font-size: 10px; }
+/* The overlay is a read-only visual projection above the weekly lanes.
+   Let native drag hit-testing pass through it to the real day/slot targets. */
+.overlay-days,
+.overlay-days * { pointer-events: none; }
 .overlay-day > strong { color: #374151; }
 .overlay-availability { padding: 2px 3px; border-left: 3px solid #16835d; background: #eaf6f0; color: #14583f; overflow-wrap: anywhere; }
 .overlay-absence { padding: 2px 3px; border-left: 3px solid #b45309; background: #fff2df; color: #854d0e; overflow-wrap: anywhere; }
