@@ -9438,8 +9438,8 @@ test('weekly dispatch assigns an unassigned vehicle from the queue through a con
     await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
     expect((await loaded).status()).toBe(200)
 
+    await timezonePage.setViewportSize({ width: 2560, height: 2400 })
     const board = timezonePage.getByTestId('calendar-weekly-dispatch')
-    await board.getByTestId('weekly-dispatch-vehicles-switch').click()
     const vehicleDay = board.locator('#weekly-vehicles-group .weekly-dispatch-resource[data-resource-id="' + fixture.vehicle.id + '"] [data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-15"]')
     const vehicleWindows = vehicleDay.getByTestId('weekly-dispatch-vehicle-availability')
     await expect(vehicleDay).toBeVisible()
