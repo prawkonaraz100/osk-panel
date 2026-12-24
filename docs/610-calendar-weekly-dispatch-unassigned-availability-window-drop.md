@@ -2,18 +2,23 @@
 
 ## Luka operacyjna
 
-Tygodniowa dyspozytornia ma kolejkę zaplanowanych jazd bez instruktora lub pojazdu oraz obsługuje przeciąganie jazd na opublikowane okna dostępności. Brakuje pełnego dowodu i instrukcji dla połączenia obu przepływów: operator powinien móc zabrać jazdę z kolejki braków, wskazać konkretne okno brakującego zasobu i zakończyć przydział w istniejącym edytorze bez przepisywania terminu.
+Tygodniowa dyspozytornia ma kolejkę zaplanowanych jazd z niepełnym przydziałem zasobów. Operator powinien móc zabrać jazdę z kolejki braków, wskazać konkretne opublikowane okno brakującego pojazdu i zakończyć przydział w istniejącym edytorze bez przepisywania terminu.
+
+## Ograniczenie modelu danych
+
+Aktualny kontrakt `training_sessions` ma `instructor_id NOT NULL`, a endpoint tworzenia formalnej jazdy wymaga instruktora. Formularz UI dodatkowo odrzuca zapis jazdy bez kursanta lub instruktora przed wysłaniem żądania. Dlatego poprawnym, osiągalnym stanem niepełnego przydziału w obecnym modelu jest zaplanowana jazda bez pojazdu. Nie wolno tworzyć fikcyjnej jazdy bez instruktora ani czekać na odpowiedź API, której UI celowo nie wysyła.
+
+Obsługa jazd bez instruktora wymagałaby osobnej, jawnie zatwierdzonej zmiany kontraktu i kontrolowanej migracji schematu; nie jest częścią tej pozycji i nie jest deklarowana jako wdrożona.
 
 ## Zachowanie
 
-- Zaplanowana jazda bez instruktora lub bez pojazdu jest dostępna w kolejce braków tygodniowej dyspozytorni.
-- Przeciągnięcie jazdy bez instruktora na konkretne opublikowane okno instruktora wypełnia instruktora i lokalny termin OSK.
-- Przeciągnięcie jazdy bez pojazdu na konkretne opublikowane okno pojazdu wypełnia pojazd i lokalny termin OSK.
-- Zasób, który był już przypisany, pozostaje zachowany. Gdy brakuje obu zasobów, operator może uzupełnić drugi w tym samym edytorze.
-- Okno musi obejmować pełny czas trwania jazdy; za krótkie lub nieprawidłowe okno nie otwiera edytora.
+- Zaplanowana jazda z instruktorem, ale bez pojazdu, jest dostępna w kolejce braków tygodniowej dyspozytorni.
+- Przeciągnięcie jej na konkretne opublikowane okno pojazdu ustawia pojazd i lokalny termin OSK, zachowując istniejącego instruktora.
+- Okno musi obejmować pełny czas trwania jazdy; za krótkie lub nieprawidłowe okno nie otwiera edytora i nie zmienia jazdy.
 - Drop otwiera istniejący edytor wersjonowanej jazdy. Nie wykonuje PATCH, nie zmienia wersji i nie rezerwuje okna.
-- Operator uzupełnia pozostałe wymagane dane, sprawdza istniejący preflight i jawnie potwierdza zapis.
+- Operator sprawdza istniejący preflight i jawnie potwierdza zapis.
 - Zapis używa istniejącego PATCH, If-Match/ETag i kanonicznej walidacji tenant, uprawnień, dokumentów, konfliktów i claims.
+- Po potwierdzonym zapisie projekcja dyspozytorni odświeża się i usuwa kompletnie przypisaną jazdę z kolejki.
 
 ## Integralność i granice
 
@@ -26,10 +31,11 @@ Tygodniowa dyspozytornia ma kolejkę zaplanowanych jazd bez instruktora lub poja
 
 ## Testy akceptacyjne
 
-- Chromium: jazda bez instruktora z kolejki braków przeciągnięta na opublikowane okno instruktora otrzymuje lokalny termin i instruktora, zachowując pojazd.
-- Chromium: jazda bez pojazdu z kolejki braków przeciągnięta na opublikowane okno pojazdu otrzymuje lokalny termin i pojazd, zachowując instruktora.
-- Chromium: żaden drop nie zapisuje przed jawnym potwierdzeniem; zapis używa aktualnego If-Match i zwiększa ETag.
-- Chromium: po zapisaniu pierwszej jazdy projekcja kolejki i dyspozytorni odzwierciedla nowy stan przed następną operacją.
+- Chromium: utworzenie jazdy bez pojazdu przez prawdziwy formularz, z zachowaniem wymaganego instruktora.
+- Chromium: przeciągnięcie na okno krótsze niż jazda nie otwiera edytora, nie wykonuje PATCH i pozostawia pozycję w kolejce.
+- Chromium: przeciągnięcie na właściwe okno ustawia lokalny termin i pojazd, zachowując instruktora.
+- Chromium: żaden drop nie zapisuje przed jawnym potwierdzeniem; zapis używa If-Match v1 i zwraca ETag v2.
+- Chromium: po zapisaniu projekcja kolejki i dyspozytorni odzwierciedla nowy stan, a pozycja znika z kolejki.
 - Istniejące testy PostgreSQL, preflight, tenant isolation, claims, dostępności, planowania i drag/drop pozostają aktywne.
 - Pełne Implementation CI oraz API Contract Gate muszą zakończyć się SUCCESS na identycznym finalnym SHA przed Ready/merge.
 
