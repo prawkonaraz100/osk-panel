@@ -8720,7 +8720,7 @@ test('free driving window search projects instructor template, excludes current 
   expect(beforeData.candidates[0]).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id, duration_minutes: 60, kind: 'suggested_free_window' })
 
   const created = await page.request.post('/api/v1/calendar/driving-lessons', {
-    headers: { 'Idempotency-Key': randomUUID() },
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
     data: {
       course_enrollment_id: fixture.courseId,
       starts_at: '2026-09-15T10:00:00+02:00',
