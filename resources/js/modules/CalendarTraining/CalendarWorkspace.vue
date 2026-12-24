@@ -1956,6 +1956,30 @@ function allowLessonDrop(event: DragEvent): void {
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
+function dropWeeklyDispatchResourceAtPosition(event: DragEvent, instructorId: string): void {
+  const resource = event.currentTarget
+  if (!(resource instanceof HTMLElement)) return
+  const daysContainer = resource.querySelector<HTMLElement>('.weekly-dispatch-days')
+  const bounds = daysContainer?.getBoundingClientRect()
+  if (!bounds || event.clientX < bounds.left || event.clientX > bounds.right
+    || event.clientY < bounds.top || event.clientY > bounds.bottom) return
+
+  const targetDay = Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+    .find(day => {
+      const rect = day.getBoundingClientRect()
+      return event.clientX >= rect.left && event.clientX <= rect.right
+        && event.clientY >= rect.top && event.clientY <= rect.bottom
+    })
+  const date = targetDay?.dataset.date
+  if (!date) return
+
+  // The resource lane remains a valid drop boundary when Chromium retargets
+  // the final drag event from a day cell to the containing resource article.
+  event.preventDefault()
+  event.stopPropagation()
+  dropLesson(event, date, instructorId)
+}
+
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
   const availabilityTarget = event.target instanceof Element
     ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
@@ -2133,14 +2157,14 @@ function cancelWeekTimelineRange(): void {
   weekTimelineRangeAnchor.value = null
 }
 
-function handleWeekTimelinePointerUp(event: PointerEvent, dayKey: string): void {
+function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey: string): void {
   const anchor = weekTimelineRangeAnchor.value
   if (!anchor) return
 
-  // Pointer capture retargets pointerup to the origin slot even for a normal
-  // click. Suppress the synthesized click only when release is not on that
-  // same free slot; otherwise the established single-slot click must open
-  // the editor normally.
+  // Pointer capture can retarget pointerup to the origin button. A matching
+  // mouseup listener is a second native-browser completion path for mouse
+  // input; whichever event arrives first consumes the anchor, so it cannot
+  // open the draft twice.
   const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
   suppressWeekTimelineSlotClick = !releaseSlot
     || Number(releaseSlot.dataset.elapsedMinutes) !== anchor.elapsedMinutes
@@ -2148,11 +2172,19 @@ function handleWeekTimelinePointerUp(event: PointerEvent, dayKey: string): void 
   finishWeekTimelineRange(event, dayKey)
 }
 
+function handleWeekTimelinePointerUp(event: PointerEvent, dayKey: string): void {
+  handleWeekTimelineRangeRelease(event, dayKey)
+}
+
+function handleWeekTimelineMouseUp(event: MouseEvent, dayKey: string): void {
+  handleWeekTimelineRangeRelease(event, dayKey)
+}
+
 function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: string): void {
   const anchor = weekTimelineRangeAnchor.value
   weekTimelineRangeAnchor.value = null
-  const pointerId = event instanceof PointerEvent ? event.pointerId : -1
-  if (!anchor || anchor.dayKey !== dayKey || anchor.pointerId !== pointerId) return
+  const pointerIdMatches = !(event instanceof PointerEvent) || anchor?.pointerId === event.pointerId
+  if (!anchor || anchor.dayKey !== dayKey || !pointerIdMatches) return
   // Resolve the release coordinate for mouse, touch and pen alike. Event
   // targets are not a reliable destination after pointer capture or overlay hit-testing.
   const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
@@ -3600,6 +3632,7 @@ function handleError(caught: unknown): void {
                 class="week-timeline-canvas"
                 :style="{ height: day.canvasHeight + 'px' }"
                 @pointerup.capture="handleWeekTimelinePointerUp($event, day.key)"
+                @mouseup.capture="handleWeekTimelineMouseUp($event, day.key)"
                 @pointercancel.capture="cancelWeekTimelineRange"
                 @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
@@ -4681,6 +4714,9 @@ function handleError(caught: unknown): void {
                 role="group"
                 :data-resource-id="person.id"
                 :aria-label="`Instruktor ${person.first_name} ${person.last_name}, ${person.workload.total} jazd, ${formatResourceWorkloadMinutes(person.workload.minutes)}`"
+                @dragenter.capture.prevent="allowLessonDrop"
+                @dragover.capture.prevent="allowLessonDrop"
+                @drop.capture="dropWeeklyDispatchResourceAtPosition($event, person.id)"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
