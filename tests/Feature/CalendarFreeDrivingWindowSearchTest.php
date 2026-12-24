@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarDrivingLessonService;
+use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
@@ -296,7 +297,7 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
     {
         $fixture = $this->fixture();
         $locationType = (string) DB::table('location_types')->where('active', true)->value('code');
-        $assignedLocation = app(\App\\Modules\\ResourcesCore\\LocationService::class)->create(
+        $assignedLocation = app(LocationService::class)->create(
             $fixture['actor']['session_id'],
             [
                 'type_code' => $locationType,
@@ -307,7 +308,7 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             ],
             (string) Str::uuid7(),
         );
-        $unassignedLocation = app(\App\\Modules\\ResourcesCore\\LocationService::class)->create(
+        $unassignedLocation = app(LocationService::class)->create(
             $fixture['actor']['session_id'],
             [
                 'type_code' => $locationType,
