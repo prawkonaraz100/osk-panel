@@ -1221,3 +1221,13 @@ changed_scope:
     authority: convert slot UTC instant using organizations IANA timezone; reject ambiguous local wall-clock targets and windows shorter than lesson duration; drop stops at the slot target rather than bubbling to the resource-lane fallback; no PATCH on drop; existing editor GET, preflight, If-Match/ETag and server conflict/document/tenant validation remain authoritative
     acceptance_test: Chromium verifies both instructor and vehicle slot handoffs, OSK-local prefill, preserved fields, too-short window rejection, unchanged lesson/version and zero PATCH before explicit save; explicit save uses existing versioned PATCH
     status: IMPLEMENTED
+
+  - evidence: docs/605-calendar-weekly-dispatch-vehicle-window-drop.md + specs/screens/calendar.yml#weekly_dispatch_vehicle_availability_window_drop + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office can drag a planned formal lesson onto a concrete published vehicle availability window in the weekly dispatch board and prepare the existing lesson editor at that window's organization-local start without re-entering the time
+    domain_data: existing calendar event projection and published availability slot projection; transient drop target only; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events + GET /api/v1/availability-slots + GET /api/v1/calendar/driving-lessons/{sessionId} followed only by explicit existing PATCH /api/v1/training-sessions/{sessionId}
+    permission: existing calendar.view and training_sessions.edit with current tenant/resource scopes; no new permission or grant
+    ui: weekly vehicle availability window is a keyboard-labelled native drop target; drop pre-fills vehicle and OSK-local slot start while preserving instructor and other lesson fields
+    authority: slot must cover the full elapsed lesson duration; UTC instant is converted using the active organization IANA timezone; drop stops propagation to the day-lane fallback; no PATCH on drop; existing editor GET, preflight, If-Match/ETag and server conflict/document/tenant validation remain authoritative
+    acceptance_test: Chromium Pacific/Auckland browser with Europe/Warsaw OSK verifies exact slot handoff, preserved instructor and vehicle, rejection of a too-short window, unchanged lesson until explicit save, and versioned PATCH only after confirmation; existing PostgreSQL claims and scheduling regressions remain active
+    status: IMPLEMENTED
