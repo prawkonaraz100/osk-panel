@@ -1544,10 +1544,22 @@ async function loadVehicleAvailability(): Promise<void> {
     vehicleAvailabilitySlots.value = result.data
       .filter((slot): slot is AvailabilitySlotResponse & { vehicle_id: string } => slot.status === 'available' && typeof slot.vehicle_id === 'string')
       .map(slot => ({ id: slot.id, vehicle_id: slot.vehicle_id, location_id: slot.location_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
+    if (view.value === 'weekly-dispatch') {
+      instructorAvailabilitySlots.value = result.data
+        .filter((slot): slot is AvailabilitySlotResponse & { instructor_id: string } => slot.status === 'available' && typeof slot.instructor_id === 'string')
+        .map(slot => ({ id: slot.id, instructor_id: slot.instructor_id, location_id: slot.location_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
+      instructorAvailabilityError.value = ''
+      instructorAvailabilityLoading.value = false
+    }
   } catch {
     if (sequence !== vehicleAvailabilitySequence) return
     vehicleAvailabilitySlots.value = []
     vehicleAvailabilityError.value = 'Nie udało się pobrać opublikowanych okien dostępności pojazdów.'
+    if (view.value === 'weekly-dispatch') {
+      instructorAvailabilitySlots.value = []
+      instructorAvailabilityError.value = 'Nie udało się pobrać opublikowanych okien dostępności instruktorów.'
+      instructorAvailabilityLoading.value = false
+    }
   } finally {
     if (sequence === vehicleAvailabilitySequence) vehicleAvailabilityLoading.value = false
   }
@@ -1555,7 +1567,14 @@ async function loadVehicleAvailability(): Promise<void> {
 
 async function loadInstructorAvailability(): Promise<void> {
   const sequence = ++instructorAvailabilitySequence
-  if (view.value !== 'instructors' && view.value !== 'dispatch' && view.value !== 'weekly-dispatch') {
+  // Weekly dispatch consumes both resource kinds from the single availability
+  // projection loaded by loadVehicleAvailability. A second request here would
+  // duplicate reads and make the two projections race independently.
+  if (view.value === 'weekly-dispatch') {
+    instructorAvailabilityLoading.value = false
+    return
+  }
+  if (view.value !== 'instructors' && view.value !== 'dispatch') {
     instructorAvailabilitySlots.value = []
     instructorAvailabilityLoading.value = false
     instructorAvailabilityError.value = ''
