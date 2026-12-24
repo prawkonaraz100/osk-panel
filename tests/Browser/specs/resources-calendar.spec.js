@@ -2465,7 +2465,6 @@ test.describe('daily dispatch availability-window handoff uses a non-OSK browser
   await thirdCard.dragTo(shortSlot, { steps: 8 })
   await expect(page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })).toHaveCount(0)
   expect(lessonPatchRequests).toHaveLength(2)
-})
   })
 })
 
