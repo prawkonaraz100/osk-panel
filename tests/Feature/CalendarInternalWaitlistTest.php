@@ -11,6 +11,7 @@ use App\Modules\StudentsCourses\StudentService;
 use App\Support\Privacy\RetentionExecutor;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Debug\ExceptionHandler as ExceptionHandlerContract;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Support\Facades\Artisan;
@@ -1281,10 +1282,11 @@ final class CalendarInternalWaitlistTest extends TestCase
                 }
             });
             $reportedLockTimeout = false;
-            $this->app->make(Handler::class)
-                ->reportable(function (QueryException $exception) use (&$reportedLockTimeout): void {
-                    $reportedLockTimeout = str_contains(strtolower($exception->getMessage()), 'lock timeout');
-                });
+            $exceptionHandler = $this->app->make(ExceptionHandlerContract::class);
+            $this->assertInstanceOf(Handler::class, $exceptionHandler);
+            $exceptionHandler->reportable(function (QueryException $exception) use (&$reportedLockTimeout): void {
+                $reportedLockTimeout = str_contains(strtolower($exception->getMessage()), 'lock timeout');
+            });
             DB::setDefaultConnection($acceptanceConnectionName);
             try {
                 $response = $this->office($fixture['actor']['session_id'])
