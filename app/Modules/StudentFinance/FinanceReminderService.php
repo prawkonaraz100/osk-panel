@@ -126,7 +126,7 @@ final class FinanceReminderService
                     }
 
                     return $count;
-                    });
+                });
             }
         }
 
