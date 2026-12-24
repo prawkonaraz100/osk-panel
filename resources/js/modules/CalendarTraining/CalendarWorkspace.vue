@@ -2083,6 +2083,18 @@ function dailyPlanStatus(item: CalendarItem): string {
   } as Record<string, string>)[item.status] ?? item.status
 }
 
+onMounted(() => {
+  document.addEventListener('pointerdown', handleWeekTimelinePointerDown, true)
+  document.addEventListener('pointerup', handleWeekTimelinePointerUp, true)
+  document.addEventListener('pointercancel', cancelWeekTimelineRange, true)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleWeekTimelinePointerDown, true)
+  document.removeEventListener('pointerup', handleWeekTimelinePointerUp, true)
+  document.removeEventListener('pointercancel', cancelWeekTimelineRange, true)
+})
+
 function startWeekTimelineRange(event: PointerEvent, dayKey: string): void {
   if (event.button !== 0) return
 
@@ -2109,6 +2121,21 @@ function startWeekTimelineRange(event: PointerEvent, dayKey: string): void {
 
 function cancelWeekTimelineRange(): void {
   weekTimelineRangeAnchor.value = null
+}
+
+function handleWeekTimelinePointerDown(event: PointerEvent): void {
+  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const slot = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
+  const day = slot?.closest<HTMLElement>('[data-day-key]')
+  const dayKey = day?.dataset.dayKey
+  if (dayKey) startWeekTimelineRange(event, dayKey)
+}
+
+function handleWeekTimelinePointerUp(event: PointerEvent): void {
+  const anchor = weekTimelineRangeAnchor.value
+  if (anchor) finishWeekTimelineRange(event, anchor.dayKey)
 }
 
 function finishWeekTimelineRange(event: PointerEvent, dayKey: string): void {
@@ -3562,9 +3589,6 @@ function handleError(caught: unknown): void {
                 :style="{ height: day.canvasHeight + 'px' }"
                 @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
-                @pointerdown.capture="startWeekTimelineRange($event, day.key)"
-                @pointerup.capture="finishWeekTimelineRange($event, day.key)"
-                @pointercancel.capture="cancelWeekTimelineRange"
               >
                 <div
                   v-for="tick in day.timeline.ticks"
