@@ -328,16 +328,17 @@ async function dragLessonToTarget(source, targetDay) {
     }
   })
 
-  // Use Playwright's native HTML drag primitive rather than synthesizing a
-  // raw mouse-down/move/up sequence. The latter can cross Chromium's pointer
-  // threshold without starting the browser drag operation on draggable buttons.
-  await source.dragTo(targetDay, {
-    sourcePosition,
-    targetPosition,
-    // A long queue-to-resource drag needs intermediate native pointer moves;
-    // a single endpoint jump can start HTML drag without entering the drop lane.
-    steps: 12,
-  })
+  // Locator.dragTo does not accept a "steps" option: passing it here silently
+  // left long queue-to-resource gestures as a single endpoint jump. Move the
+  // native pointer in explicit increments so Chromium dispatches the complete
+  // HTML drag lifecycle before the pointer reaches the selected drop surface.
+  await page.mouse.move(sourceBounds.x + sourcePosition.x, sourceBounds.y + sourcePosition.y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(targetBounds.x + targetPosition.x, targetBounds.y + targetPosition.y, { steps: 12 })
+  } finally {
+    await page.mouse.up()
+  }
   const lifecycle = await page.evaluate(() => {
     for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
       document.removeEventListener(type, window.__oskDragLifecycleListener, true)
