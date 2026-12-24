@@ -2997,7 +2997,6 @@ test('mobile vehicle day agenda filters by vehicle and supports day navigation a
   await mobile.getByRole('button', { name: 'Następny dzień' }).click()
   await expect(mobile).toContainText('Mobilna jazda drugim pojazdem')
   await expect(mobile).not.toContainText('Mobilna jazda pierwszym pojazdem')
-
   const edit = mobile.getByRole('button', { name: 'Edytuj jazdę: Mobilna jazda drugim pojazdem' })
   await expect(edit).toBeVisible()
   const bounds = await edit.boundingBox()
@@ -5997,8 +5996,7 @@ test('A40 dashboard and calendar provide keyboard skip navigation and responsive
   const dashboardSkip = page.getByRole('link', { name: 'Przejdź do treści głównej' })
   await expect(dashboardSkip).toBeFocused()
   await expect(dashboardSkip).toBeVisible()
-  await dashboardSkip.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeFocused()
+  await dashboardSkip.press('Enter')  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeFocused()
   await expect(page.getByRole('main', { name: 'Panel główny' })).toBeVisible()
 
   for (const width of [320, 360, 640, 768, 1280]) {
@@ -8998,7 +8996,6 @@ test('free driving window search projects instructor template, excludes current 
     data: { intervals: [{ day: 2, start: '10:00', end: '12:00' }] },
   })
   expect(template.status()).toBe(200)
-
   const query = '/api/v1/calendar/free-driving-windows?from=2026-09-15&to=2026-09-15&duration_minutes=60&instructor_id=' + fixture.instructor.id + '&vehicle_id=' + fixture.vehicle.id + '&location_id=' + fixture.location.id + '&student_id=' + fixture.studentId
   await page.getByTestId('open-free-window-search').click()
   const panel = page.getByTestId('free-window-search-panel')
@@ -9186,7 +9183,8 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await editor.getByLabel('Zamknij').click()
     await expect(editor).toHaveCount(0)
 
-    const secondSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
+    const sourceInstructorDay = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const secondSource = sourceInstructorDay.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
     await dragLessonToTarget(secondSource, slots.nth(1))
     await expect(editor).toHaveCount(0)
     expect(writesBeforeConfirm).toHaveLength(1)
