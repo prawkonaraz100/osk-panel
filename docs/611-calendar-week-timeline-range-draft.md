@@ -43,3 +43,10 @@ IN_PROGRESS — oczekuje na pełne testy Chromium, traceability i obie bramki CI
 - Regresja dropu na okno instruktora: źródłem prawdy jest instant starts_at opublikowanego slotu, nie ponownie złożona para lokalna data/godzina. Ten sam instant trafia do edytora, który prezentuje go w strefie IANA OSK i zachowuje elapsed duration przenoszonej jazdy. Zwykłe dropy na dzień/slot nadal używają dotychczasowej ścieżki daty i godziny.
 - Test regresyjny dropu nadal wymaga dokładnego 2026-09-15T09:00 i 2026-09-15T10:00 w edytorze przy przeglądarce Auckland oraz OSK Europe/Warsaw; zapis nadal jest blokowany do jawnego potwierdzenia.
 - Walidacja pozostaje wymagana na jednym finalnym SHA: Implementation CI i API Contract Gate muszą mieć SUCCESS. Brak rerunów maskujących, skipów i osłabiania asercji.
+
+
+## Korekta po regresji na SHA fce044e
+
+- Drag-select: usunięto pointer capture z przycisku źródłowego. Pointer capture retargetuje zdarzenie pointerup do początku gestu, podczas gdy resolver zakresu musi otrzymać rzeczywiste współrzędne zwolnienia nad slotem końcowym. Dokument obsługuje pointerup oraz mouseup w fazie capture; pierwszy handler zużywa anchor, więc nie ma podwójnego otwarcia. pointercancel nadal czyści anchor. Zakres i istniejące asercje pozostają bez zmian.
+- Drop na okno instruktora: dokładny instant startsAt jest teraz jawnie zachowywany w typie i kopiowany do stanu lessonDropTarget; edytor formatuje go na civil minute strefy OSK przez localMinute, a nie strefę przeglądarki. Koniec jazdy jest liczony jako elapsed duration od tego instant i również formatowany w strefie OSK. Test pozostaje uruchamiany z przeglądarką Auckland i OSK Europe/Warsaw, z wymaganiem 09:00–10:00 przed potwierdzeniem oraz kontrolą braku PATCH przed zapisem.
+- Obie ścieżki pozostają szkicem do jawnej interakcji. Nie zmieniono endpointów, uprawnień, walidacji serwerowej, testowych oczekiwań ani bramek CI.
