@@ -2150,7 +2150,12 @@ function dailyPlanStatus(item: CalendarItem): string {
   } as Record<string, string>)[item.status] ?? item.status
 }
 
- function weekTimelineSlotAtPoint(clientX: number, clientY: number, dayKey: string): HTMLButtonElement | null {
+function weekTimelineSlotAtPoint(
+  clientX: number,
+  clientY: number,
+  dayKey: string,
+  eventTarget: EventTarget | null = null,
+): HTMLButtonElement | null {
   const day = Array.from(document.querySelectorAll<HTMLElement>('.week-timeline-day'))
     .find((candidate) => candidate.dataset.dayKey === dayKey)
   const canvas = day?.querySelector<HTMLElement>('.week-timeline-canvas')
@@ -2159,25 +2164,28 @@ function dailyPlanStatus(item: CalendarItem): string {
     || clientX < canvasRect.left || clientX > canvasRect.right
     || clientY < canvasRect.top || clientY > canvasRect.bottom) return null
 
-  const pointTarget = document.elementFromPoint(clientX, clientY)
-  // Do not turn a press on a lesson card into a range selection.
+  // Without pointer capture, pointerup's target is the physical release target.
+  // Prefer it to geometric reconstruction, which is ambiguous because timeline
+  // row separators have zero height while their slot buttons extend 30px below.
+  const eventElement = eventTarget instanceof Element ? eventTarget : null
+  const pointTarget = eventElement ?? document.elementFromPoint(clientX, clientY)
+  // Do not turn a release on a lesson card into a range selection.
   if (pointTarget instanceof Element && pointTarget.closest('.day-timeline-event')) return null
 
-  // Slot buttons can have a smaller hit box than their visible timeline row.
-  // Resolve by the nearest row center so release coordinates map to the visible time lane.
-  const rows = Array.from(day.querySelectorAll<HTMLElement>('.day-timeline-row'))
-  const row = rows.reduce<HTMLElement | null>((nearest, candidate) => {
-    const rect = candidate.getBoundingClientRect()
-    if (clientX < rect.left || clientX > rect.right) return nearest
-    if (!nearest) return candidate
-    const nearestRect = nearest.getBoundingClientRect()
-    return Math.abs(clientY - (rect.top + rect.height / 2))
-      < Math.abs(clientY - (nearestRect.top + nearestRect.height / 2))
-      ? candidate
-      : nearest
-  }, null)
-  const slot = row?.querySelector<HTMLButtonElement>('.day-timeline-slot')
-  return slot && !slot.disabled ? slot : null
+  const eventSlot = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
+  if (eventSlot && day.contains(eventSlot) && !eventSlot.disabled) return eventSlot
+
+  // Fallback for browser events whose target is retargeted to a container:
+  // resolve against the actual slot button rectangles, not zero-height row lines.
+  const slots = Array.from(day.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+  return slots.find((slot) => {
+    if (slot.disabled) return false
+    const rect = slot.getBoundingClientRect()
+    return clientX >= rect.left && clientX <= rect.right
+      && clientY >= rect.top && clientY <= rect.bottom
+  }) ?? null
 }
 
 function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLButtonElement): void {
@@ -2216,7 +2224,7 @@ function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey
   // mouseup listener is a second native-browser completion path for mouse
   // input; whichever event arrives first consumes the anchor, so it cannot
   // open the draft twice.
-  const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
+  const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target)
   suppressWeekTimelineSlotClick = !releaseSlot
     || Number(releaseSlot.dataset.elapsedMinutes) !== anchor.elapsedMinutes
 
@@ -2246,7 +2254,7 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   if (!anchor || anchor.dayKey !== dayKey || !pointerIdMatches) return
   // Resolve the release coordinate for mouse, touch and pen alike. Event
   // targets are not a reliable destination after pointer capture or overlay hit-testing.
-  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
+  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target)
    if (!target || target.disabled) return
   const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
   const endTime = target.dataset.time
