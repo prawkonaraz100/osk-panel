@@ -2404,8 +2404,11 @@ test.describe('daily dispatch availability-window handoff uses a non-OSK browser
   expect((await firstEditorLoaded).status()).toBe(200)
   await expect(firstEditor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
   await expect(firstEditor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
-  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + firstLesson.id)).toMatchObject({
-    starts_at: '2026-09-15T08:00:00.000Z',
+  const unchangedFirstLesson = await getJson(page, '/api/v1/calendar/driving-lessons/' + firstLesson.id)
+  // The driving-lesson API preserves the database driver's canonical timestamp string;
+  // compare the parsed instant rather than imposing ISO punctuation on the response.
+  expect(Date.parse(unchangedFirstLesson.starts_at)).toBe(Date.parse('2026-09-15T08:00:00.000Z'))
+  expect(unchangedFirstLesson).toMatchObject({
     instructor_id: fixture.instructor.id,
     version: 1,
   })
@@ -2437,8 +2440,9 @@ test.describe('daily dispatch availability-window handoff uses a non-OSK browser
   await expect(secondEditor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T14:00')
   await expect(secondEditor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
   await expect(secondEditor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
-  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + secondLesson.id)).toMatchObject({
-    starts_at: '2026-09-15T09:00:00.000Z',
+  const unchangedSecondLesson = await getJson(page, '/api/v1/calendar/driving-lessons/' + secondLesson.id)
+  expect(Date.parse(unchangedSecondLesson.starts_at)).toBe(Date.parse('2026-09-15T09:00:00.000Z'))
+  expect(unchangedSecondLesson).toMatchObject({
     vehicle_id: null,
     version: 1,
   })
