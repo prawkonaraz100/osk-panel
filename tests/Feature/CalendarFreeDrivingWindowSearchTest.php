@@ -237,7 +237,7 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             'location_ids' => [],
         ], (string) Str::uuid7());
         $secondStudent = app(StudentService::class)->create($fixture['actor']['session_id'], [
-            'first_name' => 'Piotr', 'last_name' => 'Nowak', 'pesel' => '02070803629', 'no_pesel' => false,
+            'first_name' => 'Piotr', 'last_name' => 'Nowak', 'pesel' => '02070803635', 'no_pesel' => false,
         ], (string) Str::uuid7());
         app(CourseEnrollmentService::class)->create($fixture['actor']['session_id'], $secondStudent['id'], [
             'training_type' => 'basic',
@@ -371,7 +371,7 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             'location_ids' => [],
         ], (string) Str::uuid7());
         $foreignStudent = app(StudentService::class)->create($foreign['session_id'], [
-            'first_name' => 'Obcy', 'last_name' => 'Kursant', 'pesel' => '02070803630', 'no_pesel' => false,
+            'first_name' => 'Obcy', 'last_name' => 'Kursant', 'pesel' => '03070803625', 'no_pesel' => false,
         ], (string) Str::uuid7());
 
         $foreignInstructorResponse = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
