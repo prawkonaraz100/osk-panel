@@ -1240,3 +1240,12 @@ changed_scope:
     authority: slot must cover the full elapsed lesson duration; UTC instant is converted using the active organization IANA timezone; drop stops propagation to the day-lane fallback; no PATCH on drop; existing editor GET, preflight, If-Match/ETag and server conflict/document/tenant validation remain authoritative
     acceptance_test: Chromium Pacific/Auckland browser with Europe/Warsaw OSK verifies exact instructor slot handoff, preserved vehicle, rejection of a too-short window, unchanged lesson until explicit save, and versioned PATCH only after confirmation; existing PostgreSQL claims and scheduling regressions remain active
     status: IMPLEMENTED
+
+  - evidence: docs/610-calendar-weekly-dispatch-unassigned-availability-window-drop.md + tests/Browser/specs/resources-calendar.spec.js
+    requirement: operator can complete a planned practical lesson missing its vehicle by dropping it from the weekly unassigned queue onto a concrete published vehicle availability window, preserving its required instructor and confirming through the existing versioned editor; instructorless formal lessons remain outside this contract because training_sessions.instructor_id is NOT NULL and formal-lesson creation requires an instructor
+    domain_data: existing training_sessions with required instructor and nullable vehicle + tenant-scoped available availability_slots; no new persistence
+    api_use_case: existing GET availability-slots + existing training-session PATCH and reschedule preflight
+    permission: existing training_sessions.view/edit and calendar.view resource scopes; no new grants
+    ui: CalendarWorkspace.vue weekly dispatch unassigned queue and existing dropLessonAtAvailability/CalendarLessonEditor flow
+    acceptance_test: Chromium creates a valid instructor-assigned/vehicle-missing lesson through the real form; a too-short vehicle window leaves editor, queue and writes unchanged; a sufficient window prepares the local wall-clock target, preserves instructor, performs no PATCH before confirmation, then verifies If-Match v1, ETag v2 and queue projection refresh
+    status: IN_PROGRESS
