@@ -97,8 +97,11 @@ function applyDropTarget(data: Lesson): void {
   if (!targetInstant) return
   const start = new Date(targetInstant)
   const duration = new Date(data.ends_at).getTime() - new Date(data.starts_at).getTime()
-  startsAt.value = localInput(start.toISOString())
-  endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
+  const targetEnd = new Date(start.getTime() + duration)
+  // Render the exact availability instant as OSK civil time. Never use the
+  // browser's local timezone for datetime-local fields.
+  startsAt.value = localInput(targetInstant)
+  endsAt.value = localInput(targetEnd.toISOString())
   if (props.dropTarget?.instructorId) instructorId.value = props.dropTarget.instructorId
   if (props.dropTarget?.vehicleId) vehicleId.value = props.dropTarget.vehicleId
 }
