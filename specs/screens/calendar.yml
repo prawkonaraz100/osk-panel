@@ -1174,6 +1174,7 @@ accessibility:
       minimum_window_duration: dragged_lesson_elapsed_duration
       timezone: active_organization_iana_timezone
       short_window: reject_drop_without_opening_editor
+      ambiguous_local_time: reject_drop_without_opening_editor
       write: existing_explicit_versioned_lesson_patch_only_after_operator_confirmation
       preflight_and_conflict_authority: existing_server_resource_preflight_and_patch_validation
       no_mutation_on_drop: true
