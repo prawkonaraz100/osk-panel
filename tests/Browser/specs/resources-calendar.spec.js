@@ -5295,6 +5295,8 @@ test('weekly dispatch unassigned queue drag assigns available resources through 
     instructor_id: fixture.instructor.id,
     location_id: fixture.location.id,
   })
+  expect(Date.parse(missingVehicleForInstructorLane.starts_at)).toBe(Date.parse('2026-09-15T08:00:00Z'))
+  expect(Date.parse(missingVehicleForInstructorLane.ends_at)).toBe(Date.parse('2026-09-15T09:00:00Z'))
   const loaded = responseFor(page, '/api/v1/calendar/events')
   await page.goto('/kalendarz')
   expect((await loaded).status()).toBe(200)
