@@ -334,6 +334,9 @@ async function dragLessonToTarget(source, targetDay) {
   await source.dragTo(targetDay, {
     sourcePosition,
     targetPosition,
+    // A long queue-to-resource drag needs intermediate native pointer moves;
+    // a single endpoint jump can start HTML drag without entering the drop lane.
+    steps: 12,
   })
   const lifecycle = await page.evaluate(() => {
     for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
