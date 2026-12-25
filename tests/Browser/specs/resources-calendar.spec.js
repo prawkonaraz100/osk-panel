@@ -4663,83 +4663,71 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     await expect(day).toHaveCount(1)
     await expect(start).toBeVisible()
     await expect(end).toBeVisible()
-    await expect.poll(() => activeBoard.evaluate((boardElement, range) => {
-      // Resolve the card, board, day and endpoint slots in one live DOM read.
-      // Locator evaluation on a day selected globally can race Vue's leave/enter
-      // transition and repeatedly inspect a node that is no longer the active board.
-      const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('.week-timeline-day'))
-        .find(candidate => candidate.dataset.dayKey === range.dayKey)
-      if (!dayElement?.isConnected) return false
-      const slots = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-      const startSlot = slots.find(slot => slot.dataset.time === range.from)
-      const endSlot = slots.find(slot => slot.dataset.time === range.to)
-      return dayElement.classList.contains('week-timeline-day')
-        && dayElement.querySelector('.week-timeline-canvas') !== null
-        && dayElement.querySelector('.week-timeline-scroll') !== null
-        && startSlot?.isConnected === true && endSlot?.isConnected === true
-    }, { from, to, dayKey: '2026-09-15' })).toBe(true)
-    // Resolve the day and all geometry from the same active day locator in
-    // one browser task so transitions cannot redirect geometry to another day.
-    await day.evaluate((dayElement, range) => {
-      const canvas = dayElement.querySelector<HTMLElement>('.week-timeline-canvas')
-      const scrollport = dayElement.querySelector<HTMLElement>('.week-timeline-scroll')
-      const startSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-        .find(slot => slot.dataset.time === range.from) ?? null
-      const endSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+    // Resolve the actual start button, its containing day, the end button and
+    // both scroll containers in one browser task. This avoids a separate
+    // expect.poll() repeatedly querying a board while Vue updates its subtree:
+    // the previous readiness poll could stay false even though the scoped
+    // start/end locators were already attached and visible.
+    const { startPoint, endPoint } = await start.evaluate((startElement, range) => {
+      const dayElement = startElement.closest<HTMLElement>('.week-timeline-day')
+      const board = dayElement?.closest<HTMLElement>('.week-timeline-board')
+      const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
+      const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas')
+      const endElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
         .find(slot => slot.dataset.time === range.to) ?? null
-      if (!(dayElement instanceof HTMLElement)
-        || !(canvas instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
-        || !(startSlot instanceof HTMLButtonElement) || !(endSlot instanceof HTMLButtonElement)
-        || !dayElement.isConnected || !startSlot.isConnected || !endSlot.isConnected) {
-        throw new Error('Timeline range geometry is incomplete in the live board: ' + JSON.stringify({
-          day: dayElement instanceof HTMLElement && dayElement.isConnected,
-          canvas: canvas instanceof HTMLElement,
-          scrollport: scrollport instanceof HTMLElement,
-          start: startSlot instanceof HTMLButtonElement && startSlot.isConnected,
-          end: endSlot instanceof HTMLButtonElement && endSlot.isConnected,
-          from: range.from,
-          to: range.to,
-          dayKey: range.dayKey,
-        }))
+
+      if (!(startElement instanceof HTMLButtonElement)
+        || !(dayElement instanceof HTMLElement) || !(board instanceof HTMLElement)
+        || !(scrollport instanceof HTMLElement) || !(canvas instanceof HTMLElement)
+        || !(endElement instanceof HTMLButtonElement)
+        || !startElement.isConnected || !endElement.isConnected
+        || startElement.dataset.time !== range.from
+        || dayElement.dataset.dayKey !== range.dayKey) {
+        throw new Error('Requested range endpoints must belong to the same connected weekly day')
       }
 
-      // The seven-day board is its own horizontal scroll container. A day
-      // can exist in the DOM while being completely outside that viewport;
-      // vertical scrolling its inner timeline cannot make its slots hittable.
-      const board = dayElement.closest<HTMLElement>('.week-timeline-board')
-      if (!board) throw new Error('Timeline day is detached from its weekly board')
+      // Bring the requested day into the board's real horizontal viewport.
       const boardRect = board.getBoundingClientRect()
       const dayRect = dayElement.getBoundingClientRect()
-      const dayLeft = dayRect.left - boardRect.left + board.scrollLeft
-      const dayRight = dayLeft + dayRect.width
+      const visibleLeft = boardRect.left + board.clientLeft
+      const visibleRight = visibleLeft + board.clientWidth
       const horizontalMargin = 8
-      if (dayLeft < board.scrollLeft + horizontalMargin) {
-        board.scrollLeft = Math.max(0, dayLeft - horizontalMargin)
-      } else if (dayRight > board.scrollLeft + board.clientWidth - horizontalMargin) {
+      if (dayRect.left < visibleLeft + horizontalMargin) {
+        board.scrollLeft = Math.max(0, board.scrollLeft - (visibleLeft + horizontalMargin - dayRect.left))
+      } else if (dayRect.right > visibleRight - horizontalMargin) {
         board.scrollLeft = Math.min(
           board.scrollWidth - board.clientWidth,
-          dayRight - board.clientWidth + horizontalMargin,
+          board.scrollLeft + dayRect.right - (visibleRight - horizontalMargin),
         )
       }
 
+      // Scroll the day's independent vertical timeline so both endpoints are
+      // physically hittable, preserving the exact selected interval.
       const scrollRect = scrollport.getBoundingClientRect()
-      const startRect = startSlot.getBoundingClientRect()
-      const endRect = endSlot.getBoundingClientRect()
-      const rangeTop = Math.min(startRect.top, endRect.top) + scrollport.scrollTop - scrollRect.top
-      const rangeBottom = Math.max(startRect.bottom, endRect.bottom) + scrollport.scrollTop - scrollRect.top
+      const startRect = startElement.getBoundingClientRect()
+      const endRect = endElement.getBoundingClientRect()
+      const rangeTop = Math.min(startRect.top, endRect.top)
+      const rangeBottom = Math.max(startRect.bottom, endRect.bottom)
       const margin = 12
       if (rangeBottom - rangeTop > scrollport.clientHeight - margin * 2) {
         throw new Error('Timeline range does not fit in the visible scrollport')
       }
+      if (rangeTop < scrollRect.top + margin) {
+        scrollport.scrollTop = Math.max(0, scrollport.scrollTop - (scrollRect.top + margin - rangeTop))
+      } else if (rangeBottom > scrollRect.bottom - margin) {
+        scrollport.scrollTop = Math.min(
+          scrollport.scrollHeight - scrollport.clientHeight,
+          scrollport.scrollTop + rangeBottom - (scrollRect.bottom - margin),
+        )
+      }
 
-      const maxScrollTop = scrollport.scrollHeight - scrollport.clientHeight
-      scrollport.scrollTop = Math.max(0, Math.min(maxScrollTop, rangeTop - margin))
+      const startBounds = startElement.getBoundingClientRect()
+      const endBounds = endElement.getBoundingClientRect()
+      return {
+        startPoint: { x: startBounds.left + startBounds.width / 2, y: startBounds.top + startBounds.height / 2 },
+        endPoint: { x: endBounds.left + endBounds.width / 2, y: endBounds.top + endBounds.height / 2 },
+      }
     }, { from, to, dayKey: '2026-09-15' })
-    const startBox = await start.boundingBox()
-    const endBox = await end.boundingBox()
-    if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
-    const startPoint = { x: startBox.x + startBox.width / 2, y: startBox.y + startBox.height / 2 }
-    const endPoint = { x: endBox.x + endBox.width / 2, y: endBox.y + endBox.height / 2 }
     for (const [locator, point] of [[start, startPoint], [end, endPoint]]) {
       const receivesPointer = await locator.evaluate((element, coordinates) => {
         const hit = document.elementFromPoint(coordinates.x, coordinates.y)
