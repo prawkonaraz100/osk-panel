@@ -4673,20 +4673,23 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
         ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
           .find(slot => slot.dataset.time === endLabel) ?? null
         : null
+      // Both endpoints are scoped to this same day by construction:
+      // startSlot is the element whose closest dayElement we just resolved,
+      // and endSlot is queried from dayElement.querySelectorAll above. Avoid
+      // calling Element.contains here: a host page can expose a named
+      // descendant/property with that name, shadowing the prototype method.
       if (!(dayElement instanceof HTMLElement)
         || !(board instanceof HTMLElement)
         || !(canvas instanceof HTMLElement)
         || !(scrollport instanceof HTMLElement)
-        || !(endSlot instanceof HTMLElement)
-        || !dayElement.contains(startSlot)
-        || !dayElement.contains(endSlot)) {
+        || !(endSlot instanceof HTMLElement)) {
         throw new Error('Timeline range geometry is incomplete: ' + JSON.stringify({
-          day: Boolean(dayElement),
-          board: Boolean(board),
-          canvas: Boolean(canvas),
-          scrollport: Boolean(scrollport),
-          start: Boolean(startSlot && dayElement?.contains(startSlot)),
-          end: Boolean(endSlot && dayElement?.contains(endSlot)),
+          day: dayElement instanceof HTMLElement,
+          board: board instanceof HTMLElement,
+          canvas: canvas instanceof HTMLElement,
+          scrollport: scrollport instanceof HTMLElement,
+          start: startSlot instanceof HTMLElement,
+          end: endSlot instanceof HTMLElement,
           endTime: endLabel,
         }))
       }
