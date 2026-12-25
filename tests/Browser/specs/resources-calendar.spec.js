@@ -240,7 +240,7 @@ async function dragLessonToTarget(source, targetDay) {
   let draggableSource
   if (await weeklyActionHandle.count() > 0) {
     draggableSource = weeklyActionHandle
-    await expect(source).toContainElement(draggableSource)
+    expect(await source.evaluate((container, handle) => container.contains(handle), await draggableSource.elementHandle())).toBe(true)
   } else if (await source.getAttribute('draggable') === 'true') {
     draggableSource = source
   } else {
