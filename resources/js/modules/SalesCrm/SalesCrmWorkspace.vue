@@ -7,6 +7,7 @@ import { api, ApiError } from '../ResourcesCore/api'
 import SalesContactQueue from './SalesContactQueue.vue'
 import StudentAttentionQueue from './StudentAttentionQueue.vue'
 import SalesReportPanel from './SalesReportPanel.vue'
+import OfficeTasksToday from './OfficeTasksToday.vue'
 import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 import { serializeSalesLeadCsv } from './sales-crm-csv-export.js'
 
@@ -1716,6 +1717,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :filters="{ filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction }"
           :busy="busy"
           @apply="restoreView"
+        />
+        <OfficeTasksToday
+          v-if="can('sales_lead_tasks.view')"
+          :members="members"
+          :can-manage="can('sales_lead_tasks.manage')"
+          :revision="queueRevision"
         />
         <SalesContactQueue
           v-if="queueOpen && can('sales_lead_tasks.view')"
