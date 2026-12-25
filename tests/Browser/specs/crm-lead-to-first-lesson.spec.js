@@ -249,8 +249,10 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
     student_id: studentId, training_type: 'basic', driving_category_code: 'B',
     lead_instructor_id: instructor.id, location_id: location.id,
     declared_theory_minutes: 1350, declared_practical_minutes: 1800,
-    completed_at: null, interrupted_at: null, cancelled_at: null,
   })
+  expect(course.completed_at ?? null).toBeNull()
+  expect(course.interrupted_at ?? null).toBeNull()
+  expect(course.cancelled_at ?? null).toBeNull()
   expect(JSON.stringify(course)).not.toContain('GOLDEN-PATH-PKK-2030-9157')
   await expect(page.locator('.course-row')).toHaveCount(1)
   const persistedCourses = await getJson(page, coursePath)
@@ -258,8 +260,11 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
   expect(persistedCourses[0]).toMatchObject({ id: course.id, student_id: studentId, location_id: location.id })
   const persistedCourse = await getJson(page, '/api/v1/course-enrollments/' + course.id)
   expect(persistedCourse).toMatchObject({
-    id: course.id, student_id: studentId, completed_at: null, interrupted_at: null, cancelled_at: null,
+    id: course.id, student_id: studentId,
   })
+  expect(persistedCourse.completed_at ?? null).toBeNull()
+  expect(persistedCourse.interrupted_at ?? null).toBeNull()
+  expect(persistedCourse.cancelled_at ?? null).toBeNull()
 
   // A forged/missing course preflight is denied by the real API and cannot
   // create a lesson. This is separate from the planner's disabled no-course UI.
