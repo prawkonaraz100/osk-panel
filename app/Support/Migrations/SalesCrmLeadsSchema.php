@@ -156,7 +156,6 @@ final class SalesCrmLeadsSchema
             )
             SQL);
         DB::statement('CREATE INDEX sales_lead_task_history_org_task_time_idx ON sales_lead_task_history (organization_id, task_id, occurred_at, id)');
-        DB::statement('CREATE TRIGGER sales_lead_task_history_append_only BEFORE UPDATE OR DELETE ON sales_lead_task_history FOR EACH ROW EXECUTE FUNCTION sales_crm_append_only_guard()');
 
         DB::statement(<<<'SQL'
             CREATE TABLE sales_lead_contact_consents (
@@ -212,6 +211,7 @@ final class SalesCrmLeadsSchema
             SQL);
         DB::statement('CREATE TRIGGER sales_lead_consents_append_only BEFORE UPDATE OR DELETE ON sales_lead_contact_consents FOR EACH ROW EXECUTE FUNCTION sales_crm_append_only_guard()');
         DB::statement('CREATE TRIGGER sales_lead_events_append_only BEFORE UPDATE OR DELETE ON sales_lead_lifecycle_events FOR EACH ROW EXECUTE FUNCTION sales_crm_append_only_guard()');
+        DB::statement('CREATE TRIGGER sales_lead_task_history_append_only BEFORE UPDATE OR DELETE ON sales_lead_task_history FOR EACH ROW EXECUTE FUNCTION sales_crm_append_only_guard()');
     }
 
     public static function validate(): void
