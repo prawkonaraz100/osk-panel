@@ -907,6 +907,7 @@ final class SalesLeadService
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+            $this->recordTaskHistory($actor['organization_id'], $id, 'created', null, 'open', null, (string) $input['due_at'], (int) ($input['priority'] ?? 2), $actor['id'], null, $requestId, 1);
             $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'], $actor['id'], $actor['user_id'],
                 'sales_lead_task.created', 'sales_lead_task', $id, $requestId,
@@ -953,6 +954,7 @@ final class SalesLeadService
                 'version' => (int) $task->version + 1,
                 'updated_at' => $now,
             ]);
+            $this->recordTaskHistory($actor['organization_id'], $taskId, $status, (string) $task->status, $status, (string) $task->due_at, (string) $task->due_at, (int) ($task->priority ?? 2), $actor['id'], null, $requestId, (int) $task->version + 1);
             $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'], $actor['id'], $actor['user_id'],
                 'sales_lead_task.'.$status, 'sales_lead_task', $taskId, $requestId,
