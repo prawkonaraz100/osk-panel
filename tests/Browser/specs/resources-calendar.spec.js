@@ -4672,12 +4672,16 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // expect.poll() repeatedly querying a board while Vue updates its subtree:
     // the previous readiness poll could stay false even though the scoped
     // start/end locators were already attached and visible.
-    const { startPoint, endPoint } = await activeBoard.evaluate((boardElement, range) => {
-      // Resolve both endpoints from the current board in one browser task.
-      // A locator bound to the start slot can still resolve against a leaving
-      // Vue day subtree during a view patch; that stale subtree must not supply
-      // either endpoint or geometry for the native pointer gesture.
-      const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('.week-timeline-day'))
+    const { startPoint, endPoint } = await page.evaluate((range) => {
+      // Resolve the settled calendar card, board, day and both slots from the
+      // document in one browser task. A Playwright locator can resolve a board
+      // node, then Vue can replace that node before locator.evaluate executes;
+      // querying from the document avoids measuring an obsolete board handle.
+      const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="calendar-card"][aria-busy="false"]'))
+      const card = cards.length === 1 ? cards[0] : null
+      const boards = Array.from(card?.querySelectorAll<HTMLElement>('[data-testid="calendar-week-timeline"]') ?? [])
+      const boardElement = boards.length === 1 ? boards[0] : null
+      const dayElement = Array.from(boardElement?.querySelectorAll<HTMLElement>('.week-timeline-day') ?? [])
         .find(day => day.dataset.dayKey === range.dayKey) ?? null
       const startElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
         .find(slot => slot.dataset.time === range.from) ?? null
@@ -4687,12 +4691,14 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
       const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas')
 
-      if (!(dayElement instanceof HTMLElement) || !(boardElement instanceof HTMLElement)
-        || !(board instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
-        || !(canvas instanceof HTMLElement) || !(startElement instanceof HTMLButtonElement)
-        || !(endElement instanceof HTMLButtonElement)
-        || !dayElement.isConnected || !startElement.isConnected || !endElement.isConnected
-        || !boardElement.contains(dayElement)
+      if (!(card instanceof HTMLElement) || !(boardElement instanceof HTMLElement)
+        || !(dayElement instanceof HTMLElement) || !(board instanceof HTMLElement)
+        || !(scrollport instanceof HTMLElement) || !(canvas instanceof HTMLElement)
+        || !(startElement instanceof HTMLButtonElement) || !(endElement instanceof HTMLButtonElement)
+        || !card.isConnected || !boardElement.isConnected || !dayElement.isConnected
+        || !startElement.isConnected || !endElement.isConnected
+        || card.getAttribute('aria-busy') !== 'false'
+        || !card.contains(boardElement) || !boardElement.contains(dayElement)
         || startElement.dataset.time !== range.from || endElement.dataset.time !== range.to
         || dayElement.dataset.dayKey !== range.dayKey) {
         throw new Error('Requested range endpoints must belong to the same connected weekly day')
