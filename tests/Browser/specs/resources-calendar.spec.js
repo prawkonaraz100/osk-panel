@@ -284,7 +284,7 @@ async function dragLessonToTarget(source, targetDay) {
     // Traversing the full card before leaving its source can trigger browser
     // auto-scroll; the previously measured drop point then no longer describes
     // the visible target and Chromium may deliver drop to an adjacent control.
-    const threshold = 12
+    const threshold = 20
     const candidates = [
       { start: [centerX - threshold / 2, centerY], move: [centerX + threshold / 2, centerY] },
       { start: [centerX + threshold / 2, centerY], move: [centerX - threshold / 2, centerY] },
@@ -378,7 +378,7 @@ async function dragLessonToTarget(source, targetDay) {
     // Cross Chromium's native drag threshold while remaining on the
     // draggable element. Only after dragstart is observed do we traverse to
     // the separate drop target.
-    await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 4 })
+    await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 1 })
     const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
     expect(dragStarted, 'native Chromium drag must start from the lesson card before traversing to the target').toBe(true)
     await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
@@ -4672,15 +4672,21 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // expect.poll() repeatedly querying a board while Vue updates its subtree:
     // the previous readiness poll could stay false even though the scoped
     // start/end locators were already attached and visible.
-    const { startPoint, endPoint } = await day.evaluate((dayElement, range) => {
-      // Anchor geometry to the exact day locator already scoped to the settled
-      // calendar card and weekly board. During Vue's view transition, an outgoing
-      // board can coexist briefly in the document; a document-wide uniqueness
-      // check mistakes that legitimate transition node for the active board.
-      // Resolving both endpoints from this connected day keeps the whole range
-      // in one live subtree and in the same synchronous browser task.
-      const boardElement = dayElement.closest<HTMLElement>('[data-testid="calendar-week-timeline"]')
-      const card = dayElement.closest<HTMLElement>('[data-testid="calendar-card"]')
+    const { startPoint, endPoint } = await page.evaluate(range => {
+      // Resolve the complete active calendar subtree from the document in one
+      // synchronous task. Locator.evaluate can retain a Vue transition node
+      // between locator resolution and callback execution even after the
+      // settled card has rendered its replacement subtree.
+      const boards = Array.from(document.querySelectorAll<HTMLElement>(
+        '[data-testid="calendar-card"][aria-busy="false"] [data-testid="calendar-week-timeline"]',
+      ))
+      const matchingDays = boards.flatMap(board => Array.from(
+        board.querySelectorAll<HTMLElement>('.week-timeline-day'),
+      ).filter(day => day.dataset.dayKey === range.dayKey).map(day => ({ board, day })))
+      const match = matchingDays.length === 1 ? matchingDays[0] : null
+      const boardElement = match?.board ?? null
+      const dayElement = match?.day ?? null
+      const card = boardElement?.closest<HTMLElement>('[data-testid="calendar-card"]') ?? null
       const startElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
         .find(slot => slot.dataset.time === range.from) ?? null
       const endElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
@@ -4689,10 +4695,11 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
       const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas')
 
-      if (!(card instanceof HTMLElement) || !(boardElement instanceof HTMLElement)
-        || !(dayElement instanceof HTMLElement) || !(board instanceof HTMLElement)
-        || !(scrollport instanceof HTMLElement) || !(canvas instanceof HTMLElement)
-        || !(startElement instanceof HTMLButtonElement) || !(endElement instanceof HTMLButtonElement)
+      if (matchingDays.length !== 1 || !(card instanceof HTMLElement)
+        || !(boardElement instanceof HTMLElement) || !(dayElement instanceof HTMLElement)
+        || !(board instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
+        || !(canvas instanceof HTMLElement) || !(startElement instanceof HTMLButtonElement)
+        || !(endElement instanceof HTMLButtonElement) || card.getAttribute('aria-busy') !== 'false'
         || !card.isConnected || !boardElement.isConnected || !dayElement.isConnected
         || !startElement.isConnected || !endElement.isConnected
         || !card.contains(boardElement) || !boardElement.contains(dayElement)
