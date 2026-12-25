@@ -135,7 +135,7 @@ test('office daily task workspace supports priority, snooze, history and complet
   await expect(row).toContainText('Utworzono')
   await row.getByLabel('Nowy termin snooze').fill('2030-05-12T12:00')
   await row.getByRole('button', { name: 'Odłóż' }).click()
-  await expect(row).toContainText('Zadanie odłożono')
+  await expect(office).toContainText('Termin zadania odłożono.')
   await row.getByRole('button', { name: 'Historia' }).click()
   await expect(row).toContainText('Odłożono')
   const snoozed = await page.request.get('/api/v1/sales/office-tasks/' + task.id + '/history', { headers })
