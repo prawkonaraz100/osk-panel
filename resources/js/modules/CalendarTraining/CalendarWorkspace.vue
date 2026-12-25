@@ -2904,7 +2904,7 @@ function handleError(caught: unknown): void {
         <a
           class="button ghost"
           data-testid="download-weekly-dispatch-pdf"
-          :href="`/api/v1/calendar/weekly-dispatch-plan.pdf?week_start=${encodeURIComponent(weeklyPlanStart())}`"
+          :href="`/api/v1/calendar/day-plan.pdf?week_start=${encodeURIComponent(weeklyPlanStart())}`"
           :download="`plan-tygodnia-${weeklyPlanStart()}.pdf`"
         >
           Plan tygodnia PDF
