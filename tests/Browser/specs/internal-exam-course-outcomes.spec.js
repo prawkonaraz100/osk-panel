@@ -139,6 +139,11 @@ async function courseAssessment(page, courseId) {
 test('Chromium records theory and practical exam outcomes, retries, course blockers and formal readiness', async ({ page, browser }) => {
   const suffix = randomBytes(6).toString('hex')
   const owner = await registerOwner(page, 'exams-' + suffix)
+  const deniedBeforeGrant = await page.request.get('/api/v1/internal-exam/subjects', {
+    headers: { Accept: 'application/json' },
+  })
+  expect(deniedBeforeGrant.status()).toBe(403)
+
   const fixture = await seedExamCourse(page, owner.email)
   const providerCalls = []
   page.on('request', request => {
