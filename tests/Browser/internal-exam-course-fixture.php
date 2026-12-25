@@ -182,7 +182,6 @@ for ($unit = 0; $unit < 4; $unit++) {
         'id' => $inventoryId,
         'organization_id' => $membership->organization_id,
         'source_type' => 'free',
-        'source_order_id' => null,
         'source_order_item_id' => null,
         'source_adjustment_id' => null,
         'current_state' => 'available',
