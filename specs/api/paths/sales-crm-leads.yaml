@@ -1036,7 +1036,9 @@ components:
       allOf:
         - { $ref: '#/components/schemas/SalesLead' }
         - type: object
+          required: [converted_category_id]
           properties:
+            converted_category_id: { type: [string, 'null'], format: uuid, description: Confirmed driving category persisted in the conversion audit; null when conversion had no confirmed category }
             activity: { type: array, items: { type: object } }
             activity_meta:
               type: object
