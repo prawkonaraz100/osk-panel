@@ -4683,14 +4683,6 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
         .find(slot => slot.dataset.time === range.from) ?? null
       const endSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
         .find(slot => slot.dataset.time === range.to) ?? null
-      const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas') ?? null
-      const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll') ?? null
-      const startSlot = dayElement
-        ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot')).find(slot => slot.dataset.time === range.from) ?? null
-        : null
-      const endSlot = dayElement
-        ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot')).find(slot => slot.dataset.time === range.to) ?? null
-        : null
       if (!(dayElement instanceof HTMLElement)
         || !(canvas instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
         || !(startSlot instanceof HTMLButtonElement) || !(endSlot instanceof HTMLButtonElement)
