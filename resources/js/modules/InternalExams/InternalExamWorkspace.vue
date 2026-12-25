@@ -763,7 +763,7 @@ function handleError(caught: unknown): void {
             PrawkoNaRaz · OSK
           </div>
           <h1>
-            Egzaminy wewnętrzne
+            Zarządzaj egzaminami
           </h1>
         </div>
         <div class="header-actions">
