@@ -10,7 +10,7 @@ import SalesReportPanel from './SalesReportPanel.vue'
 import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 import { serializeSalesLeadCsv } from './sales-crm-csv-export.js'
 
-type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[]; activity_meta?: { page: number; per_page: number; total: number; last_page: number } }
+type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; converted_category_id?: string | null; activity?: Activity[]; activity_meta?: { page: number; per_page: number; total: number; last_page: number } }
 type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; reason_code?: string | null; occurred_at: string }
 type Task = { id: string; title: string; status: string; due_at: string; assigned_membership_id: string; version: number }
@@ -51,6 +51,10 @@ const listRefreshFailed = ref(false)
 let initialQuery: URLSearchParams | undefined
 const resultOffset = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
+const convertedCategoryCode = computed(() => {
+  const categoryId = selected.value?.converted_category_id ?? null
+  return categoryId ? categories.value.find(item => item.id === categoryId)?.code ?? '' : ''
+})
 const selectedLeadIds = ref<string[]>([])
 const bulkAssignee = ref('')
 const bulkResult = ref<{ succeeded: number; failedNames: string[] } | null>(null)
@@ -132,7 +136,6 @@ const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false), confirmedCategoryId = ref('')
-const convertedCategoryCode = ref('')
 watch(() => selected.value?.id, () => { confirmedCategoryId.value = selected.value?.requested_category_id ?? '' })
 const base = '/api/v1/sales/leads'
 const consentProjection = ref<ConsentProjection>({ current: {}, history: [] })
@@ -1119,9 +1122,6 @@ function mutate(suffix: string, payload: Record<string, unknown>): void {
     const lead = selected.value
     if (!lead) return
     await post(base + '/' + lead.id + '/' + suffix, payload, lead.version)
-    if (suffix === 'convert' && typeof payload.confirmed_category_id === 'string') {
-      convertedCategoryCode.value = categories.value.find(item => item.id === payload.confirmed_category_id)?.code ?? ''
-    }
     if (suffix === 'tasks' && !payload.action) clearTaskDraft()
     await refreshAfterConfirmedWrite(lead.id, 'Zapisano zmianę.')
   })
