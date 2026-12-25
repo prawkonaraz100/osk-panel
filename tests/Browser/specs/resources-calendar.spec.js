@@ -273,43 +273,39 @@ async function dragLessonToTarget(source, targetDay) {
   // can be covered by an overlapping card action or stacking context even
   // while another point on the draggable button is a valid native drag handle.
   const sourceProbe = await source.evaluate(element => {
+    if (!(element instanceof HTMLElement) || element.getAttribute('draggable') !== 'true') return null
     const bounds = element.getBoundingClientRect()
-    // Prefer visible lesson text inside the draggable. Chromium reliably
-    // starts native HTML drag from the painted content of a draggable button;
-    // a one-pixel border hit can be retargeted to an adjacent overlay while
-    // the pointer crosses the native drag threshold.
-    for (const handle of element.querySelectorAll('strong, span, small')) {
-      const handleBounds = handle.getBoundingClientRect()
-      if (handleBounds.width <= 0 || handleBounds.height <= 0) continue
+    // Pick both ends of a short threshold-crossing movement inside the
+    // draggable surface. Starting on text and then moving a fixed 24px can
+    // leave narrow lesson buttons before Chromium dispatches dragstart.
+    const candidates = [
+      { start: [0.35, 0.5], move: [0.65, 0.5] },
+      { start: [0.65, 0.5], move: [0.35, 0.5] },
+      { start: [0.5, 0.35], move: [0.5, 0.65] },
+      { start: [0.5, 0.65], move: [0.5, 0.35] },
+    ]
+    for (const candidate of candidates) {
       const point = {
-        x: handleBounds.left + handleBounds.width / 2,
-        y: handleBounds.top + handleBounds.height / 2,
+        x: bounds.left + bounds.width * candidate.start[0],
+        y: bounds.top + bounds.height * candidate.start[1],
+      }
+      const dragPoint = {
+        x: bounds.left + bounds.width * candidate.move[0],
+        y: bounds.top + bounds.height * candidate.move[1],
       }
       const hit = document.elementFromPoint(point.x, point.y)
-      if (!hit || !element.contains(hit)) continue
+      const destinationHit = document.elementFromPoint(dragPoint.x, dragPoint.y)
+      if (!hit || !element.contains(hit) || !destinationHit || !element.contains(destinationHit)) continue
       const interactive = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
       if (interactive && interactive !== element) continue
-      return { point, containsHit: true }
-    }
-
-    // Borderless cards still need a genuine hit-tested point inside the
-    // draggable. Reject nested controls rather than weakening the drag check.
-    for (const [xFraction, yFraction] of [[0.5, 0.5], [0.2, 0.35], [0.8, 0.65], [0.01, 0.5], [0.99, 0.5]]) {
-      const point = {
-        x: bounds.left + bounds.width * xFraction,
-        y: bounds.top + bounds.height * yFraction,
-      }
-      const hit = document.elementFromPoint(point.x, point.y)
-      if (!hit || !element.contains(hit)) continue
-      const interactive = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
-      if (interactive && interactive !== element) continue
-      return { point, containsHit: true }
+      return { point, dragPoint, containsHit: true }
     }
     return null
   })
-  expect(sourceProbe, 'native drag must expose a hit-testable point inside the draggable lesson card').not.toBeNull()
-  if (!sourceProbe) throw new Error('Nie znaleziono punktu uchwytu wewnątrz karty jazdy.')
+  expect(sourceProbe, 'native drag must expose an in-bounds threshold path on the draggable lesson card').not.toBeNull()
+  if (!sourceProbe) throw new Error('Nie znaleziono wewnętrznej ścieżki rozpoczęcia przeciągania karty jazdy.')
   const sourcePoint = sourceProbe.point
+  const dragThresholdPoint = sourceProbe.dragPoint
   expect(sourceProbe.containsHit, 'native drag must begin on the draggable lesson card').toBe(true)
 
   // Select a real hit-tested point inside the requested drop boundary. A
@@ -375,10 +371,10 @@ async function dragLessonToTarget(source, targetDay) {
   await page.mouse.move(sourcePoint.x, sourcePoint.y)
   await page.mouse.down()
   try {
-    // Cross Chromium's native drag threshold deliberately before traversing
-    // the longer route. This prevents a long initial jump from becoming text
-    // selection when the source card is near another hit-test boundary.
-    await page.mouse.move(sourcePoint.x + 24, sourcePoint.y + 8, { steps: 4 })
+    // Cross Chromium's native drag threshold while remaining on the
+    // draggable element. Only after dragstart is observed do we traverse to
+    // the separate drop target.
+    await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 4 })
     const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
     expect(dragStarted, 'native Chromium drag must start from the lesson card before traversing to the target').toBe(true)
     await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
@@ -4663,32 +4659,47 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     await expect(day).toHaveCount(1)
     await expect(start).toBeVisible()
     await expect(end).toBeVisible()
-    await expect.poll(() => day.evaluate((dayElement, range) => {
-      const startSlot = Array.from(dayElement.querySelectorAll('.day-timeline-slot')).find(slot => slot.dataset.time === range.from)
-      const endSlot = Array.from(dayElement.querySelectorAll('.day-timeline-slot')).find(slot => slot.dataset.time === range.to)
-      return dayElement.isConnected && startSlot?.isConnected === true && endSlot?.isConnected === true
-    }, { from, to })).toBe(true)
-    await day.evaluate((dayElement, range) => {
-      const board = dayElement.closest<HTMLElement>('[data-testid="calendar-week-timeline"]')
-      const canvas = dayElement.querySelector<HTMLElement>('.week-timeline-canvas')
-      const scrollport = dayElement.querySelector<HTMLElement>('.week-timeline-scroll')
-      const startSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-        .find(slot => slot.dataset.time === range.from) ?? null
-      const endSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-        .find(slot => slot.dataset.time === range.to) ?? null
-      if (!(dayElement instanceof HTMLElement) || !(board instanceof HTMLElement)
+    const timelineBoard = page.getByTestId('calendar-week-timeline')
+    await expect.poll(() => timelineBoard.evaluate((boardElement, range) => {
+      const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('[data-day-key]'))
+        .find(candidate => candidate.dataset.dayKey === range.dayKey) ?? null
+      const slots = dayElement ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot')) : []
+      const startSlot = slots.find(slot => slot.dataset.time === range.from)
+      const endSlot = slots.find(slot => slot.dataset.time === range.to)
+      return boardElement.isConnected && dayElement?.isConnected === true
+        && startSlot?.isConnected === true && endSlot?.isConnected === true
+    }, { from, to, dayKey: '2026-09-15' })).toBe(true)
+    // Resolve the day and all geometry from the stable board root in one
+    // browser task. Vue transitions can leave an outgoing day section
+    // connected briefly after removing its children; a locator scoped to that
+    // section may therefore resolve a connected but already-unmounted node.
+    await timelineBoard.evaluate((boardElement, range) => {
+      const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('[data-day-key]'))
+        .find(candidate => candidate.dataset.dayKey === range.dayKey
+          && candidate.querySelector('.week-timeline-canvas')
+          && candidate.querySelector('.week-timeline-scroll')) ?? null
+      const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas') ?? null
+      const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll') ?? null
+      const startSlot = dayElement
+        ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot')).find(slot => slot.dataset.time === range.from) ?? null
+        : null
+      const endSlot = dayElement
+        ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot')).find(slot => slot.dataset.time === range.to) ?? null
+        : null
+      if (!(boardElement instanceof HTMLElement) || !(dayElement instanceof HTMLElement)
         || !(canvas instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
-        || !(startSlot instanceof HTMLElement) || !(endSlot instanceof HTMLElement)
-        || !dayElement.isConnected || !startSlot.isConnected || !endSlot.isConnected) {
-        throw new Error('Timeline range geometry is incomplete in the live day: ' + JSON.stringify({
+        || !(startSlot instanceof HTMLButtonElement) || !(endSlot instanceof HTMLButtonElement)
+        || !boardElement.isConnected || !dayElement.isConnected || !startSlot.isConnected || !endSlot.isConnected) {
+        throw new Error('Timeline range geometry is incomplete in the live board: ' + JSON.stringify({
+          board: boardElement instanceof HTMLElement && boardElement.isConnected,
           day: dayElement instanceof HTMLElement && dayElement.isConnected,
-          board: board instanceof HTMLElement,
           canvas: canvas instanceof HTMLElement,
           scrollport: scrollport instanceof HTMLElement,
-          start: startSlot instanceof HTMLElement && startSlot.isConnected,
-          end: endSlot instanceof HTMLElement && endSlot.isConnected,
+          start: startSlot instanceof HTMLButtonElement && startSlot.isConnected,
+          end: endSlot instanceof HTMLButtonElement && endSlot.isConnected,
           from: range.from,
           to: range.to,
+          dayKey: range.dayKey,
         }))
       }
 
@@ -4721,7 +4732,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
 
       const maxScrollTop = scrollport.scrollHeight - scrollport.clientHeight
       scrollport.scrollTop = Math.max(0, Math.min(maxScrollTop, rangeTop - margin))
-    }, { from, to })
+    }, { from, to, dayKey: '2026-09-15' })
     const startBox = await start.boundingBox()
     const endBox = await end.boundingBox()
     if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
