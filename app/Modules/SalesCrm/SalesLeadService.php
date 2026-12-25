@@ -830,6 +830,12 @@ final class SalesLeadService
             if ($task === null) {
                 throw ResourceDomainException::notFound();
             }
+            if ($task->sales_lead_id !== null) {
+                $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $actor['organization_id'], 'sales_leads.view');
+            }
+            if ($task->student_id !== null) {
+                $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $actor['organization_id'], 'students.view');
+            }
             if ((int) $task->version !== (int) $input['expected_version']) {
                 throw ResourceDomainException::conflict('Task changed since it was loaded. Refresh before retrying.');
             }
@@ -876,8 +882,16 @@ final class SalesLeadService
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.view');
-        if (! DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->exists()) {
+        $task = DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])
+            ->where('id', $taskId)->first(['sales_lead_id', 'student_id']);
+        if ($task === null) {
             throw ResourceDomainException::notFound();
+        }
+        if ($task->sales_lead_id !== null) {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $actor['organization_id'], 'sales_leads.view');
+        }
+        if ($task->student_id !== null) {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $actor['organization_id'], 'students.view');
         }
 
         return array_values(DB::table('sales_lead_task_history')->where('organization_id', $actor['organization_id'])->where('task_id', $taskId)
