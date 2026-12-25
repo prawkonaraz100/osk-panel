@@ -92,6 +92,8 @@ modules:
       - postgres_tenant_isolation_dst_cohort_and_cash_flow_contract
       - independent_domain_permission_revocation_and_retry
       - chromium_period_comparison_empty_and_navigation_flow
+      - postgres_weekly_dispatch_pdf_tenant_scope_dst_and_read_only_contract
+      - chromium_weekly_dispatch_pdf_download_and_no_mutation
   auth_identity:
     documentation_status: CONTRACT_READY
     evidence:
