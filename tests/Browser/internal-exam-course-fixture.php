@@ -12,6 +12,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 
+// This fixture is a machine-readable subprocess protocol. Capture all framework
+// and application console output (including ANSI-formatted bootstrap messages)
+// so stdout can contain exactly one JSON document.
+ob_start();
+ini_set('display_errors', 'stderr');
+
 require __DIR__.'/../../vendor/autoload.php';
 
 $app = require __DIR__.'/../../bootstrap/app.php';
@@ -222,11 +228,17 @@ $issued = app(ExamStationCredentialService::class)->issue(
     CarbonImmutable::instance($now),
 );
 
-echo json_encode([
+$protocol = json_encode([
     'student_id' => $student['id'],
     'course_id' => $course['id'],
     'station_id' => $stationId,
     'station_credential' => $issued['raw_credential'],
     'student_name' => $student['first_name'].' '.$student['last_name'],
     'owner_email' => $email,
-], JSON_THROW_ON_ERROR)."\n";
+], JSON_THROW_ON_ERROR);
+
+$consoleOutput = ob_get_clean();
+if ($consoleOutput !== false && $consoleOutput !== '') {
+    fwrite(STDERR, $consoleOutput);
+}
+fwrite(STDOUT, $protocol."\n");
