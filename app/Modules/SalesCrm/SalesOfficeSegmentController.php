@@ -14,7 +14,9 @@ final class SalesOfficeSegmentController
     public function index(Request $request): JsonResponse
     {
         $sessionId = $request->session()->get('auth_session_id');
-        if (! is_string($sessionId) || $sessionId === '') throw new AuthenticationException('Authenticated application session required.');
+        if (! is_string($sessionId) || $sessionId === '') {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
         $input = Validator::make($request->query(), [
             'subject_type' => ['required', 'in:lead,student'],
             'filters' => ['sometimes', 'array'],
