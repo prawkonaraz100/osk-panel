@@ -2341,7 +2341,8 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   const endTime = target && !target.disabled
     ? target.dataset.time
     : anchor.lastTime
-  if (!Number.isFinite(endElapsedMinutes) || !endTime || endElapsedMinutes === anchor.elapsedMinutes) return
+  if (endElapsedMinutes === null || !Number.isFinite(endElapsedMinutes)
+    || !endTime || endElapsedMinutes === anchor.elapsedMinutes) return
 
   const durationMinutes = Math.abs(endElapsedMinutes - anchor.elapsedMinutes)
   if (durationMinutes < 30 || durationMinutes > 240) {
