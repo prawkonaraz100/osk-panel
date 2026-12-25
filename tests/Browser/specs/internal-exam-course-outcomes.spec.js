@@ -51,8 +51,12 @@ async function revokeExamViewPermission(page, email) {
 }
 
 async function seedExamCourse(page, email) {
-  const output = execFileSync('php', [
-    'tests/Browser/internal-exam-course-fixture.php', email,
+  const output = execFileSync('bash', [
+    '-c',
+    'php "$1" "$2" 3>&1 1>&2',
+    'internal-exam-fixture',
+    'tests/Browser/internal-exam-course-fixture.php',
+    email,
   ], {
     cwd: root,
     env: {
@@ -62,8 +66,8 @@ async function seedExamCourse(page, email) {
     },
     encoding: 'utf8',
   })
-  // The PHP fixture owns the subprocess protocol: stdout is exactly one
-  // JSON document; framework diagnostics are redirected to stderr.
+  // fd 1 is redirected to stderr before Laravel boots; the fixture writes its
+  // one JSON document through fd 3, the original stdout pipe.
   const fixture = JSON.parse(output)
   expect(fixture).toMatchObject({
     student_id: expect.any(String),
