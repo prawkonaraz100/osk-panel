@@ -210,7 +210,7 @@ test('Chromium confirms attendance and credits a practical lesson exactly once t
 
   const attendancePath = sessionPath + '/attendance'
   const attendancePending = responseFor(page, attendancePath, 'PUT')
-  await drawer.getByLabel('Obecny').check()
+  await drawer.getByRole('radio', { name: 'Obecny', exact: true }).check()
   await drawer.getByRole('button', { name: 'Potwierdź obecność' }).click()
   const attendanceResponse = await attendancePending
   expect(attendanceResponse.status()).toBe(200)
