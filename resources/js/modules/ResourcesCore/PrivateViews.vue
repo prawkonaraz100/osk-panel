@@ -82,9 +82,33 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
     :aria-label="(team ? 'Widoki zespołowe · ' : 'Moje widoki · ') + label"
   >
     <div class="view-scope-actions">
-      <button type="button" class="button ghost" :aria-pressed="!team" :disabled="busy || pending" @click="openScope(false)">Moje widoki</button>
-      <button type="button" class="button ghost" :aria-pressed="team" :disabled="busy || pending" @click="openScope(true)">Widoki zespołowe</button>
-      <button v-if="snapshot" type="button" class="button ghost" :disabled="busy || pending" @click="snapshot = undefined">Zamknij</button>
+      <button
+        type="button"
+        class="button ghost"
+        :aria-pressed="!team"
+        :disabled="busy || pending"
+        @click="openScope(false)"
+      >
+        Moje widoki
+      </button>
+      <button
+        type="button"
+        class="button ghost"
+        :aria-pressed="team"
+        :disabled="busy || pending"
+        @click="openScope(true)"
+      >
+        Widoki zespołowe
+      </button>
+      <button
+        v-if="snapshot"
+        type="button"
+        class="button ghost"
+        :disabled="busy || pending"
+        @click="snapshot = undefined"
+      >
+        Zamknij
+      </button>
     </div>
     <fieldset
       v-if="snapshot"
