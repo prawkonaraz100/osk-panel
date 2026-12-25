@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 final class SalesOfficeSegmentService
 {
     private const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'offer_sent', 'enrolled', 'lost', 'withdrawn'];
+
     private const COURSE_STAGES = ['enrolled', 'theory', 'practical', 'internal_exam', 'state_exam', 'completed', 'interrupted'];
 
     public function __construct(
@@ -28,6 +29,7 @@ final class SalesOfficeSegmentService
         $organizationId = $membership['organization_id'];
         if ($subjectType === 'lead') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+
             return $this->leads($organizationId, $filters);
         }
         if ($subjectType !== 'student') {
@@ -36,9 +38,15 @@ final class SalesOfficeSegmentService
 
         $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
         $required = ['students.view', 'courses.view'];
-        if (array_key_exists('overdue', $filters)) $required[] = 'student_finance.view';
-        if (array_key_exists('no_progress', $filters)) $required[] = 'students.progress.view';
-        if (array_key_exists('next_due_before', $filters)) $required[] = 'calendar.view';
+        if (array_key_exists('overdue', $filters)) {
+            $required[] = 'student_finance.view';
+        }
+        if (array_key_exists('no_progress', $filters)) {
+            $required[] = 'students.progress.view';
+        }
+        if (array_key_exists('next_due_before', $filters)) {
+            $required[] = 'calendar.view';
+        }
 
         $visible = null;
         foreach ($required as $permission) {
@@ -50,7 +58,9 @@ final class SalesOfficeSegmentService
                 $visible = $visible === null ? $scope['student_ids'] : array_values(array_intersect($visible, $scope['student_ids']));
             }
         }
-        if ($visible === []) return ['subject_type' => 'student', 'data' => [], 'meta' => ['total' => 0]];
+        if ($visible === []) {
+            return ['subject_type' => 'student', 'data' => [], 'meta' => ['total' => 0]];
+        }
 
         $query = DB::table('students as s')
             ->join('course_enrollments as c', function ($join): void {
@@ -173,18 +183,25 @@ final class SalesOfficeSegmentService
         }
         if (isset($filters['status'])) {
             $statuses = array_values(array_unique((array) $filters['status']));
-            if (array_diff($statuses, self::LEAD_STATUSES) !== []) throw ValidationException::withMessages(['filters.status' => ['Nieobsługiwany status.']]);
+            if (array_diff($statuses, self::LEAD_STATUSES) !== []) {
+                throw ValidationException::withMessages(['filters.status' => ['Nieobsługiwany status.']]);
+            }
             $filters['status'] = $statuses;
         }
         if (isset($filters['stage']) && ! in_array($filters['stage'], self::COURSE_STAGES, true)) {
             throw ValidationException::withMessages(['filters.stage' => ['Nieobsługiwany etap kursu.']]);
         }
         foreach (['overdue', 'no_progress'] as $flag) {
-            if (isset($filters[$flag]) && ! is_bool($filters[$flag])) throw ValidationException::withMessages(['filters.'.$flag => ['Wartość musi być logiczna.']]);
+            if (isset($filters[$flag]) && ! is_bool($filters[$flag])) {
+                throw ValidationException::withMessages(['filters.'.$flag => ['Wartość musi być logiczna.']]);
+            }
         }
         if (isset($filters['next_due_before'])) {
-            try { CarbonImmutable::parse($filters['next_due_before']); }
-            catch (\Throwable) { throw ValidationException::withMessages(['filters.next_due_before' => ['Nieprawidłowy termin.']]); }
+            try {
+                CarbonImmutable::parse($filters['next_due_before']);
+            } catch (\Throwable) {
+                throw ValidationException::withMessages(['filters.next_due_before' => ['Nieprawidłowy termin.']]);
+            }
         }
         return $filters;
     }
