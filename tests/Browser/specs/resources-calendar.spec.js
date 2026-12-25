@@ -4679,21 +4679,21 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       // settled card has rendered its replacement subtree.
       const boards = Array.from(document.querySelectorAll(
         '[data-testid="calendar-card"][aria-busy="false"] [data-testid="calendar-week-timeline"]',
-      )) as HTMLElement[]
+      ))
       const matchingDays = boards.flatMap(board => (Array.from(
         board.querySelectorAll('.week-timeline-day'),
-      ) as HTMLElement[]).filter(day => day.dataset.dayKey === range.dayKey).map(day => ({ board, day })))
+      )).filter(day => day.dataset.dayKey === range.dayKey).map(day => ({ board, day })))
       const match = matchingDays.length === 1 ? matchingDays[0] : null
       const boardElement = match?.board ?? null
       const dayElement = match?.day ?? null
-      const card = boardElement?.closest('[data-testid="calendar-card"]') as HTMLElement | null
+      const card = boardElement?.closest('[data-testid="calendar-card"]')
       const startElement = Array.from(dayElement?.querySelectorAll('.day-timeline-slot') ?? [])
-        .find(slot => (slot as HTMLButtonElement).dataset.time === range.from) as HTMLButtonElement | undefined
+        .find(slot => (slot).dataset.time === range.from)
       const endElement = Array.from(dayElement?.querySelectorAll('.day-timeline-slot') ?? [])
-        .find(slot => (slot as HTMLButtonElement).dataset.time === range.to) as HTMLButtonElement | undefined
-      const board = dayElement?.closest('.week-timeline-board') as HTMLElement | null
-      const scrollport = dayElement?.querySelector('.week-timeline-scroll') as HTMLElement | null
-      const canvas = dayElement?.querySelector('.week-timeline-canvas') as HTMLElement | null
+        .find(slot => (slot).dataset.time === range.to)
+      const board = dayElement?.closest('.week-timeline-board')
+      const scrollport = dayElement?.querySelector('.week-timeline-scroll')
+      const canvas = dayElement?.querySelector('.week-timeline-canvas')
 
       if (matchingDays.length !== 1 || !(card instanceof HTMLElement)
         || !(boardElement instanceof HTMLElement) || !(dayElement instanceof HTMLElement)
