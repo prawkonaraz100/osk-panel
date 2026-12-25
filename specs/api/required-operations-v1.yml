@@ -514,6 +514,11 @@ operations:
     - { id: sales.members.list, method: GET, path: /sales/members }
     - { id: private_views.get, method: GET, path: '/private-views/{area}' }
     - { id: private_views.replace, method: PUT, path: '/private-views/{area}' }
+    - { id: sales.saved_views.team.list, method: GET, path: '/private-views/{area}/team' }
+    - { id: sales.saved_views.team.replace, method: PUT, path: '/private-views/{area}/team' }
+    - { id: sales.office_segments.list, method: GET, path: /sales/office-segments }
+    - { id: sales.office_segments.create, method: POST, path: /sales/office-segments }
+    - { id: sales.office_segments.bulk_action, method: POST, path: '/sales/office-segments/{segmentId}/bulk-actions' }
     - { id: sales.contacts.list, method: GET, path: '/sales/leads/{leadId}/contacts' }
     - { id: sales.contacts.record, method: POST, path: '/sales/leads/{leadId}/contacts' }
     - { id: sales.leads.list, method: GET, path: /sales/leads }
@@ -554,8 +559,8 @@ coverage_status:
   coverage_change_note: Intentional addition of four in-app office task endpoints; four new HTTP requirement rows and four canonical operations.
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 326
-  unique_openapi_path_method_operations_required: 312
+  http_requirement_rows: 331
+  unique_openapi_path_method_operations_required: 317
   shared_capability_rows_reusing_existing_operationId: 14
   direct_and_shared_http_requirements_with_operationId_mapping: 307
   direct_and_shared_http_requirements_without_operationId_mapping: 0
