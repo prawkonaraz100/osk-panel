@@ -2000,10 +2000,12 @@ function dropWeeklyDispatchResourceAtPosition(
   // Native HTML drag may retarget drop to the resource wrapper. This bubble
   // fallback resolves the physical day/availability target without preempting
   // a more specific day or availability handler during capture.
-  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
-  const availabilityTarget = pointTarget instanceof Element
-    ? pointTarget.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
-    : null
+  const pointTargets = document.elementsFromPoint(event.clientX, event.clientY)
+  const availabilityTarget = pointTargets
+    .map(target => target instanceof Element
+      ? target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+      : null)
+    .find((target): target is HTMLElement => Boolean(target && resource.contains(target))) ?? null
   const slotId = availabilityTarget?.dataset.slotId
   if (slotId) {
     event.preventDefault()
@@ -2024,16 +2026,21 @@ function dropWeeklyDispatchResourceAtPosition(
   // when the pointer is physically over a nested day cell. Resolve that
   // physical child first; retain the rectangle fallback for retargeted events
   // whose hit-test resolves to a non-day wrapper.
-  const physicalDay = pointTarget instanceof Element
-    ? pointTarget.closest<HTMLElement>('.weekly-dispatch-day')
-    : null
-  const targetDay = physicalDay && resource.contains(physicalDay)
-    ? physicalDay
-    : Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+  const physicalDay = pointTargets
+    .map(target => target instanceof Element
+      ? target.closest<HTMLElement>('.weekly-dispatch-day')
+      : null)
+    .find((day): day is HTMLElement => Boolean(day && resource.contains(day))) ?? null
+  const targetDay = physicalDay
+    ?? Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
       .find(day => {
         const rect = day.getBoundingClientRect()
-        return event.clientX >= rect.left && event.clientX <= rect.right
-          && event.clientY >= rect.top && event.clientY <= rect.bottom
+        const visibleLeft = Math.max(rect.left, 0)
+        const visibleRight = Math.min(rect.right, window.innerWidth)
+        const visibleTop = Math.max(rect.top, 0)
+        const visibleBottom = Math.min(rect.bottom, window.innerHeight)
+        return event.clientX >= visibleLeft && event.clientX <= visibleRight
+          && event.clientY >= visibleTop && event.clientY <= visibleBottom
       })
   const date = targetDay?.dataset.date
   if (!date) return
