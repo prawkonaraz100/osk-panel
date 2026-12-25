@@ -3341,7 +3341,10 @@ test('CRM communication templates validate placeholders and render a preview wit
   const refreshedLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await refreshedLogin).status()).toBe(200)
-  await page.goto('/sprzedaz')
+  // Wait for the authenticated landing navigation to settle before navigating
+  // directly to CRM; otherwise the pending post-login redirect can abort this goto.
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
+  await page.goto('/sprzedaz', { waitUntil: 'domcontentloaded' })
 
   const permissions = (await page.locator('meta[name="sales-permissions"]').getAttribute('content') ?? '').split(',')
   expect(permissions).toEqual(expect.arrayContaining([

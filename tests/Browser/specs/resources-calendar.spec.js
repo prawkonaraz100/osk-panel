@@ -269,18 +269,48 @@ async function dragLessonToTarget(source, targetDay) {
   // Start on actual card text, not an arbitrary blank part of its box. This
   // preserves the native draggable ancestor while avoiding text-selection
   // surfaces produced by nested layout and checkbox affordances.
-  const sourceHandle = source.locator('strong, span, small').first()
-  const sourceHandleBounds = await sourceHandle.boundingBox()
-  if (!sourceHandleBounds) throw new Error('Nie można znaleźć widocznego uchwytu tekstowego karty jazdy.')
-  const sourcePoint = {
-    x: sourceHandleBounds.x + sourceHandleBounds.width / 2,
-    y: sourceHandleBounds.y + sourceHandleBounds.height / 2,
-  }
-  const sourceContainsHit = await source.evaluate((element, point) => {
-    const hit = document.elementFromPoint(point.x, point.y)
-    return Boolean(hit && element.contains(hit))
-  }, sourcePoint)
-  expect(sourceContainsHit, 'native drag must begin on the draggable lesson card').toBe(true)
+  // Probe the visible interior of the draggable itself. A text descendant
+  // can be covered by an overlapping card action or stacking context even
+  // while another point on the draggable button is a valid native drag handle.
+  const sourceProbe = await source.evaluate(element => {
+    if (!(element instanceof HTMLElement) || element.getAttribute('draggable') !== 'true') return null
+    const bounds = element.getBoundingClientRect()
+    // Pick both ends of a short threshold-crossing movement inside the
+    // draggable surface. Starting on text and then moving a fixed 24px can
+    // leave narrow lesson buttons before Chromium dispatches dragstart.
+    const centerX = bounds.left + bounds.width / 2
+    const centerY = bounds.top + bounds.height / 2
+    // Cross the native drag threshold with the smallest practical movement.
+    // Traversing the full card before leaving its source can trigger browser
+    // auto-scroll; the previously measured drop point then no longer describes
+    // the visible target and Chromium may deliver drop to an adjacent control.
+    const threshold = 20
+    const candidates = [
+      { start: [centerX - threshold / 2, centerY], move: [centerX + threshold / 2, centerY] },
+      { start: [centerX + threshold / 2, centerY], move: [centerX - threshold / 2, centerY] },
+      { start: [centerX, centerY - threshold / 2], move: [centerX, centerY + threshold / 2] },
+      { start: [centerX, centerY + threshold / 2], move: [centerX, centerY - threshold / 2] },
+    ]
+    for (const candidate of candidates) {
+      // Candidate coordinates are already viewport coordinates derived from
+      // getBoundingClientRect(); do not scale them by the card dimensions again.
+      const point = { x: candidate.start[0], y: candidate.start[1] }
+      const dragPoint = { x: candidate.move[0], y: candidate.move[1] }
+      if (Math.hypot(dragPoint.x - point.x, dragPoint.y - point.y) < 8) continue
+      const hit = document.elementFromPoint(point.x, point.y)
+      const destinationHit = document.elementFromPoint(dragPoint.x, dragPoint.y)
+      if (!hit || !element.contains(hit) || !destinationHit || !element.contains(destinationHit)) continue
+      const interactive = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+      if (interactive && interactive !== element) continue
+      return { point, dragPoint, containsHit: true }
+    }
+    return null
+  })
+  expect(sourceProbe, 'native drag must expose an in-bounds threshold path on the draggable lesson card').not.toBeNull()
+  if (!sourceProbe) throw new Error('Nie znaleziono wewnętrznej ścieżki rozpoczęcia przeciągania karty jazdy.')
+  const sourcePoint = sourceProbe.point
+  const dragThresholdPoint = sourceProbe.dragPoint
+  expect(sourceProbe.containsHit, 'native drag must begin on the draggable lesson card').toBe(true)
 
   // Select a real hit-tested point inside the requested drop boundary. A
   // fixed heading/center coordinate is not portable across day cells,
@@ -345,10 +375,10 @@ async function dragLessonToTarget(source, targetDay) {
   await page.mouse.move(sourcePoint.x, sourcePoint.y)
   await page.mouse.down()
   try {
-    // Cross Chromium's native drag threshold deliberately before traversing
-    // the longer route. This prevents a long initial jump from becoming text
-    // selection when the source card is near another hit-test boundary.
-    await page.mouse.move(sourcePoint.x + 12, sourcePoint.y + 4, { steps: 2 })
+    // Cross Chromium's native drag threshold while remaining on the
+    // draggable element. Only after dragstart is observed do we traverse to
+    // the separate drop target.
+    await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 1 })
     const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
     expect(dragStarted, 'native Chromium drag must start from the lesson card before traversing to the target').toBe(true)
     await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
@@ -362,7 +392,6 @@ async function dragLessonToTarget(source, targetDay) {
     }
     return window.__oskDragLifecycle
   })
-  console.log('OSK_NATIVE_DRAG_LIFECYCLE=' + JSON.stringify(lifecycle))
   const eventTypes = lifecycle.map(event => event.type)
   let previousIndex = -1
   for (const requiredType of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
@@ -4598,6 +4627,202 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
   expect(updated.headers()['etag']).toBe('"v2"')
   expect(await updated.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
   await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana')
+})
+
+test('calendar week time grid drag-selects an exact lesson duration without saving', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-week-timeline-range-draft')
+  await createLesson(page, fixture, 'Jazda przykrywająca slot osi', '10:00')
+  const mutations = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())
+      && (path.startsWith('/api/v1/calendar/') || path.startsWith('/api/v1/training-sessions/'))) {
+      mutations.push(request.method() + ' ' + path)
+    }
+  })
+
+  await page.getByTestId('calendar-week-timeline-button').click()
+  // The timeline shell appears before its asynchronous event projection is
+  // ready. Wait for the authoritative calendar state before measuring slots;
+  // otherwise Vue can replace the day subtree while the range geometry is read.
+  await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
+  // Resolve the timeline through the settled calendar card, not a document-wide
+  // last() match. During the month-to-week transition Vue can retain an outgoing
+  // board briefly; that detached/leaving subtree must never supply drag geometry.
+  const activeBoard = page.locator('[data-testid="calendar-card"][aria-busy="false"] [data-testid="calendar-week-timeline"]')
+  const day = activeBoard.locator('.week-timeline-day[data-day-key="2026-09-15"]')
+  // Exercise the real pointer lifecycle: production resolves document-level
+  // release coordinates against the physical slot, without pointer capture.
+  const dragRange = async (from, to) => {
+    const start = day.getByRole('button', { name: 'Dodaj wpis od ' + from })
+    const end = day.getByRole('button', { name: 'Dodaj wpis od ' + to })
+    // Align the shared timeline scrollport once for the complete range.
+    // Calling scrollIntoViewIfNeeded() on each endpoint in sequence is unsafe:
+    // the second call can scroll the first endpoint back out of the clipped
+    // viewport, so the subsequent native mouse gesture starts outside the grid.
+    // Resolve both endpoints and their geometry from the live day locator in
+    // one browser task. A prior locator.evaluate(start) could retain a slot
+    // while Vue replaces the day subtree after the calendar's busy flag clears.
+    await expect(activeBoard).toHaveCount(1)
+    await expect(day).toHaveCount(1)
+    await expect(start).toBeVisible()
+    await expect(end).toBeVisible()
+    // The day scrollport is independently scrollable, but it can itself sit
+    // below the browser viewport when the page is left at the top of the CRM.
+    // Visibility assertions only check CSS visibility, not viewport exposure.
+    // Bring the complete active timeline board into the page viewport before
+    // aligning its nested horizontal and vertical scroll containers.
+    await activeBoard.scrollIntoViewIfNeeded()
+    // Resolve the actual start button, its containing day, the end button and
+    // both scroll containers in one browser task. This avoids a separate
+    // expect.poll() repeatedly querying a board while Vue updates its subtree:
+    // the previous readiness poll could stay false even though the scoped
+    // start/end locators were already attached and visible.
+    const { startPoint: measuredStartPoint, endPoint: measuredEndPoint } = await page.evaluate(range => {
+      // Resolve the complete active calendar subtree from the document in one
+      // synchronous task. Locator.evaluate can retain a Vue transition node
+      // between locator resolution and callback execution even after the
+      // settled card has rendered its replacement subtree.
+      const boards = Array.from(document.querySelectorAll(
+        '[data-testid="calendar-card"][aria-busy="false"] [data-testid="calendar-week-timeline"]',
+      ))
+      const matchingDays = boards.flatMap(board => (Array.from(
+        board.querySelectorAll('.week-timeline-day'),
+      )).filter(day => day.dataset.dayKey === range.dayKey).map(day => ({ board, day })))
+      const match = matchingDays.length === 1 ? matchingDays[0] : null
+      const boardElement = match?.board ?? null
+      const dayElement = match?.day ?? null
+      const card = boardElement?.closest('[data-testid="calendar-card"]')
+      const startElement = Array.from(dayElement?.querySelectorAll('.day-timeline-slot') ?? [])
+        .find(slot => (slot).dataset.time === range.from)
+      const endElement = Array.from(dayElement?.querySelectorAll('.day-timeline-slot') ?? [])
+        .find(slot => (slot).dataset.time === range.to)
+      const board = dayElement?.closest('.week-timeline-board')
+      const scrollport = dayElement?.querySelector('.week-timeline-scroll')
+      const canvas = dayElement?.querySelector('.week-timeline-canvas')
+
+      if (matchingDays.length !== 1 || !(card instanceof HTMLElement)
+        || !(boardElement instanceof HTMLElement) || !(dayElement instanceof HTMLElement)
+        || !(board instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
+        || !(canvas instanceof HTMLElement) || !(startElement instanceof HTMLButtonElement)
+        || !(endElement instanceof HTMLButtonElement) || card.getAttribute('aria-busy') !== 'false'
+        || !card.isConnected || !boardElement.isConnected || !dayElement.isConnected
+        || !startElement.isConnected || !endElement.isConnected
+        || !card.contains(boardElement) || !boardElement.contains(dayElement)
+        || startElement.dataset.time !== range.from || endElement.dataset.time !== range.to
+        || dayElement.dataset.dayKey !== range.dayKey) {
+        throw new Error('Requested range endpoints must belong to the same connected weekly day')
+      }
+
+      // Bring the requested day into the board's real horizontal viewport.
+      const boardRect = board.getBoundingClientRect()
+      const dayRect = dayElement.getBoundingClientRect()
+      const visibleLeft = boardRect.left + board.clientLeft
+      const visibleRight = visibleLeft + board.clientWidth
+      const horizontalMargin = 8
+      if (dayRect.left < visibleLeft + horizontalMargin) {
+        board.scrollLeft = Math.max(0, board.scrollLeft - (visibleLeft + horizontalMargin - dayRect.left))
+      } else if (dayRect.right > visibleRight - horizontalMargin) {
+        board.scrollLeft = Math.min(
+          board.scrollWidth - board.clientWidth,
+          board.scrollLeft + dayRect.right - (visibleRight - horizontalMargin),
+        )
+      }
+
+      // Scroll the day's independent vertical timeline so both endpoints are
+      // physically hittable, preserving the exact selected interval.
+      const scrollRect = scrollport.getBoundingClientRect()
+      const startRect = startElement.getBoundingClientRect()
+      const endRect = endElement.getBoundingClientRect()
+      const rangeTop = Math.min(startRect.top, endRect.top)
+      const rangeBottom = Math.max(startRect.bottom, endRect.bottom)
+      const margin = 12
+      // A nested scrollport may be clipped by the document viewport even when
+      // its own client box contains the requested interval. Align against the
+      // intersection of both viewports so the native pointer starts on pixels
+      // that are actually exposed to the user, not merely inside scroll content.
+      const visibleTop = Math.max(scrollRect.top, margin)
+      const visibleBottom = Math.min(scrollRect.bottom, window.innerHeight) - margin
+      if (rangeBottom - rangeTop > visibleBottom - visibleTop) {
+        throw new Error('Timeline range does not fit in the visible browser scrollport')
+      }
+      if (rangeTop < visibleTop) {
+        scrollport.scrollTop = Math.max(0, scrollport.scrollTop - (visibleTop - rangeTop))
+      } else if (rangeBottom > visibleBottom) {
+        scrollport.scrollTop = Math.min(
+          scrollport.scrollHeight - scrollport.clientHeight,
+          scrollport.scrollTop + rangeBottom - visibleBottom,
+        )
+      }
+
+      const startBounds = startElement.getBoundingClientRect()
+      const endBounds = endElement.getBoundingClientRect()
+      return {
+        startPoint: { x: startBounds.left + startBounds.width / 2, y: startBounds.top + startBounds.height / 2 },
+        endPoint: { x: endBounds.left + endBounds.width / 2, y: endBounds.top + endBounds.height / 2 },
+      }
+    }, { from, to, dayKey: '2026-09-15' })
+    const resolveVisibleHitPoint = async (locator, measuredPoint, endpoint) => {
+      const point = await locator.evaluate((element, center) => {
+        const rect = element.getBoundingClientRect()
+        const candidates = [
+          center,
+          { x: center.x, y: rect.top + rect.height * 0.25 },
+          { x: center.x, y: rect.top + rect.height * 0.75 },
+          { x: rect.left + rect.width * 0.25, y: center.y },
+          { x: rect.left + rect.width * 0.75, y: center.y },
+          { x: rect.left + rect.width * 0.25, y: rect.top + rect.height * 0.25 },
+          { x: rect.left + rect.width * 0.75, y: rect.top + rect.height * 0.25 },
+          { x: rect.left + rect.width * 0.25, y: rect.top + rect.height * 0.75 },
+          { x: rect.left + rect.width * 0.75, y: rect.top + rect.height * 0.75 },
+        ]
+        return candidates.find(candidate => {
+          if (candidate.x < rect.left || candidate.x > rect.right
+            || candidate.y < rect.top || candidate.y > rect.bottom
+            || candidate.x < 0 || candidate.y < 0
+            || candidate.x >= window.innerWidth || candidate.y >= window.innerHeight) return false
+          const hit = document.elementFromPoint(candidate.x, candidate.y)
+          return hit === element || (hit instanceof Element && element.contains(hit))
+        }) ?? null
+      }, measuredPoint)
+      expect(point, endpoint + ' range endpoint must expose a real visible slot hit target')
+        .not.toBeNull()
+      return point
+    }
+    const startPoint = await resolveVisibleHitPoint(start, measuredStartPoint, from)
+    const endPoint = await resolveVisibleHitPoint(end, measuredEndPoint, to)
+    await page.mouse.move(startPoint.x, startPoint.y)
+    await page.mouse.down()
+    await page.mouse.move(endPoint.x, endPoint.y, { steps: 6 })
+    await page.mouse.up()
+  }
+
+  await dragRange('09:00', '14:00')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(mutations).toEqual([])
+
+  // The fixture includes a planned lesson at 10:00. Its event card overlays
+  // the empty-slot hit target, so begin and end on genuinely free timeline slots.
+  await dragRange('11:00', '12:30')
+  let dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('11:00')
+  await expect(dialog.getByLabel('Ilość godzin')).toHaveValue('01:30')
+  await expect(dialog.getByTestId('calendar-form-notice')).toContainText('zaznaczonego zakresu')
+  expect(mutations).toEqual([])
+  await dialog.getByRole('button', { name: 'Anuluj' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await dragRange('12:00', '11:00')
+  dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('11:00')
+  await expect(dialog.getByLabel('Ilość godzin')).toHaveValue('01:00')
+  expect(mutations).toEqual([])
+  await dialog.getByRole('button', { name: 'Anuluj' }).click()
+  await expect(dialog).toHaveCount(0)
 })
 
 test('calendar week time grid shows seven local-day timelines and prefills a selected free slot', async ({ page }) => {
@@ -9238,6 +9463,120 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await dragLessonToTarget(secondSource, slots.nth(1))
     await expect(editor).toHaveCount(0)
     expect(writesBeforeConfirm).toHaveLength(1)
+    expect(providerCalls).toEqual([])
+    timezonePage.off('request', observeWrites)
+  } finally {
+    await timezoneContext.close()
+  }
+})
+
+test('weekly dispatch drops an unassigned queue lesson onto instructor availability in the school timezone without saving until confirmed', async ({ page }) => {
+  const browser = page.context().browser()
+  if (!browser) throw new Error('Nie można utworzyć kontekstu przeglądarki dla testu strefy czasowej.')
+  const timezoneContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:8123',
+    locale: 'pl-PL',
+    timezoneId: 'Pacific/Auckland',
+  })
+  const timezonePage = await timezoneContext.newPage()
+  const providerCalls = watchProviderCalls(timezonePage)
+  try {
+    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-unassigned-instructor-window-drop')
+    const targetInstructor = await createInstructor(timezonePage, fixture.location, 'weekly-dispatch-unassigned-target-instructor')
+    const settings = await getJson(timezonePage, '/api/v1/organization/settings')
+    const csrfToken = await timezonePage.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await timezonePage.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'Europe/Warsaw' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
+
+    // The driving-lesson API requires an instructor. Keep this lesson in
+    // the unassigned queue through its missing vehicle, then use the published
+    // instructor window to reassign it without inventing an invalid API payload.
+    const unassigned = await dashboardMutation(timezonePage, '/api/v1/calendar/driving-lessons', {
+      course_enrollment_id: fixture.courseId,
+      name: 'Nieprzypisana jazda do okna instruktora',
+      starts_at: '2026-09-15T08:00:00Z',
+      ends_at: '2026-09-15T09:00:00Z',
+      instructor_id: fixture.instructor.id,
+      vehicle_id: null,
+      location_id: fixture.location.id,
+    })
+    expect(unassigned).toMatchObject({
+      status: 'planned',
+      instructor_id: fixture.instructor.id,
+      vehicle_id: null,
+      version: 1,
+    })
+
+    await timezonePage.route('**/api/v1/availability-slots?*', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{
+        id: 'weekly-unassigned-instructor-window',
+        instructor_id: targetInstructor.id,
+        vehicle_id: null,
+        location_id: fixture.location.id,
+        starts_at: '2026-09-15T07:00:00Z',
+        ends_at: '2026-09-15T08:30:00Z',
+        status: 'available',
+      }]),
+    }))
+
+    const loaded = responseFor(timezonePage, '/api/v1/calendar/events')
+    await timezonePage.goto('/kalendarz')
+    expect((await loaded).status()).toBe(200)
+    await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
+    const board = timezonePage.getByTestId('calendar-weekly-dispatch')
+    const queueCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + unassigned.id + '"]')
+    const resource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + targetInstructor.id + '"]')
+    const tuesday = resource.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const slot = tuesday.getByTestId('weekly-dispatch-instructor-availability')
+    await expect(queueCard).toHaveAttribute('draggable', 'true')
+    await expect(slot).toHaveCount(1)
+    await expect(slot).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*09:00–10:30/)
+
+    const writes = []
+    const observeWrites = request => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writes.push(request)
+    }
+    timezonePage.on('request', observeWrites)
+    await dragLessonToTarget(queueCard, slot)
+
+    const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+    await expect(editor).toBeVisible()
+    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
+    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
+    await expect(editor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue('')
+    expect(writes).toHaveLength(0)
+    expect(await getJson(timezonePage, '/api/v1/calendar/driving-lessons/' + unassigned.id)).toMatchObject({
+      instructor_id: fixture.instructor.id,
+      vehicle_id: null,
+      version: 1,
+    })
+
+    const update = responseFor(timezonePage, '/api/v1/training-sessions/' + unassigned.id, 'PATCH')
+    await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+    const saved = await update
+    expect(saved.status()).toBe(200)
+    expect(saved.request().headers()['if-match']).toBe('"v1"')
+    expect(saved.headers()['etag']).toBe('"v2"')
+    expect(await saved.json()).toMatchObject({
+      id: unassigned.id,
+      instructor_id: targetInstructor.id,
+      vehicle_id: null,
+      status: 'planned',
+      version: 2,
+    })
+    expect(writes).toHaveLength(1)
     expect(providerCalls).toEqual([])
     timezonePage.off('request', observeWrites)
   } finally {

@@ -34,6 +34,7 @@ import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicl
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
 type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'weekly-dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
+type LessonDropTarget = { date: string; time: string; startsAt?: string; instructorId?: string; vehicleId?: string }
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
 
 type CalendarItem = {
@@ -136,7 +137,7 @@ const mobileInstructorViewportQuery = typeof window !== 'undefined' ? window.mat
 const updateMobileInstructorViewport = (event: MediaQueryListEvent) => { mobileInstructorViewport.value = event.matches }
 const WEEKDAY_LABELS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz']
 
-const loading = ref(false)
+const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -258,8 +259,18 @@ const editingGeneralEvent = ref<CalendarItem | null>(null)
 const quickNextStudentId = ref<string | null>(null)
 const quickNextCourseId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
-const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
+const lessonDropTarget = ref<LessonDropTarget | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
+const weekTimelineRangeAnchor = ref<{
+  dayKey: string
+  dayElement: HTMLElement
+  elapsedMinutes: number
+  time: string
+  pointerId: number
+  lastElapsedMinutes: number | null
+  lastTime: string | null
+} | null>(null)
+let suppressWeekTimelineSlotClick = false
 const eventSearch = ref('')
 
 function onBulkRescheduleSaved(count: number): void {
@@ -394,6 +405,12 @@ watch(
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleWorkspacePanelEscape, true)
   document.removeEventListener('keydown', handleCalendarDialogTab, true)
+  document.removeEventListener('pointerdown', handleWeekTimelineDocumentPointerDown, true)
+  document.removeEventListener('mousedown', handleWeekTimelineDocumentMouseDown, true)
+  document.removeEventListener('pointermove', handleWeekTimelineDocumentPointerMove, true)
+  document.removeEventListener('pointerup', handleWeekTimelineDocumentPointerUp, true)
+  document.removeEventListener('mouseup', handleWeekTimelineDocumentMouseUp, true)
+  document.removeEventListener('pointercancel', handleWeekTimelineDocumentPointerCancel, true)
   mobileInstructorViewportQuery?.removeEventListener('change', updateMobileInstructorViewport)
   if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
   resourcePreflightTimer = null
@@ -1320,6 +1337,12 @@ async function loadCalendarContext(): Promise<boolean> {
 
 onMounted(async () => {
   mobileInstructorViewportQuery?.addEventListener('change', updateMobileInstructorViewport)
+  document.addEventListener('pointerdown', handleWeekTimelineDocumentPointerDown, true)
+  document.addEventListener('mousedown', handleWeekTimelineDocumentMouseDown, true)
+  document.addEventListener('pointermove', handleWeekTimelineDocumentPointerMove, true)
+  document.addEventListener('pointerup', handleWeekTimelineDocumentPointerUp, true)
+  document.addEventListener('mouseup', handleWeekTimelineDocumentMouseUp, true)
+  document.addEventListener('pointercancel', handleWeekTimelineDocumentPointerCancel, true)
   if (!await loadCalendarContext()) return
   try {
     worktimeVisible.value = (await api<{ can_view: boolean }>('/api/v1/calendar/worktime/access')).data.can_view
@@ -1915,21 +1938,30 @@ function editGeneralEvent(item: CalendarItem): void {
   drawerOpen.value = true
 }
 
-function openLessonEditor(item: CalendarItem, target: { date: string; time: string; instructorId?: string; vehicleId?: string } | null = null): void {
+function openLessonEditor(item: CalendarItem, target: LessonDropTarget | null = null): void {
   if (!isFormalLesson(item) || item.status !== 'planned') return
   selectedLesson.value = null
   editingLesson.value = item
-  lessonDropTarget.value = target
+  lessonDropTarget.value = target ? {
+    date: target.date,
+    time: target.time,
+    startsAt: target.startsAt,
+    instructorId: target.instructorId,
+    vehicleId: target.vehicleId,
+  } : null
 }
 
 function startLessonDrag(event: DragEvent, item: CalendarItem): void {
   if (!isFormalLesson(item) || item.status !== 'planned') return
-  // Keep the active item authoritative even if a browser omits DataTransfer.
-  draggedLessonSourceId.value = item.source_id
+  const source = event.currentTarget instanceof HTMLElement
+    ? event.currentTarget.dataset.lessonId
+    : undefined
+  const lessonId = source || item.source_id
+  draggedLessonSourceId.value = lessonId
   if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
-  event.dataTransfer.setData('application/x-osk-training-session', item.source_id)
-  event.dataTransfer.setData('text/plain', item.source_id)
+  event.dataTransfer.setData('application/x-osk-training-session', lessonId)
+  event.dataTransfer.setData('text/plain', lessonId)
 }
 
 // Only the active in-app drag state is authoritative. Chromium can retain
@@ -1937,9 +1969,13 @@ function startLessonDrag(event: DragEvent, item: CalendarItem): void {
 // after dragend cleared the active state can open the editor for another lesson.
 function consumeDraggedLessonId(event: DragEvent): string | null {
   if (event.type !== 'drop') return null
-  const id = draggedLessonSourceId.value
+  // The custom in-app MIME value belongs to this native drag session. Prefer
+  // it over reactive state so consecutive drags cannot reuse the previous
+  // lesson if dragend delivery and Vue updates are interleaved by Chromium.
+  const transferredId = event.dataTransfer?.getData('application/x-osk-training-session').trim() || ''
+  const activeId = draggedLessonSourceId.value
   draggedLessonSourceId.value = null
-  return id
+  return transferredId || activeId
 }
 
 function allowLessonDrop(event: DragEvent): void {
@@ -1947,10 +1983,85 @@ function allowLessonDrop(event: DragEvent): void {
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
+function dropWeeklyDispatchResourceAtPosition(
+  event: DragEvent,
+  resourceId: string,
+  resourceKind: 'instructor' | 'vehicle',
+): void {
+  const resource = event.currentTarget
+  if (!(resource instanceof HTMLElement)) return
+  const daysContainer = resource.querySelector<HTMLElement>('.weekly-dispatch-days')
+  if (!daysContainer) return
+
+  // Native HTML drag may retarget drop to the resource wrapper. Do not reject
+  // the event against the aggregate days-container rectangle: Chromium can
+  // report the resource wrapper as the drop target even when the pointer is
+  // physically over a nested day. Resolve the concrete day below by hit-test
+  // first and its own rectangle second.
+  // Native HTML drag may retarget drop to the resource wrapper. This bubble
+  // fallback resolves the physical day/availability target without preempting
+  // a more specific day or availability handler during capture.
+  const pointTargets = document.elementsFromPoint(event.clientX, event.clientY)
+  const availabilityTarget = pointTargets
+    .map(target => target instanceof Element
+      ? target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+      : null)
+    .find((target): target is HTMLElement => Boolean(target && resource.contains(target))) ?? null
+  const slotId = availabilityTarget?.dataset.slotId
+  if (slotId) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (resourceKind === 'instructor') {
+      const slot = instructorAvailabilitySlots.value.find(candidate =>
+        candidate.id === slotId && candidate.instructor_id === resourceId)
+      if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: resourceId })
+    } else {
+      const slot = vehicleAvailabilitySlots.value.find(candidate =>
+        candidate.id === slotId && candidate.vehicle_id === resourceId)
+      if (slot) dropLessonAtAvailability(event, slot, { kind: 'vehicle', id: resourceId })
+    }
+    return
+  }
+
+  // Chromium can dispatch the native drop to the resource wrapper even
+  // when the pointer is physically over a nested day cell. Resolve that
+  // physical child first; retain the rectangle fallback for retargeted events
+  // whose hit-test resolves to a non-day wrapper.
+  const physicalDay = pointTargets
+    .map(target => target instanceof Element
+      ? target.closest<HTMLElement>('.weekly-dispatch-day')
+      : null)
+    .find((day): day is HTMLElement => Boolean(day && resource.contains(day))) ?? null
+  const targetDay = physicalDay
+    ?? Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+      .find(day => {
+        const rect = day.getBoundingClientRect()
+        const visibleLeft = Math.max(rect.left, 0)
+        const visibleRight = Math.min(rect.right, window.innerWidth)
+        const visibleTop = Math.max(rect.top, 0)
+        const visibleBottom = Math.min(rect.bottom, window.innerHeight)
+        return event.clientX >= visibleLeft && event.clientX <= visibleRight
+          && event.clientY >= visibleTop && event.clientY <= visibleBottom
+      })
+  const date = targetDay?.dataset.date
+  if (!date) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (resourceKind === 'instructor') dropLesson(event, date, resourceId)
+  else dropVehicleLesson(event, date, resourceId)
+}
+
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
-  const availabilityTarget = event.target instanceof Element
-    ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
-    : null
+  // Native drag events can be retargeted to an overlay or ancestor even when
+  // the pointer is physically over a published availability window. Resolve
+  // the physical drop point first; the day-level capture handler runs before
+  // the nested slot handler and must not consume the lesson as a plain-day drop.
+  const physicalTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const availabilityTarget = (physicalTarget instanceof Element ? physicalTarget : null)
+    ?.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+    ?? (event.target instanceof Element
+      ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+      : null)
   if (availabilityTarget) {
     // The instructor day is the stable capture boundary for this nested
     // target. Resolve the published slot here rather than relying on a second
@@ -1965,18 +2076,26 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
     return
   }
   event.preventDefault()
+  event.stopPropagation()
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
-  openLessonEditor(item, { date, instructorId, time: formatTime(item.starts_at) })
+  const time = formatTime(item.starts_at)
+  const startsAt = buildDateTime(date, time)
+  if (!startsAt) return
+  openLessonEditor(item, { date, instructorId, time, startsAt: startsAt.toISOString() })
 }
 
 function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): void {
   event.preventDefault()
+  event.stopPropagation()
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
-  openLessonEditor(item, { date, vehicleId, time: formatTime(item.starts_at) })
+  const time = formatTime(item.starts_at)
+  const startsAt = buildDateTime(date, time)
+  if (!startsAt) return
+  openLessonEditor(item, { date, vehicleId, time, startsAt: startsAt.toISOString() })
 }
 
 function dropLessonAtAvailability(
@@ -1999,6 +2118,7 @@ function dropLessonAtAvailability(
   const target = {
     date: dateKeyInTimeZone(slotStart, organizationTimezone.value),
     time: formatTime(slot.starts_at),
+    startsAt: slotStart.toISOString(),
     ...(resource.kind === 'instructor' ? { instructorId: resource.id } : { vehicleId: resource.id }),
   }
   if (!buildDateTime(target.date, target.time)) return
@@ -2031,9 +2151,12 @@ function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
 
   // Prefer the slot that actually received the native drop. Geometry-based
   // selection remains a fallback for drops on the canvas between slot buttons.
-  const eventTarget = event.target
-  const hitSlot = eventTarget instanceof Element
-    ? eventTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+  // Drag events may be retargeted to a capturing ancestor or an overlay.
+  // Resolve the actual point under the pointer so the selected slot is the
+  // one the operator visibly dropped onto, not the first slot in a nearby row.
+  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const hitSlot = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot')
     : null
   const rows = Array.from(canvas.querySelectorAll<HTMLElement>('.day-timeline-row'))
   const targetRow = hitSlot?.closest<HTMLElement>('.day-timeline-row') ?? rows.reduce<HTMLElement | null>((nearest, row) => {
@@ -2049,7 +2172,10 @@ function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
 }
 
 function finishLessonDrag(event: DragEvent): void {
-  if (event.dataTransfer?.dropEffect === 'none') draggedLessonSourceId.value = null
+  // A drop handler consumes the lesson ID before dragend. Always clear any
+  // remaining state so a cancelled or rejected drag cannot leak into the
+  // next drag session.
+  if (event.type === 'dragend') draggedLessonSourceId.value = null
 }
 
 function lessonStatus(item: CalendarItem): string {
@@ -2069,7 +2195,223 @@ function dailyPlanStatus(item: CalendarItem): string {
   } as Record<string, string>)[item.status] ?? item.status
 }
 
+function weekTimelineSlotAtPoint(
+  clientX: number,
+  clientY: number,
+  dayKey: string,
+  eventTarget: EventTarget | null = null,
+  preferEventTarget = false,
+  dayElement: HTMLElement | null = null,
+): HTMLButtonElement | null {
+  // Resolve within the exact day that owns this pointer sequence. During Vue
+  // leave/enter transitions, multiple boards can temporarily contain the same
+  // date; a document-wide first-match lookup can select the outgoing day.
+  const day = dayElement?.isConnected && dayElement.dataset.dayKey === dayKey
+    ? dayElement
+    : null
+  const canvas = day?.querySelector<HTMLElement>('.week-timeline-canvas')
+  const scrollport = day?.querySelector<HTMLElement>('.week-timeline-scroll')
+  const scrollRect = scrollport?.getBoundingClientRect()
+  // The canvas is taller than its scrollport. A point can be visible inside
+  // the clipped scrollport while browser layout reports a canvas rect spanning
+  // the entire scrolled content; validate the visible viewport, then hit-test
+  // the actual slot button rectangles below.
+  if (!day || !canvas || !scrollRect
+    || clientX < scrollRect.left || clientX > scrollRect.right
+    || clientY < scrollRect.top || clientY > scrollRect.bottom) return null
+
+  // Without pointer capture, pointerup's target is the physical release target.
+  // Prefer it to geometric reconstruction, which is ambiguous because timeline
+  // row separators have zero height while their slot buttons extend 30px below.
+  const physicalTarget = document.elementFromPoint(clientX, clientY)
+  // On pointerdown the dispatched target is the element that actually
+  // received the press. A transparent event-layer boundary can make the
+  // independent elementFromPoint hit-test report an adjacent event card.
+  // On release, prefer the physical hit-test so a drag ending over an event
+  // card is rejected even if the original target was retargeted.
+  const eventElement = eventTarget instanceof Element ? eventTarget : null
+  const eventSlot = eventElement?.closest<HTMLButtonElement>('.day-timeline-slot')
+  if (preferEventTarget && eventSlot && day.contains(eventSlot) && !eventSlot.disabled) {
+    const rect = eventSlot.getBoundingClientRect()
+    if (clientX >= rect.left && clientX <= rect.right
+      && clientY >= rect.top && clientY <= rect.bottom) return eventSlot
+  }
+  if (physicalTarget instanceof Element && physicalTarget.closest('.day-timeline-event')) return null
+  if (!preferEventTarget && eventSlot && day.contains(eventSlot) && !eventSlot.disabled) {
+    const rect = eventSlot.getBoundingClientRect()
+    if (clientX >= rect.left && clientX <= rect.right
+      && clientY >= rect.top && clientY <= rect.bottom) return eventSlot
+  }
+
+  const physicalSlot = physicalTarget instanceof Element
+    ? physicalTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
+  if (physicalSlot && day.contains(physicalSlot) && !physicalSlot.disabled) return physicalSlot
+
+  // Fallback for browser events whose target is retargeted to a container:
+  // resolve against actual slot button rectangles, not zero-height row separators.
+  const slots = Array.from(day.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+  return slots.find((slot) => {
+    if (slot.disabled) return false
+    const rect = slot.getBoundingClientRect()
+    return clientX >= rect.left && clientX <= rect.right
+      && clientY >= rect.top && clientY <= rect.bottom
+  }) ?? null
+}
+
+function startWeekTimelineRangeAtSlot(
+  event: MouseEvent | PointerEvent,
+  dayKey: string,
+  slot: HTMLButtonElement,
+  pointerId: number,
+): void {
+  if (weekTimelineRangeAnchor.value) return
+  // A new input sequence supersedes click suppression left by an earlier drag.
+  suppressWeekTimelineSlotClick = false
+  if (event.button !== 0 || slot.disabled) return
+
+  const elapsedMinutes = Number(slot.dataset.elapsedMinutes)
+  const time = slot.dataset.time
+  if (!Number.isFinite(elapsedMinutes) || !time) return
+
+  // The slot button that received the press is the authoritative origin.
+  // Avoid re-hit-testing its coordinates: overlapping timeline layers and
+  // scrolling can make elementFromPoint disagree with the event target.
+  weekTimelineRangeAnchor.value = {
+    dayKey,
+    dayElement: slot.closest<HTMLElement>('.week-timeline-day') as HTMLElement,
+    elapsedMinutes,
+    time,
+    pointerId,
+    lastElapsedMinutes: null,
+    lastTime: null,
+  }
+}
+
+function cancelWeekTimelineRange(): void {
+  weekTimelineRangeAnchor.value = null
+}
+
+function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey: string): void {
+  const anchor = weekTimelineRangeAnchor.value
+  if (!anchor) return
+
+  // Pointer capture can retarget pointerup to the origin button. A matching
+  // mouseup listener is a second native-browser completion path for mouse
+  // input; whichever event arrives first consumes the anchor, so it cannot
+  // open the draft twice.
+  // With no pointer capture, pointerup/mouseup exposes the physical
+  // release target. Prefer that dispatched slot before consulting the
+  // independent hit-test, which can disagree at overlapping event boundaries.
+  const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true, anchor.dayElement)
+  suppressWeekTimelineSlotClick = !releaseSlot
+    || Number(releaseSlot.dataset.elapsedMinutes) !== anchor.elapsedMinutes
+
+  finishWeekTimelineRange(event, dayKey)
+}
+
+function startWeekTimelineRangeFromDocument(event: MouseEvent | PointerEvent): void {
+  if (event.button !== 0 || weekTimelineRangeAnchor.value) return
+  const eventTarget = event.target instanceof Element ? event.target : null
+  const physicalTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const day = eventTarget?.closest<HTMLElement>('.week-timeline-day')
+    ?? (physicalTarget instanceof Element ? physicalTarget.closest<HTMLElement>('.week-timeline-day') : null)
+  const dayKey = day?.dataset.dayKey
+  if (!day || !dayKey) return
+  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true, day)
+  if (!slot || !day.contains(slot)) return
+  startWeekTimelineRangeAtSlot(event, dayKey, slot, event instanceof PointerEvent ? event.pointerId : -1)
+}
+
+function handleWeekTimelineDocumentPointerDown(event: PointerEvent): void {
+  startWeekTimelineRangeFromDocument(event)
+}
+
+function handleWeekTimelineDocumentMouseDown(event: MouseEvent): void {
+  startWeekTimelineRangeFromDocument(event)
+}
+
+function rememberWeekTimelineRangeEndpoint(event: MouseEvent | PointerEvent): void {
+  const anchor = weekTimelineRangeAnchor.value
+  if (!anchor || (event instanceof PointerEvent && anchor.pointerId !== event.pointerId)) return
+  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, anchor.dayKey, event.target, true, anchor.dayElement)
+  if (!slot || slot.disabled) return
+  const elapsedMinutes = Number(slot.dataset.elapsedMinutes)
+  const time = slot.dataset.time
+  if (!Number.isFinite(elapsedMinutes) || !time || elapsedMinutes === anchor.elapsedMinutes) return
+  anchor.lastElapsedMinutes = elapsedMinutes
+  anchor.lastTime = time
+}
+
+function handleWeekTimelineDocumentPointerMove(event: PointerEvent): void {
+  rememberWeekTimelineRangeEndpoint(event)
+}
+
+function handleWeekTimelineDocumentPointerUp(event: PointerEvent): void {
+  const anchor = weekTimelineRangeAnchor.value
+  if (!anchor || anchor.pointerId !== event.pointerId) return
+  handleWeekTimelineRangeRelease(event, anchor.dayKey)
+}
+
+function handleWeekTimelineDocumentMouseUp(event: MouseEvent): void {
+  const anchor = weekTimelineRangeAnchor.value
+  if (!anchor) return
+  handleWeekTimelineRangeRelease(event, anchor.dayKey)
+}
+
+function handleWeekTimelineDocumentPointerCancel(event: PointerEvent): void {
+  if (weekTimelineRangeAnchor.value?.pointerId === event.pointerId) cancelWeekTimelineRange()
+}
+
+function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: string): void {
+  const anchor = weekTimelineRangeAnchor.value
+  weekTimelineRangeAnchor.value = null
+  const pointerIdMatches = !(event instanceof PointerEvent) || anchor?.pointerId === event.pointerId
+  if (!anchor || anchor.dayKey !== dayKey || !pointerIdMatches) return
+  // Resolve the release coordinate for mouse, touch and pen alike. Event
+  // targets are not a reliable destination after pointer capture or overlay hit-testing.
+  // Match the release target resolution used by the document handler.
+  // If pointer capture ever retargets the event, the slot geometry check in
+  // weekTimelineSlotAtPoint rejects the origin and falls back to elementFromPoint.
+  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true, anchor.dayElement)
+  const releasedElapsedMinutes = target && !target.disabled
+    ? Number(target.dataset.elapsedMinutes)
+    : null
+  const releasedTime = target && !target.disabled ? target.dataset.time : null
+  // Some browser input paths retarget pointerup to the pressed slot. That
+  // target is valid DOM but not the physical end of the drag; in that case use
+  // the last distinct slot observed during pointermove instead of discarding
+  // the completed range as a zero-length selection.
+  const releaseIsDistinct = releasedElapsedMinutes !== null
+    && Number.isFinite(releasedElapsedMinutes)
+    && releasedElapsedMinutes !== anchor.elapsedMinutes
+  const endElapsedMinutes = releaseIsDistinct ? releasedElapsedMinutes : anchor.lastElapsedMinutes
+  const endTime = releaseIsDistinct ? releasedTime : anchor.lastTime
+  if (endElapsedMinutes === null || !Number.isFinite(endElapsedMinutes)
+    || !endTime || endElapsedMinutes === anchor.elapsedMinutes) return
+
+  const durationMinutes = Math.abs(endElapsedMinutes - anchor.elapsedMinutes)
+  if (durationMinutes < 30 || durationMinutes > 240) {
+    notice.value = 'Przeciągany zakres musi mieć od 30 minut do 4 godzin.'
+    return
+  }
+  const startTime = endElapsedMinutes < anchor.elapsedMinutes ? endTime : anchor.time
+  if (!buildDateTime(dayKey, startTime)) return
+
+  openCreate(dateFromCalendarKey(dayKey))
+  form.value.event_type = 'driving_lesson'
+  form.value.start_time = startTime
+  form.value.duration = String(Math.floor(durationMinutes / 60)).padStart(2, '0')
+    + ':' + String(durationMinutes % 60).padStart(2, '0')
+  notice.value = 'Wstępnie ustawiono jazdę z zaznaczonego zakresu. Uzupełnij kursanta i zasoby; zapis nastąpi dopiero po potwierdzeniu.'
+}
+
 function openWeekTimelineSlot(dayKey: string, tick: { time: string; ambiguous: boolean }): void {
+  if (suppressWeekTimelineSlotClick) {
+    suppressWeekTimelineSlotClick = false
+    return
+  }
+  if (weekTimelineRangeAnchor.value) return
   if (tick.ambiguous || !buildDateTime(dayKey, tick.time)) return
   openCreate(dateFromCalendarKey(dayKey))
   form.value.start_time = tick.time
@@ -3500,6 +3842,7 @@ function handleError(caught: unknown): void {
                     class="day-timeline-slot"
                     type="button"
                     :data-time="tick.time"
+                    :data-elapsed-minutes="tick.elapsedMinutes"
                     :disabled="tick.ambiguous"
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
@@ -4564,6 +4907,9 @@ function handleError(caught: unknown): void {
                 role="group"
                 :data-resource-id="person.id"
                 :aria-label="`Instruktor ${person.first_name} ${person.last_name}, ${person.workload.total} jazd, ${formatResourceWorkloadMinutes(person.workload.minutes)}`"
+                @dragenter.capture.prevent="allowLessonDrop"
+                @dragover.capture.prevent="allowLessonDrop"
+                @drop.prevent="dropWeeklyDispatchResourceAtPosition($event, person.id, 'instructor')"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -4759,6 +5105,9 @@ function handleError(caught: unknown): void {
                 role="group"
                 :data-resource-id="vehicle.id"
                 :aria-label="`Pojazd ${vehicle.make} ${vehicle.model}, ${vehicle.registration_number}, ${vehicle.workload.total} jazd, ${formatResourceWorkloadMinutes(vehicle.workload.minutes)}`"
+                @dragenter.capture.prevent="allowLessonDrop"
+                @dragover.capture.prevent="allowLessonDrop"
+                @drop.prevent="dropWeeklyDispatchResourceAtPosition($event, vehicle.id, 'vehicle')"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
@@ -6636,7 +6985,7 @@ function handleError(caught: unknown): void {
 .week-timeline-day-heading button { display:flex; align-items:center; gap:8px; border:0; padding:0; background:transparent; color:inherit; cursor:pointer; font:inherit; }
 .week-timeline-day-heading span,.week-timeline-day-heading small { color:#6b7280; font-size:11px; }
 .week-timeline-scroll { max-height:72vh; overflow:auto; overscroll-behavior:contain; }
-.week-timeline-canvas { position:relative; min-width:210px; background:#fff; }
+.week-timeline-canvas { position:relative; min-width:210px; background:#fff; user-select:none; }
 .week-timeline-canvas .day-timeline-time { left:5px; width:48px; font-size:10px; }
 .week-timeline-canvas .day-timeline-slot { left:58px; width:calc(100% - 58px); }
 .week-timeline-canvas .day-timeline-events { left:58px; right:4px; }
@@ -7383,6 +7732,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .day-timeline-time { position:absolute; top:-10px; left:8px; width:58px; color:#6b7280; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .day-timeline-slot { position:absolute; top:0; left:72px; right:0; width:calc(100% - 72px); height:30px; border:0; border-radius:0; background:transparent; cursor:pointer; pointer-events:auto; }
 .day-timeline-slot:hover:not(:disabled) { background:#fff9e8; }
+.day-timeline-slot { user-select:none; }
 .day-timeline-slot:disabled { cursor:not-allowed; background:repeating-linear-gradient(135deg,transparent,transparent 5px,#f3f4f6 5px,#f3f4f6 9px); }
 .day-timeline-events { position:absolute; top:0; bottom:0; left:72px; right:8px; z-index:2; pointer-events:none; }
 .day-timeline-event { position:absolute; min-height:34px; box-sizing:border-box; overflow:hidden; padding:5px 7px; border-left:3px solid #9ca3af; border-radius:6px; background:#f3f4f6; pointer-events:auto; font-size:11px; }
