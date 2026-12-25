@@ -33,6 +33,7 @@ $requiredSalesTables = [
     'organization_feature_access',
     'sales_leads',
     'sales_lead_tasks',
+    'sales_lead_task_history',
     'sales_lead_lifecycle_events',
     'sales_lead_contacts',
     'sales_lead_contact_consents',
