@@ -526,6 +526,10 @@ operations:
     - { id: sales.lead_tasks.list, method: GET, path: '/sales/leads/{leadId}/tasks' }
     - { id: sales.lead_tasks.create, method: POST, path: '/sales/leads/{leadId}/tasks' }
     - { id: sales.lead_tasks.bulk_complete, method: POST, path: '/sales/lead-tasks/bulk-complete' }
+    - { id: sales.office_tasks.list, method: GET, path: /sales/office-tasks }
+    - { id: sales.office_tasks.create, method: POST, path: /sales/office-tasks }
+    - { id: sales.office_tasks.action, method: POST, path: '/sales/office-tasks/{taskId}/actions' }
+    - { id: sales.office_tasks.history, method: GET, path: '/sales/office-tasks/{taskId}/history' }
     - { id: sales.leads.duplicate_candidates, method: GET, path: '/sales/leads/{leadId}/duplicate-candidates' }
 
   audit:
