@@ -758,6 +758,7 @@ final class SalesLeadService
     public function createOfficeTask(string $sessionId, array $input, string $requestId): array
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+
         return DB::transaction(function () use ($sessionId, $snapshot, $input, $requestId): array {
             $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.manage');
             $organizationId = $actor['organization_id'];
@@ -770,7 +771,9 @@ final class SalesLeadService
             if ($leadId !== null) {
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
                 $leadRow = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->whereNull('archived_at')->first(['id', 'converted_student_id']);
-                if ($leadRow === null) throw ResourceDomainException::notFound();
+                if ($leadRow === null) {
+                    throw ResourceDomainException::notFound();
+                }
             }
             if ($studentId !== null) {
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'students.view');
@@ -781,9 +784,13 @@ final class SalesLeadService
                     throw ResourceDomainException::rule('A lead and student can be linked together only when the lead is converted to that student.');
                 }
             }
-            if (trim((string) $input['title']) === '') throw ResourceDomainException::rule('Task title is required.');
+            if (trim((string) $input['title']) === '') {
+                throw ResourceDomainException::rule('Task title is required.');
+            }
             $assignee = $input['assigned_membership_id'] ?? null;
-            if ($assignee !== null) $this->assertMembership($organizationId, $assignee);
+            if ($assignee !== null) {
+                $this->assertMembership($organizationId, $assignee);
+            }
             $id = (string) Str::uuid7();
             $now = now();
             $priority = (int) ($input['priority'] ?? 2);
@@ -800,6 +807,7 @@ final class SalesLeadService
                 'sales_lead_task', $id, $requestId, ['fields' => [], 'state' => 'absent', 'archived' => false],
                 ['fields' => ['sales_lead_id' => $leadId, 'student_id' => $studentId, 'title' => $input['title'], 'due_at' => $input['due_at'], 'priority' => $priority], 'state' => 'open', 'archived' => false],
             );
+
             return $this->presentTask(DB::table('sales_lead_tasks')->where('organization_id', $organizationId)->where('id', $id)->firstOrFail());
         });
     }
@@ -808,14 +816,23 @@ final class SalesLeadService
     public function mutateOfficeTask(string $sessionId, string $taskId, array $input, string $requestId): array
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+
         return DB::transaction(function () use ($sessionId, $snapshot, $taskId, $input, $requestId): array {
             $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.manage');
             $task = DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->lockForUpdate()->first();
-            if ($task === null) throw ResourceDomainException::notFound();
-            if ((int) $task->version !== (int) $input['expected_version']) throw ResourceDomainException::conflict('Task changed since it was loaded. Refresh before retrying.');
-            if (! in_array($task->status, ['open', 'snoozed'], true)) throw ResourceDomainException::conflict('Only active tasks can be changed.');
+            if ($task === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ((int) $task->version !== (int) $input['expected_version']) {
+                throw ResourceDomainException::conflict('Task changed since it was loaded. Refresh before retrying.');
+            }
+            if (! in_array($task->status, ['open', 'snoozed'], true)) {
+                throw ResourceDomainException::conflict('Only active tasks can be changed.');
+            }
             $action = $input['action'];
-            if (! in_array($action, ['complete', 'snooze', 'cancel'], true)) throw ResourceDomainException::rule('Unsupported task action.');
+            if (! in_array($action, ['complete', 'snooze', 'cancel'], true)) {
+                throw ResourceDomainException::rule('Unsupported task action.');
+            }
             $now = now();
             $nextDue = $action === 'snooze' ? $input['due_at'] : $task->due_at;
             if ($action === 'snooze' && CarbonImmutable::parse($nextDue)->lte(CarbonImmutable::parse($task->due_at))) {
@@ -837,6 +854,7 @@ final class SalesLeadService
                 ['fields' => ['status' => $task->status, 'due_at' => (string) $task->due_at], 'state' => $task->status, 'archived' => false],
                 ['fields' => ['status' => $nextStatus, 'due_at' => (string) $nextDue], 'state' => $nextStatus, 'archived' => false],
             );
+
             return $this->presentTask(DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->firstOrFail());
         });
     }
