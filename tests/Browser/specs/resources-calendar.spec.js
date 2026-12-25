@@ -4650,13 +4650,17 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // Calling scrollIntoViewIfNeeded() on each endpoint in sequence is unsafe:
     // the second call can scroll the first endpoint back out of the clipped
     // viewport, so the subsequent native mouse gesture starts outside the grid.
-    await start.evaluate((startSlot, endSlot) => {
-      // Resolve the exact controls already selected by their accessible names.
-      // Do not reconstruct their identity through data-time: the rendered
-      // timeline label and its backing time value are separate representations.
+    await start.evaluate((startSlot, endLabel) => {
+      // Resolve the end control inside the same day using the exact accessible
+      // label used to locate it in Playwright. Locator.evaluate arguments are
+      // serializable values; do not pass an ElementHandle as a page argument.
       const dayElement = startSlot.closest<HTMLElement>('.week-timeline-day')
       const board = dayElement?.closest<HTMLElement>('.week-timeline-board')
       const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
+      const endSlot = dayElement
+        ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+          .find(slot => slot.getAttribute('aria-label') === 'Dodaj wpis od ' + endLabel) ?? null
+        : null
       if (!(dayElement instanceof HTMLElement)
         || !(board instanceof HTMLElement)
         || !(scrollport instanceof HTMLElement)
@@ -4695,7 +4699,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
 
       const maxScrollTop = scrollport.scrollHeight - scrollport.clientHeight
       scrollport.scrollTop = Math.max(0, Math.min(maxScrollTop, rangeTop - margin))
-    }, await end.elementHandle())
+    }, to)
     const startBox = await start.boundingBox()
     const endBox = await end.boundingBox()
     if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
