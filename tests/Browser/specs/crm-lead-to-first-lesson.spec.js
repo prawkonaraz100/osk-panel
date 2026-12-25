@@ -209,7 +209,10 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
   await expect(page.getByRole('link', { name: 'Otwórz profil kursanta' })).toBeVisible()
   const studentId = (await page.getByRole('link', { name: 'Otwórz profil kursanta' }).getAttribute('href')).split('/').pop()
   const convertedLead = await getJson(page, '/api/v1/sales/leads/' + lead.id)
-  expect(convertedLead).toMatchObject({ status: 'enrolled', converted_student_id: studentId })
+  expect(convertedLead).toMatchObject({
+    status: 'enrolled', converted_student_id: studentId,
+    converted_category_id: categoryB.id,
+  })
   const student = await getJson(page, '/api/v1/students/' + studentId)
   expect(student).toMatchObject({
     id: studentId, first_name: 'Maria', last_name: 'Golden Path',
