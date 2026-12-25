@@ -4657,40 +4657,38 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // Calling scrollIntoViewIfNeeded() on each endpoint in sequence is unsafe:
     // the second call can scroll the first endpoint back out of the clipped
     // viewport, so the subsequent native mouse gesture starts outside the grid.
-    await start.evaluate((startSlot, endLabel) => {
-      // Resolve the end control inside the same day using the exact accessible
-      // label used to locate it in Playwright. Locator.evaluate arguments are
-      // serializable values; do not pass an ElementHandle as a page argument.
-      const dayElement = startSlot.closest<HTMLElement>('[data-day-key]')
-      const board = startSlot.closest<HTMLElement>('[data-testid="calendar-week-timeline"]')
-      const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas')
-      // The scrollport is the canvas parent in this view. Resolve it from the
-      // rendered canvas as well as the styling hook so harmless wrapper changes
-      // cannot make a valid pair of slot controls appear unavailable.
-      const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
-        ?? canvas?.parentElement
-      const endSlot = dayElement
-        ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-          .find(slot => slot.dataset.time === endLabel) ?? null
-        : null
-      // Both endpoints are scoped to this same day by construction:
-      // startSlot is the element whose closest dayElement we just resolved,
-      // and endSlot is queried from dayElement.querySelectorAll above. Avoid
-      // calling Element.contains here: a host page can expose a named
-      // descendant/property with that name, shadowing the prototype method.
-      if (!(dayElement instanceof HTMLElement)
-        || !(board instanceof HTMLElement)
-        || !(canvas instanceof HTMLElement)
-        || !(scrollport instanceof HTMLElement)
-        || !(endSlot instanceof HTMLElement)) {
-        throw new Error('Timeline range geometry is incomplete: ' + JSON.stringify({
-          day: dayElement instanceof HTMLElement,
+    // Resolve both endpoints and their geometry from the live day locator in
+    // one browser task. A prior locator.evaluate(start) could retain a slot
+    // while Vue replaces the day subtree after the calendar's busy flag clears.
+    await expect(day).toHaveCount(1)
+    await expect(start).toBeVisible()
+    await expect(end).toBeVisible()
+    await expect.poll(() => day.evaluate(dayElement => {
+      const startSlot = dayElement.querySelector('[data-time="09:00"].day-timeline-slot')
+      const endSlot = dayElement.querySelector('[data-time="14:00"].day-timeline-slot')
+      return dayElement.isConnected && startSlot?.isConnected === true && endSlot?.isConnected === true
+    })).toBe(true)
+    await day.evaluate((dayElement, range) => {
+      const board = dayElement.closest<HTMLElement>('[data-testid="calendar-week-timeline"]')
+      const canvas = dayElement.querySelector<HTMLElement>('.week-timeline-canvas')
+      const scrollport = dayElement.querySelector<HTMLElement>('.week-timeline-scroll')
+      const startSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+        .find(slot => slot.dataset.time === range.from) ?? null
+      const endSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+        .find(slot => slot.dataset.time === range.to) ?? null
+      if (!(dayElement instanceof HTMLElement) || !(board instanceof HTMLElement)
+        || !(canvas instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
+        || !(startSlot instanceof HTMLElement) || !(endSlot instanceof HTMLElement)
+        || !dayElement.isConnected || !startSlot.isConnected || !endSlot.isConnected) {
+        throw new Error('Timeline range geometry is incomplete in the live day: ' + JSON.stringify({
+          day: dayElement instanceof HTMLElement && dayElement.isConnected,
           board: board instanceof HTMLElement,
           canvas: canvas instanceof HTMLElement,
           scrollport: scrollport instanceof HTMLElement,
-          start: startSlot instanceof HTMLElement,
-          end: endSlot instanceof HTMLElement,
-          endTime: endLabel,
+          start: startSlot instanceof HTMLElement && startSlot.isConnected,
+          end: endSlot instanceof HTMLElement && endSlot.isConnected,
+          from: range.from,
+          to: range.to,
         }))
       }
 
@@ -4723,7 +4721,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
 
       const maxScrollTop = scrollport.scrollHeight - scrollport.clientHeight
       scrollport.scrollTop = Math.max(0, Math.min(maxScrollTop, rangeTop - margin))
-    }, to)
+    }, { from, to })
     const startBox = await start.boundingBox()
     const endBox = await end.boundingBox()
     if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
