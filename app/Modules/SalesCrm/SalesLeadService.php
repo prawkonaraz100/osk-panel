@@ -855,8 +855,13 @@ final class SalesLeadService
             $this->recordTaskHistory($actor['organization_id'], $taskId, $action === 'complete' ? 'completed' : ($action === 'cancel' ? 'cancelled' : 'snoozed'),
                 (string) $task->status, $nextStatus, (string) $task->due_at, (string) $nextDue, (int) $task->priority,
                 $actor['id'], $input['reason'] ?? null, $requestId, $version);
+            $auditAction = match ($action) {
+                'snooze' => 'sales_lead_task.snoozed',
+                'cancel' => 'sales_lead_task.cancelled',
+                default => 'sales_lead_task.completed',
+            };
             $this->auditOutbox->recordOrganizationEvent(
-                $actor['organization_id'], $actor['id'], $actor['user_id'], 'sales_lead_task.'.$action,
+                $actor['organization_id'], $actor['id'], $actor['user_id'], $auditAction,
                 'sales_lead_task', $taskId, $requestId,
                 ['fields' => ['status' => $task->status, 'due_at' => (string) $task->due_at], 'state' => $task->status, 'archived' => false],
                 ['fields' => ['status' => $nextStatus, 'due_at' => (string) $nextDue], 'state' => $nextStatus, 'archived' => false],
