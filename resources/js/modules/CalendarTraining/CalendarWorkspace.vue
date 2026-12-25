@@ -5032,11 +5032,11 @@ function handleError(caught: unknown): void {
                         <button
                           type="button"
                           class="weekly-dispatch-lesson-open"
+                          :aria-label="eventAccessibleLabel(item)"
                           :data-lesson-id="item.source_id"
                           :draggable="isFormalLesson(item) && item.status === 'planned'"
                           @dragstart="startLessonDrag($event, item)"
                           @dragend="finishLessonDrag($event)"
-                          :aria-label="eventAccessibleLabel(item)"
                           @click="openLesson(item)"
                         >
                           <strong>{{ eventMeta(item) }}</strong>
@@ -5230,11 +5230,11 @@ function handleError(caught: unknown): void {
                         <button
                           type="button"
                           class="weekly-dispatch-lesson-open"
+                          :aria-label="eventAccessibleLabel(item)"
                           :data-lesson-id="item.source_id"
                           :draggable="isFormalLesson(item) && item.status === 'planned'"
                           @dragstart="startLessonDrag($event, item)"
                           @dragend="finishLessonDrag($event)"
-                          :aria-label="eventAccessibleLabel(item)"
                           @click="openLesson(item)"
                         >
                           <strong>{{ eventMeta(item) }}</strong>
