@@ -719,7 +719,7 @@ final class SalesLeadService
             $query->whereNull('t.assigned_membership_id');
         }
         if ($period === 'overdue') {
-            $query->where('t.due_at', '<', $nowUtc->toIso8601String());
+            $query->where('t.due_at', '<', $localNow->startOfDay()->utc()->toIso8601String());
         } elseif ($period === 'today') {
             $start = $localNow->startOfDay();
             $query->where('t.due_at', '>=', $start->utc()->toIso8601String())
@@ -744,7 +744,7 @@ final class SalesLeadService
             'status' => (string) $task->status,
             'assigned_membership_id' => $task->assigned_membership_id === null ? null : (string) $task->assigned_membership_id,
             'version' => (int) $task->version,
-            'overdue' => CarbonImmutable::parse($task->due_at)->lt($localNow),
+            'overdue' => CarbonImmutable::parse($task->due_at)->lt($localNow->startOfDay()),
         ])->all();
 
         return ['data' => $data, 'meta' => [
@@ -767,6 +767,7 @@ final class SalesLeadService
             }
             $leadRow = null;
             if ($leadId !== null) {
+                $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
                 $leadRow = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->whereNull('archived_at')->first(['id', 'converted_student_id']);
                 if ($leadRow === null) throw ResourceDomainException::notFound();
             }
