@@ -438,8 +438,10 @@ final class StudentFinanceService
             $key = $courseId ?? '__unassigned__';
             $totalCharged += $charged;
             $totalPaid += $paid;
-            if ($overdue) $totalOverdue += $remaining;
-            if (!isset($byCourse[$key])) {
+            if ($overdue) {
+                $totalOverdue += $remaining;
+            }
+            if (! isset($byCourse[$key])) {
                 $byCourse[$key] = [
                     'course_enrollment_id' => $courseId,
                     'total_charged' => 0,
@@ -453,7 +455,9 @@ final class StudentFinanceService
             $byCourse[$key]['total_charged'] += $charged;
             $byCourse[$key]['total_paid'] += $paid;
             $byCourse[$key]['balance'] += $remaining;
-            if ($remaining > 0) $byCourse[$key]['open_charges']++;
+            if ($remaining > 0) {
+                $byCourse[$key]['open_charges']++;
+            }
             if ($overdue) {
                 $byCourse[$key]['overdue'] += $remaining;
                 $byCourse[$key]['overdue_charges']++;
