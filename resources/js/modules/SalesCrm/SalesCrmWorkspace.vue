@@ -14,7 +14,7 @@ import { serializeSalesLeadCsv } from './sales-crm-csv-export.js'
 type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; converted_category_id?: string | null; activity?: Activity[]; activity_meta?: { page: number; per_page: number; total: number; last_page: number } }
 type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; reason_code?: string | null; occurred_at: string }
-type Task = { id: string; title: string; status: string; due_at: string; assigned_membership_id: string; version: number }
+type Task = { id: string; title: string; status: string; due_at: string; priority: number; assigned_membership_id: string; version: number }
 type Candidate = { id: string; first_name: string; last_name: string; archived: boolean }
 type Member = { id: string; label: string }
 type Location = { id: string; name: string; archived_at: string | null }
@@ -38,7 +38,7 @@ const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qual
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
 const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'], withdrawn: ['duplicate_enquiry', 'other', 'requested_no_contact'], new: ['new_information', 'operator_reopened', 'other'] }
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
-const taskStatusLabels: Record<string, string> = { open: 'Otwarte', completed: 'Wykonane', cancelled: 'Anulowane' }
+const taskStatusLabels: Record<string, string> = { open: 'Otwarte', snoozed: 'Odłożone', completed: 'Wykonane', cancelled: 'Anulowane' }
 const consentChannels: ConsentChannel[] = ['phone', 'email', 'sms']
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
 const pageSizes = [10, 25, 50]
@@ -135,7 +135,7 @@ const importError = ref(''), importSummary = ref(''), importPreflightFailed = re
 const importReadyCount = computed(() => importPreflightFailed.value ? 0 : importRows.value.filter(row => row.create && ['ready', 'duplicate', 'failed'].includes(row.state)).length)
 const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
-const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
+const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), taskPriority = ref(2), target = ref(''), reason = ref('')
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false), confirmedCategoryId = ref('')
 watch(() => selected.value?.id, () => { confirmedCategoryId.value = selected.value?.requested_category_id ?? '' })
 const base = '/api/v1/sales/leads'
@@ -1131,9 +1131,10 @@ function clearTaskDraft(): void {
   taskTitle.value = ''
   taskDue.value = ''
   taskAssignee.value = ''
+  taskPriority.value = 2
 }
 function addTask(): void {
-  mutate('tasks', { title: taskTitle.value, due_at: taskDue.value, assigned_membership_id: taskAssignee.value })
+  mutate('tasks', { title: taskTitle.value, due_at: taskDue.value, assigned_membership_id: taskAssignee.value, priority: taskPriority.value })
 }
 function resetCandidates(): void {
   candidateRequestSequence++
@@ -3071,7 +3072,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
                 v-for="task in visibleTasks"
                 :key="task.id"
               >
-                {{ task.title }} —
+                {{ task.title }} — Priorytet: {{ task.priority }} —
                 <time :datetime="task.due_at">{{ formatDateTime(task.due_at) }}</time>
                 <strong v-if="isOverdueTask(task)">Po terminie</strong>
                 — {{ taskStatusLabels[task.status] ?? task.status }} — Opiekun: {{ taskAssigneeLabel(task) }}
@@ -3114,6 +3115,14 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
                 type="datetime-local"
                 required
               >
+            </label>
+            <label>
+              Priorytet
+              <select v-model.number="taskPriority">
+                <option :value="1">Niski</option>
+                <option :value="2">Normalny</option>
+                <option :value="3">Wysoki</option>
+              </select>
             </label>
             <label>
               Wykonawca
