@@ -13,7 +13,7 @@ final class SalesCrmLeadsSchema
     public static function preflight(): void
     {
         self::assertContext('preflight');
-        foreach (['sales_leads', 'sales_lead_tasks', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events'] as $table) {
+        foreach (['sales_leads', 'sales_lead_tasks', 'sales_lead_task_history', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events'] as $table) {
             if (Schema::hasTable($table)) {
                 throw new LogicException("Sales CRM table {$table} already exists before the controlled expansion.");
             }
@@ -101,11 +101,13 @@ final class SalesCrmLeadsSchema
             CREATE TABLE sales_lead_tasks (
                 id uuid PRIMARY KEY,
                 organization_id uuid NOT NULL REFERENCES organizations(id),
-                sales_lead_id uuid NOT NULL,
+                sales_lead_id uuid,
+                student_id uuid,
                 title varchar(160) NOT NULL CHECK (length(trim(title)) > 0),
                 due_at timestamptz NOT NULL,
-                status varchar(16) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'completed', 'cancelled')),
-                assigned_membership_id uuid NOT NULL,
+                priority smallint NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3),
+                status varchar(16) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'snoozed', 'completed', 'cancelled')),
+                assigned_membership_id uuid,
                 created_by_membership_id uuid NOT NULL,
                 completed_at timestamptz,
                 version integer NOT NULL DEFAULT 1 CHECK (version > 0),
@@ -114,6 +116,9 @@ final class SalesCrmLeadsSchema
                 CONSTRAINT sales_lead_tasks_org_id_unique UNIQUE (organization_id, id),
                 CONSTRAINT sales_lead_tasks_lead_org_fk FOREIGN KEY (organization_id, sales_lead_id)
                     REFERENCES sales_leads (organization_id, id),
+                CONSTRAINT sales_lead_tasks_student_org_fk FOREIGN KEY (organization_id, student_id)
+                    REFERENCES students (organization_id, id),
+                CONSTRAINT sales_lead_tasks_subject CHECK (sales_lead_id IS NOT NULL OR student_id IS NOT NULL),
                 CONSTRAINT sales_lead_tasks_assignee_org_fk FOREIGN KEY (organization_id, assigned_membership_id)
                     REFERENCES organization_memberships (organization_id, id),
                 CONSTRAINT sales_lead_tasks_creator_org_fk FOREIGN KEY (organization_id, created_by_membership_id)
@@ -127,6 +132,31 @@ final class SalesCrmLeadsSchema
         DB::statement('CREATE INDEX sales_lead_tasks_org_status_due_idx ON sales_lead_tasks (organization_id, status, due_at, id)');
         DB::statement('CREATE INDEX sales_lead_tasks_org_lead_status_due_idx ON sales_lead_tasks (organization_id, sales_lead_id, status, due_at)');
         DB::statement('CREATE INDEX sales_lead_tasks_org_assignee_status_due_idx ON sales_lead_tasks (organization_id, assigned_membership_id, status, due_at)');
+        DB::statement('CREATE INDEX sales_lead_tasks_org_priority_due_idx ON sales_lead_tasks (organization_id, status, priority DESC, due_at, id)');
+        DB::statement(<<<'SQL'
+            CREATE TABLE sales_lead_task_history (
+                id uuid PRIMARY KEY,
+                organization_id uuid NOT NULL REFERENCES organizations(id),
+                task_id uuid NOT NULL,
+                event_type varchar(24) NOT NULL CHECK (event_type IN ('created', 'completed', 'snoozed', 'cancelled')),
+                from_status varchar(16),
+                to_status varchar(16) NOT NULL,
+                previous_due_at timestamptz,
+                due_at timestamptz,
+                priority smallint NOT NULL CHECK (priority BETWEEN 1 AND 3),
+                actor_membership_id uuid NOT NULL,
+                reason varchar(240),
+                request_id varchar(64) NOT NULL,
+                task_version integer NOT NULL CHECK (task_version > 0),
+                occurred_at timestamptz NOT NULL,
+                CONSTRAINT sales_lead_task_history_task_org_fk FOREIGN KEY (organization_id, task_id)
+                    REFERENCES sales_lead_tasks (organization_id, id),
+                CONSTRAINT sales_lead_task_history_actor_org_fk FOREIGN KEY (organization_id, actor_membership_id)
+                    REFERENCES organization_memberships (organization_id, id)
+            )
+            SQL);
+        DB::statement('CREATE INDEX sales_lead_task_history_org_task_time_idx ON sales_lead_task_history (organization_id, task_id, occurred_at, id)');
+        DB::statement('CREATE TRIGGER sales_lead_task_history_append_only BEFORE UPDATE OR DELETE ON sales_lead_task_history FOR EACH ROW EXECUTE FUNCTION sales_crm_append_only_guard()');
 
         DB::statement(<<<'SQL'
             CREATE TABLE sales_lead_contact_consents (
@@ -201,6 +231,8 @@ final class SalesCrmLeadsSchema
             'sales_lead_tasks_org_status_due_idx',
             'sales_lead_tasks_org_lead_status_due_idx',
             'sales_lead_tasks_org_assignee_status_due_idx',
+            'sales_lead_tasks_org_priority_due_idx',
+            'sales_lead_task_history_org_task_time_idx',
             'sales_lead_consents_org_lead_purpose_idx',
             'sales_lead_events_org_lead_time_idx',
         ] as $index) {
@@ -208,9 +240,9 @@ final class SalesCrmLeadsSchema
                 throw new LogicException("Sales CRM index {$index} is missing.");
             }
         }
-        foreach (['sales_lead_consents_append_only', 'sales_lead_events_append_only'] as $trigger) {
+        foreach (['sales_lead_consents_append_only', 'sales_lead_events_append_only', 'sales_lead_task_history_append_only'] as $trigger) {
             if (DB::selectOne('SELECT 1 FROM pg_trigger WHERE tgrelid = ?::regclass AND tgname = ? AND tgenabled = \'O\'', [
-                $trigger === 'sales_lead_consents_append_only' ? 'sales_lead_contact_consents' : 'sales_lead_lifecycle_events',
+                $trigger === 'sales_lead_consents_append_only' ? 'sales_lead_contact_consents' : ($trigger === 'sales_lead_events_append_only' ? 'sales_lead_lifecycle_events' : 'sales_lead_task_history'),
                 $trigger,
             ]) === null) {
                 throw new LogicException("Sales CRM append-only trigger {$trigger} is missing.");
