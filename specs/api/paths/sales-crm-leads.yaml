@@ -113,7 +113,7 @@ paths:
     get:
       tags: [SalesCRM]
       operationId: salesOfficeTasksList
-      x-requirement-id: sales.office_tasks.list
+      x-requirement-id: salesOfficeTasksList
       x-permission: [sales_lead_tasks.view, sales_leads.view]
       x-runtime-status: implemented
       description: Central in-app office task list for lead and student work. Tenant-scoped; mine/team/unassigned and overdue/today/upcoming/all buckets use the organization's IANA timezone. Student-linked rows are included only with students.view; lead-only work remains available without it.
@@ -154,7 +154,7 @@ paths:
     post:
       tags: [SalesCRM]
       operationId: salesOfficeTasksCreate
-      x-requirement-id: sales.office_tasks.create
+      x-requirement-id: salesOfficeTasksCreate
       x-permission: [sales_lead_tasks.view, sales_lead_tasks.manage]
       x-runtime-status: implemented
       description: Creates an in-app task linked to a tenant lead or student. Student linkage additionally requires students.view. No external delivery.
@@ -179,7 +179,7 @@ paths:
     post:
       tags: [SalesCRM]
       operationId: salesOfficeTaskAction
-      x-requirement-id: sales.office_tasks.action
+      x-requirement-id: salesOfficeTaskAction
       x-permission: [sales_lead_tasks.view, sales_lead_tasks.manage]
       x-runtime-status: implemented
       description: Optimistic concurrency lifecycle action. Snooze changes due_at and appends an immutable history event; cancel remains distinct from snooze.
@@ -205,7 +205,7 @@ paths:
     get:
       tags: [SalesCRM]
       operationId: salesOfficeTaskHistory
-      x-requirement-id: sales.office_tasks.history
+      x-requirement-id: salesOfficeTaskHistory
       x-permission: sales_lead_tasks.view
       x-runtime-status: implemented
       parameters:
