@@ -41,6 +41,7 @@ $membership = DB::table('organization_memberships as m')
 $permissions = [
     'students.view', 'students.create', 'students.edit',
     'courses.view', 'courses.create', 'courses.edit', 'courses.stage.change', 'course_requirements.correct',
+    'external_training.recognize', 'training_hours.correct', 'training_sessions.view',
     'staff.view', 'staff.create', 'exams.view', 'exams.generate', 'exams.start.local', 'exams.results.view',
     'exams.stations.view', 'exams.stations.manage',
 ];
