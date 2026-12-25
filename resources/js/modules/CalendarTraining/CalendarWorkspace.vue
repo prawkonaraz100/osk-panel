@@ -1712,6 +1712,11 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
   }
 }
 
+function weeklyPlanStart(): string {
+  const localDate = dateKeyInTimeZone(cursor.value, organizationTimezone.value)
+  return dateKey(startOfWeek(dateFromCalendarKey(localDate)))
+}
+
 function openDailyPlan(): void {
   if (loading.value) return
   dailyPlanDate.value = dateKey(cursor.value)
@@ -2896,6 +2901,14 @@ function handleError(caught: unknown): void {
         >
           Plan dnia do druku
         </button>
+        <a
+          class="button ghost"
+          data-testid="download-weekly-dispatch-pdf"
+          :href="`/api/v1/calendar/day-plan.pdf?week_start=${encodeURIComponent(weeklyPlanStart())}`"
+          :download="`plan-tygodnia-${weeklyPlanStart()}.pdf`"
+        >
+          Plan tygodnia PDF
+        </a>
         <button
           class="button ghost"
           type="button"
@@ -7386,7 +7399,8 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-day h4 { margin:0 0 4px; font-size:12px; }
 .weekly-dispatch-day-summary { display:block; min-height:28px; margin-bottom:6px; color:#64748b; font-size:10px; line-height:1.35; }
 .weekly-dispatch-day p { margin:8px 0; color:#64748b; font-size:11px; }
-.weekly-dispatch-lesson { display:grid; gap:3px; width:100%; margin:4px 0; padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; text-align:left; font:inherit; font-size:11px; cursor:pointer; }\n.weekly-dispatch-lesson[draggable='true'] { -webkit-user-drag: element; user-select: none; }
+.weekly-dispatch-lesson { display:grid; gap:3px; width:100%; margin:4px 0; padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; text-align:left; font:inherit; font-size:11px; cursor:pointer; }
+.weekly-dispatch-lesson[draggable='true'] { -webkit-user-drag: element; user-select: none; }
 .weekly-dispatch-lesson span { overflow-wrap:anywhere; }
 .weekly-dispatch-quick-create { min-height:36px; width:100%; margin-top:5px; padding:6px 8px; border:1px dashed #b78d19; border-radius:7px; background:#fffdf5; color:#6c550b; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
 .weekly-dispatch-quick-create:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }

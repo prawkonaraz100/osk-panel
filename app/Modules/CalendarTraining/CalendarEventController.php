@@ -79,13 +79,26 @@ final class CalendarEventController
         return response()->json($subscriptions->change($this->sessionId($request), $instructorId, (bool) $input['enabled'], $this->requestId($request)))->header('Cache-Control', 'private, no-store');
     }
 
-    public function exportDailyPlanPdf(Request $request, CalendarDailyPlanPdfService $pdf): StreamedResponse
+    public function exportDailyPlanPdf(Request $request, CalendarDailyPlanPdfService $pdf, CalendarWeeklyDispatchPdfService $weeklyPdf): StreamedResponse
     {
-        /** @var array{date:string} $input */
+        /** @var array{date?:string,week_start?:string} $input */
         $input = $this->validatedInput($request->query(), [
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => ['sometimes', 'required_without:week_start', 'date_format:Y-m-d'],
+            'week_start' => ['sometimes', 'required_without:date', 'date_format:Y-m-d'],
         ]);
-        $result = $pdf->download($this->sessionId($request), $input['date']);
+        if (isset($input['date'], $input['week_start'])) {
+            throw ValidationException::withMessages(['date_range' => ['Choose either a day or a week, not both.']]);
+        }
+
+        if (isset($input['week_start'])) {
+            if (CarbonImmutable::parse($input['week_start'])->isoWeekday() !== 1) {
+                throw ValidationException::withMessages(['week_start' => ['Choose a Monday in the organization calendar timezone.']]);
+            }
+            $result = $weeklyPdf->download($this->sessionId($request), $input['week_start']);
+        } else {
+            $date = $input['date'] ?? throw ValidationException::withMessages(['date' => ['Choose a date or week_start.']]);
+            $result = $pdf->download($this->sessionId($request), $date);
+        }
 
         return response()->streamDownload(
             static function () use ($result): void {

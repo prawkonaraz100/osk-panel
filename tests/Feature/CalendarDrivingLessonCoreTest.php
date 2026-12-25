@@ -102,6 +102,17 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             ],
             (string) Str::uuid7(),
         );
+        $foreign = $this->fixture();
+        app(CalendarDrivingLessonService::class)->create(
+            $foreign['actor']['session_id'],
+            [
+                'course_enrollment_id' => $foreign['course']['id'],
+                'starts_at' => '2026-09-11T12:00:00+02:00',
+                'ends_at' => '2026-09-11T13:00:00+02:00',
+                'instructor_id' => $foreign['instructor']['id'],
+            ],
+            (string) Str::uuid7(),
+        );
         $beforeSessions = DB::table('training_sessions')->count();
         $beforeClaims = DB::table('calendar_resource_claims')->count();
 
@@ -1047,5 +1058,38 @@ final class CalendarDrivingLessonCoreTest extends TestCase
                 (int) DB::table('training_sessions')->where('id', $created->json('source_id'))->value('duration_minutes'),
             );
         }
+    }
+
+    public function test_weekly_dispatch_pdf_is_tenant_scoped_read_only_and_uses_organization_local_week_boundaries(): void
+    {
+        $fixture = $this->fixture();
+        app(CalendarDrivingLessonService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'course_enrollment_id' => $fixture['course']['id'],
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+            ],
+            (string) Str::uuid7(),
+        );
+        $beforeSessions = DB::table('training_sessions')->count();
+        $beforeClaims = DB::table('calendar_resource_claims')->count();
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->get('/api/v1/calendar/day-plan.pdf?week_start=2026-09-07');
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('X-Calendar-Timezone', 'Europe/Warsaw')
+            ->assertHeader('X-Calendar-Row-Count', '1')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertStringStartsWith('%PDF-1.4', (string) $response->streamedContent());
+        $this->assertSame($beforeSessions, DB::table('training_sessions')->count());
+        $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')->count());
+
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->get('/api/v1/calendar/day-plan.pdf?week_start=2026-09-08')
+            ->assertUnprocessable();
     }
 }

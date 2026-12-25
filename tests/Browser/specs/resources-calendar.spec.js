@@ -9893,3 +9893,28 @@ test.describe('Recurring lesson series on selected weekdays', () => {
     await expect(dialog).toHaveCount(0)
   })
 })
+
+
+test('calendar downloads a read-only weekly dispatch PDF for the selected OSK week', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-pdf')
+  await createLesson(page, fixture, 'PDF jazda tygodniowa', '10:00')
+  const link = page.getByTestId('download-weekly-dispatch-pdf')
+  await expect(link).toHaveAttribute('href', /week_start=2026-09-14/)
+  const writes = []
+  page.on('request', request => {
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) writes.push(request.method() + ' ' + new URL(request.url()).pathname)
+  })
+  const href = await link.getAttribute('href')
+  expect(href).toBeTruthy()
+  const response = await page.request.get(href)
+  const downloadPromise = page.waitForEvent('download')
+  await link.click()
+  const download = await downloadPromise
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toContain('application/pdf')
+  expect(response.headers()['x-calendar-timezone']).toBe('Europe/Warsaw')
+  expect(response.headers()['x-calendar-row-count']).toBe('1')
+  expect(download.suggestedFilename()).toBe('plan-tygodnia-2026-09-14.pdf')
+  expect((await response.body()).subarray(0, 8).toString()).toBe('%PDF-1.4')
+  expect(writes).toEqual([])
+})

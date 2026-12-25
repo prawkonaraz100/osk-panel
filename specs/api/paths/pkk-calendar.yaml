@@ -765,19 +765,24 @@ paths:
   /calendar/day-plan.pdf:
     get:
       tags: [Calendar]
-      description: Downloads a complete read-only daily plan PDF for a civil date in the active organization's IANA timezone. The server applies the existing calendar visibility scopes and local-day DST boundaries.
+      description: Downloads a read-only daily or weekly dispatch PDF in the active organization's IANA timezone. Supply exactly one of date or week_start; weekly mode requires a local Monday and applies seven local days including DST boundaries. The server applies existing calendar visibility scopes.
       operationId: calendarDailyPlanPdfDownload
       x-requirement-id: calendar.day_plan_pdf.download
       x-permission: calendar.view
       parameters:
         - name: date
           in: query
-          required: true
-          description: Organization-local civil date in YYYY-MM-DD format; client timezone and tenant overrides are not accepted.
+          required: false
+          description: Organization-local civil date in YYYY-MM-DD format; mutually exclusive with week_start.
+          schema: { type: string, format: date }
+        - name: week_start
+          in: query
+          required: false
+          description: Organization-local Monday in YYYY-MM-DD format; mutually exclusive with date.
           schema: { type: string, format: date }
       responses:
         '200':
-          description: Complete paginated PDF for the selected organization-local day
+          description: Complete paginated PDF for the selected organization-local day or week
           headers:
             Cache-Control:
               schema: { type: string, const: "no-store, private" }

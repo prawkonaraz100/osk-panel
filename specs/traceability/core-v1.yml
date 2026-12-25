@@ -464,6 +464,7 @@ modules:
       - docs/50-own-calendar-event-lifecycle.md
       - docs/51-calendar-important-dates.md
       - docs/calendar-internal-waitlist.md
+      - docs/613-calendar-weekly-dispatch-pdf.md
     preserved_capabilities:
       - month_week_day_views
       - today_previous_next_navigation
@@ -474,6 +475,7 @@ modules:
       - filters_by_resources
       - self_booking_slots
       - important_date_projection
+      - weekly_dispatch_pdf
     api_requirements:
       - calendar.driving_lessons.create
       - calendar.driving_lessons.get
@@ -507,6 +509,7 @@ modules:
       - calendar.waitlist.close
       - calendar.waitlist.retention_hold.place
       - calendar.waitlist.retention_hold.release
+      - calendar.weekly_dispatch_pdf.download
     database:
       - calendar_events
       - training_sessions
@@ -571,6 +574,8 @@ modules:
       - cancelled_lesson_offer_accept_reject_expiry_stale_source_candidate_conflict_and_double_acceptance
       - timezone_boundaries
       - custom_meeting_place_vs_location
+      - postgres_weekly_dispatch_pdf_tenant_scope_dst_and_read_only_contract
+      - chromium_weekly_dispatch_pdf_download_and_no_mutation
 
   locations:
     documentation_status: CONTRACT_READY
