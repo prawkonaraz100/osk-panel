@@ -215,7 +215,7 @@ final class FoundationReferenceCatalogTest extends TestCase
         }
 
         $this->assertSame(4, DB::table('data_scopes')->count());
-        $this->assertSame(128, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(129, DB::table('audit_action_policy_currents')->count());
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'organization.sales_crm_access_updated')->exists());
     }
 }
