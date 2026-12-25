@@ -2072,7 +2072,10 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
-  openLessonEditor(item, { date, instructorId, time: formatTime(item.starts_at) })
+  const time = formatTime(item.starts_at)
+  const startsAt = buildDateTime(date, time)
+  if (!startsAt) return
+  openLessonEditor(item, { date, instructorId, time, startsAt: startsAt.toISOString() })
 }
 
 function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): void {
@@ -2081,7 +2084,10 @@ function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): v
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
-  openLessonEditor(item, { date, vehicleId, time: formatTime(item.starts_at) })
+  const time = formatTime(item.starts_at)
+  const startsAt = buildDateTime(date, time)
+  if (!startsAt) return
+  openLessonEditor(item, { date, vehicleId, time, startsAt: startsAt.toISOString() })
 }
 
 function dropLessonAtAvailability(
