@@ -4677,23 +4677,23 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       // synchronous task. Locator.evaluate can retain a Vue transition node
       // between locator resolution and callback execution even after the
       // settled card has rendered its replacement subtree.
-      const boards = Array.from(document.querySelectorAll<HTMLElement>(
+      const boards = Array.from(document.querySelectorAll(
         '[data-testid="calendar-card"][aria-busy="false"] [data-testid="calendar-week-timeline"]',
-      ))
-      const matchingDays = boards.flatMap(board => Array.from(
-        board.querySelectorAll<HTMLElement>('.week-timeline-day'),
-      ).filter(day => day.dataset.dayKey === range.dayKey).map(day => ({ board, day })))
+      )) as HTMLElement[]
+      const matchingDays = boards.flatMap(board => (Array.from(
+        board.querySelectorAll('.week-timeline-day'),
+      ) as HTMLElement[]).filter(day => day.dataset.dayKey === range.dayKey).map(day => ({ board, day })))
       const match = matchingDays.length === 1 ? matchingDays[0] : null
       const boardElement = match?.board ?? null
       const dayElement = match?.day ?? null
-      const card = boardElement?.closest<HTMLElement>('[data-testid="calendar-card"]') ?? null
-      const startElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
-        .find(slot => slot.dataset.time === range.from) ?? null
-      const endElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
-        .find(slot => slot.dataset.time === range.to) ?? null
-      const board = dayElement?.closest<HTMLElement>('.week-timeline-board')
-      const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
-      const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas')
+      const card = boardElement?.closest('[data-testid="calendar-card"]') as HTMLElement | null
+      const startElement = Array.from(dayElement?.querySelectorAll('.day-timeline-slot') ?? [])
+        .find(slot => (slot as HTMLButtonElement).dataset.time === range.from) as HTMLButtonElement | undefined
+      const endElement = Array.from(dayElement?.querySelectorAll('.day-timeline-slot') ?? [])
+        .find(slot => (slot as HTMLButtonElement).dataset.time === range.to) as HTMLButtonElement | undefined
+      const board = dayElement?.closest('.week-timeline-board') as HTMLElement | null
+      const scrollport = dayElement?.querySelector('.week-timeline-scroll') as HTMLElement | null
+      const canvas = dayElement?.querySelector('.week-timeline-canvas') as HTMLElement | null
 
       if (matchingDays.length !== 1 || !(card instanceof HTMLElement)
         || !(boardElement instanceof HTMLElement) || !(dayElement instanceof HTMLElement)
