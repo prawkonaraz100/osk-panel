@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\OrganizationExpenses\OrganizationExpenseService;
 use App\Modules\OwnerCockpit\OwnerCockpitService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\SalesCrm\SalesLeadService;
@@ -408,7 +409,7 @@ final class OwnerCockpitTest extends TestCase
             'pkk_number' => 'SYNTHETIC-A22-4',
         ], (string) Str::uuid7());
 
-        $expenses = app(\App\Modules\OrganizationExpenses\OrganizationExpenseService::class);
+        $expenses = app(OrganizationExpenseService::class);
         $expenses->create($actor['session_id'], [
             'category' => 'fuel',
             'description' => 'Bezpośredni koszt kursu',
