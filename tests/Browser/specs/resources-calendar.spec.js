@@ -281,11 +281,16 @@ async function dragLessonToTarget(source, targetDay) {
     const inset = 4
     const centerX = bounds.left + bounds.width / 2
     const centerY = bounds.top + bounds.height / 2
+    // Cross the native drag threshold with the smallest practical movement.
+    // Traversing the full card before leaving its source can trigger browser
+    // auto-scroll; the previously measured drop point then no longer describes
+    // the visible target and Chromium may deliver drop to an adjacent control.
+    const threshold = 12
     const candidates = [
-      { start: [bounds.left + inset, centerY], move: [bounds.right - inset, centerY] },
-      { start: [bounds.right - inset, centerY], move: [bounds.left + inset, centerY] },
-      { start: [centerX, bounds.top + inset], move: [centerX, bounds.bottom - inset] },
-      { start: [centerX, bounds.bottom - inset], move: [centerX, bounds.top + inset] },
+      { start: [centerX - threshold / 2, centerY], move: [centerX + threshold / 2, centerY] },
+      { start: [centerX + threshold / 2, centerY], move: [centerX - threshold / 2, centerY] },
+      { start: [centerX, centerY - threshold / 2], move: [centerX, centerY + threshold / 2] },
+      { start: [centerX, centerY + threshold / 2], move: [centerX, centerY - threshold / 2] },
     ]
     for (const candidate of candidates) {
       // Candidate coordinates are already viewport coordinates derived from
@@ -4668,20 +4673,28 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // expect.poll() repeatedly querying a board while Vue updates its subtree:
     // the previous readiness poll could stay false even though the scoped
     // start/end locators were already attached and visible.
-    const { startPoint, endPoint } = await start.evaluate((startElement, range) => {
-      const dayElement = startElement.closest<HTMLElement>('.week-timeline-day')
+    const { startPoint, endPoint } = await activeBoard.evaluate((boardElement, range) => {
+      // Resolve both endpoints from the current board in one browser task.
+      // A locator bound to the start slot can still resolve against a leaving
+      // Vue day subtree during a view patch; that stale subtree must not supply
+      // either endpoint or geometry for the native pointer gesture.
+      const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('.week-timeline-day'))
+        .find(day => day.dataset.dayKey === range.dayKey) ?? null
+      const startElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
+        .find(slot => slot.dataset.time === range.from) ?? null
+      const endElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
+        .find(slot => slot.dataset.time === range.to) ?? null
       const board = dayElement?.closest<HTMLElement>('.week-timeline-board')
       const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
       const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas')
-      const endElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
-        .find(slot => slot.dataset.time === range.to) ?? null
 
-      if (!(startElement instanceof HTMLButtonElement)
-        || !(dayElement instanceof HTMLElement) || !(board instanceof HTMLElement)
-        || !(scrollport instanceof HTMLElement) || !(canvas instanceof HTMLElement)
+      if (!(dayElement instanceof HTMLElement) || !(boardElement instanceof HTMLElement)
+        || !(board instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
+        || !(canvas instanceof HTMLElement) || !(startElement instanceof HTMLButtonElement)
         || !(endElement instanceof HTMLButtonElement)
-        || !startElement.isConnected || !endElement.isConnected
-        || startElement.dataset.time !== range.from
+        || !dayElement.isConnected || !startElement.isConnected || !endElement.isConnected
+        || !boardElement.contains(dayElement)
+        || startElement.dataset.time !== range.from || endElement.dataset.time !== range.to
         || dayElement.dataset.dayKey !== range.dayKey) {
         throw new Error('Requested range endpoints must belong to the same connected weekly day')
       }
