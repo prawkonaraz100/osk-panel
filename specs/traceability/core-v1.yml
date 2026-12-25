@@ -508,7 +508,6 @@ modules:
       - calendar.waitlist.close
       - calendar.waitlist.retention_hold.place
       - calendar.waitlist.retention_hold.release
-      - calendar.weekly_dispatch_pdf.download
     database:
       - calendar_events
       - training_sessions
