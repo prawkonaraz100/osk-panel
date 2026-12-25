@@ -386,6 +386,7 @@ permission_scope_profile_by_code:
   owner_cockpit.capacity.view: organization_only
   owner_cockpit.training_outcomes.view: organization_only
   owner_cockpit.receivables.view: organization_only
+  owner_cockpit.course_costs.view: organization_only
 
   group_training_sessions.view: organization_only
   group_training_sessions.create: organization_only
