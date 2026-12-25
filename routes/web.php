@@ -336,6 +336,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/calendar/instructors/{instructorId}/subscription', [CalendarEventController::class, 'subscriptionStatus'])->whereUuid('instructorId');
     Route::put('/calendar/instructors/{instructorId}/subscription', [CalendarEventController::class, 'changeSubscription'])->whereUuid('instructorId');
     Route::get('/calendar/day-plan.pdf', [CalendarEventController::class, 'exportDailyPlanPdf']);
+    Route::get('/calendar/weekly-dispatch-plan.pdf', [CalendarEventController::class, 'exportWeeklyDispatchPdf']);
     Route::get('/calendar/export.ics', [CalendarEventController::class, 'exportIcs']);
     Route::get('/organization/settings/calendar-worktime', [CalendarWorktimeSettingsController::class, 'show']);
     Route::put('/organization/settings/calendar-worktime', [CalendarWorktimeSettingsController::class, 'update']);
