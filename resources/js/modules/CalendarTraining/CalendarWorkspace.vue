@@ -4819,15 +4819,22 @@ function handleError(caught: unknown): void {
                 :aria-label="eventAccessibleLabel(item) + '. ' + (!item.instructor_id ? 'Brak instruktora. ' : '') + (!item.vehicle_id ? 'Brak pojazdu.' : '')"
                 data-testid="weekly-dispatch-unassigned"
                 :data-lesson-id="item.source_id"
-                :draggable="isFormalLesson(item) && item.status === 'planned'"
-                @dragstart="startLessonDrag($event, item)"
-                @dragend="finishLessonDrag($event)"
               >
-                <small>{{ eventMeta(item) }}</small>
-                <strong>{{ eventLabel(item) }}</strong>
-                <span class="dispatch-missing">
-                  {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
-                </span>
+                <button
+                  type="button"
+                  class="weekly-dispatch-lesson"
+                  data-testid="weekly-dispatch-unassigned-drag-handle"
+                  :aria-label="eventAccessibleLabel(item)"
+                  :draggable="isFormalLesson(item) && item.status === 'planned'"
+                  @dragstart="startLessonDrag($event, item)"
+                  @dragend="finishLessonDrag($event)"
+                >
+                  <small>{{ eventMeta(item) }}</small>
+                  <strong>{{ eventLabel(item) }}</strong>
+                  <span class="dispatch-missing">
+                    {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
+                  </span>
+                </button>
                 <button
                   type="button"
                   class="dispatch-edit"
