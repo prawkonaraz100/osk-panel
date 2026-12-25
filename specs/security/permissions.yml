@@ -195,6 +195,7 @@ permission_groups:
     - owner_cockpit.capacity.view
     - owner_cockpit.training_outcomes.view
     - owner_cockpit.receivables.view
+    - owner_cockpit.course_costs.view
 
   group_theory_attendance:
     - group_training_sessions.view

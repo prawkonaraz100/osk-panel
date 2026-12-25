@@ -35,3 +35,12 @@ changed_scope:
     ui: OwnerCockpitWorkspace shows per-document fresh/missing/regeneration_required/unavailable counts, affected-course summaries, as_of/timezone, and independent retry; navigation only to existing /kursanci
     acceptance_test: OwnerCockpitTest proves permission omission, exact active-course aggregate, no row-level identifiers and no document-event side effects; Chromium proves default-deny visibility, unavailable state and isolated retry
     status: IMPLEMENTED
+
+  - evidence: docs/615-owner-cockpit-course-cost-attribution.md + app/Modules/OwnerCockpit/OwnerCockpitService.php + resources/js/modules/OwnerCockpit/OwnerCockpitWorkspace.vue + specs/security/permissions.yml + specs/api/paths/commerce-dashboard.yaml + specs/screens/owner-cockpit.yml + tests/Feature/OwnerCockpitTest.php + tests/Browser/specs/owner-cockpit.spec.js
+    requirement: A22.4 reports active organization expenses explicitly linked by the operator to courses, separately from shared unallocated expenses, using the existing owner-cockpit endpoint and equal adjacent OSK-local periods
+    domain_data: organization_expenses.course_enrollment_id and incurred_on; no new persistence or inferred allocation
+    api_use_case: GET /api/v1/owner-cockpit with optional domain=course_costs for isolated retry
+    permission: owner_cockpit.course_costs.view; organization scope, default deny, excluded from registration/owner presets, explicit audited grant only
+    ui: OwnerCockpitWorkspace shows direct and shared totals and category breakdowns; no course/student IDs, names or expense descriptions
+    acceptance_test: PostgreSQL validates direct/shared split, cancelled expense exclusion, currency and tenant integrity, permission revocation; Chromium verifies explicit-grant visibility, comparison, empty/unavailable/retry and coexistence
+    status: IMPLEMENTED

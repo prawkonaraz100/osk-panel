@@ -13,7 +13,7 @@ Pulpit właściciela pokazuje łączne zarejestrowane wydatki oraz należności,
 - Kwoty: integer grosze, PLN only. Anulowane wydatki są wykluczone.
 - Porównanie: poprzedni, bezpośrednio sąsiadujący okres o tej samej liczbie lokalnych dni. Zmiana kwoty jest pokazywana w groszach; procent tylko przy niezerowej podstawie porównania.
 
-Raport pokazuje agregaty według kategorii szkolenia i kategorii wydatku oraz osobną sumę kosztów wspólnych. Nie zwraca nazwisk, nazw kursów, identyfikatorów kursantów/kursów ani opisów wydatków.
+Raport pokazuje agregaty według kategorii wydatku oraz osobną sumę kosztów wspólnych. Nie zwraca nazwisk, nazw kursów, identyfikatorów kursantów/kursów ani opisów wydatków.
 
 ## Autoryzacja
 

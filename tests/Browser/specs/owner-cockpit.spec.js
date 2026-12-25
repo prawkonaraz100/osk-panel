@@ -46,7 +46,7 @@ test('owner cockpit is default-deny, period-comparable and independently retryab
   await expect(page.getByTestId('owner-cockpit-finance')).toHaveCount(0)
   const denied = await page.request.get('/api/v1/owner-cockpit')
   expect(denied.status()).toBe(200)
-  expect(await denied.json()).toMatchObject({ sales: null, finance: null, capacity: null, training_outcomes: null, receivables: null, formal_document_freshness: { available: true, population_count: 0 } })
+  expect(await denied.json()).toMatchObject({ sales: null, finance: null, capacity: null, training_outcomes: null, receivables: null, formal_document_freshness: { available: true, population_count: 0 }, course_costs: null })
 
   const fixture = execFileSync('php', ['tests/Browser/owner-cockpit-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
   expect(fixture.trim()).toBe('BROWSER_OWNER_COCKPIT_GRANTS=PASS')
@@ -61,6 +61,8 @@ test('owner cockpit is default-deny, period-comparable and independently retryab
   await expect(page.getByTestId('owner-cockpit-outcomes')).toBeVisible()
   await expect(page.getByTestId('owner-cockpit-receivables')).toBeVisible()
   await expect(page.getByTestId('owner-cockpit-document-freshness')).toBeVisible()
+  await expect(page.getByTestId('owner-cockpit-course-costs')).toBeVisible()
+  await expect(page.getByTestId('owner-cockpit-course-costs')).toContainText('Koszty przypisane do kursów')
   await expect(page.getByTestId('owner-cockpit-document-freshness')).toContainText('Świeżość dokumentów formalnych')
   await expect(page.getByTestId('owner-cockpit-document-freshness')).toContainText('Aktywne kursy: 0')
   await expect(page.getByTestId('owner-cockpit-receivables')).toContainText('Należności — stan na koniec okresu')

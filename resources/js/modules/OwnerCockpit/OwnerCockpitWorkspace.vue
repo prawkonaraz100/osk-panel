@@ -10,14 +10,15 @@ type ExamOutcome = { exam_part: string; category: string | null; passed: number;
 type TrainingOutcomeMetrics = { available: boolean; first_attempts?: ExamOutcome[]; first_attempts_state?: 'available' | 'no_comparison_basis'; all_valid_attempts?: ExamOutcome[]; all_valid_attempts_state?: 'available' | 'no_comparison_basis'; excluded_evidence_count?: number; definition?: string }
 type ReceivableBucket = { amount_minor: number; charges: number }
 type ReceivablesMetrics = { available: boolean; snapshot_date?: string; timezone?: string; currency?: string; buckets?: Record<'not_due' | 'due_today' | 'overdue_1_30' | 'overdue_31_60' | 'overdue_61_90' | 'overdue_over_90' | 'no_due_date', ReceivableBucket>; total_open_minor?: number; total_open_charges?: number; overdue_minor?: number; overdue_charges?: number; definition?: string }
+type CourseCostMetrics = { available: boolean; currency?: string; direct?: { amount_minor: number; entries: number }; shared_unallocated?: { amount_minor: number; entries: number }; direct_by_expense_category?: Array<{ category: string; amount_minor: number; entries: number }>; shared_by_expense_category?: Array<{ category: string; amount_minor: number; entries: number }>; definition?: string }
 type DocumentFreshnessCounts = { fresh: number | null; missing: number | null; regeneration_required: number | null; unavailable: number | null }
 type FormalDocumentFreshness = { available: boolean; as_of: string; timezone: string; counts_are_non_additive: true; population_count: number | null; document_types: Record<'training_record_card' | 'theory_delivery_journal', DocumentFreshnessCounts>; courses_requiring_regeneration: number | null; courses_both_fresh: number | null; courses_freshness_unavailable: number | null }
 type Snapshot<T> = { available: boolean; current?: T; comparison?: T }
-type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null; capacity: Snapshot<CapacityMetrics> | null; training_outcomes: Snapshot<TrainingOutcomeMetrics> | null; receivables: Snapshot<ReceivablesMetrics> | null; formal_document_freshness: FormalDocumentFreshness | null }
+type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null; capacity: Snapshot<CapacityMetrics> | null; training_outcomes: Snapshot<TrainingOutcomeMetrics> | null; receivables: Snapshot<ReceivablesMetrics> | null; formal_document_freshness: FormalDocumentFreshness | null; course_costs: Snapshot<CourseCostMetrics> | null }
 const report = ref<Cockpit | null>(null), from = ref(''), to = ref('')
 const loading = ref(false), error = ref('')
-const salesLoading = ref(false), financeLoading = ref(false), capacityLoading = ref(false), outcomesLoading = ref(false), receivablesLoading = ref(false), formalFreshnessLoading = ref(false)
-const salesError = ref(''), financeError = ref(''), capacityError = ref(''), outcomesError = ref(''), receivablesError = ref(''), formalFreshnessError = ref('')
+const salesLoading = ref(false), financeLoading = ref(false), capacityLoading = ref(false), outcomesLoading = ref(false), receivablesLoading = ref(false), formalFreshnessLoading = ref(false), courseCostsLoading = ref(false)
+const salesError = ref(''), financeError = ref(''), capacityError = ref(''), outcomesError = ref(''), receivablesError = ref(''), formalFreshnessError = ref(''), courseCostsError = ref('')
 const money = (minor: number | undefined) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format((minor ?? 0) / 100)
 const pct = (current: number | null | undefined, previous: number | null | undefined) => previous === null || previous === undefined || previous === 0 ? 'Brak podstawy do porównania' : ((((current ?? 0) - previous) / Math.abs(previous)) * 100).toFixed(1).replace('.', ',') + '%'
 const delta = (current: number | undefined, previous: number | undefined) => (current ?? 0) - (previous ?? 0)
@@ -28,6 +29,7 @@ const capacityAvailable = computed(() => report.value?.capacity?.available === t
 const outcomesAvailable = computed(() => report.value?.training_outcomes?.available === true && report.value.training_outcomes.current?.available === true)
 const receivablesAvailable = computed(() => report.value?.receivables?.available === true && report.value.receivables.current?.available === true)
 const formalFreshnessAvailable = computed(() => report.value?.formal_document_freshness?.available === true)
+const courseCostsAvailable = computed(() => report.value?.course_costs?.available === true && report.value.course_costs.current?.available === true)
 const receivableBuckets: Array<{ key: keyof NonNullable<ReceivablesMetrics['buckets']>; label: string }> = [
   { key: 'not_due', label: 'Jeszcze niewymagalne' },
   { key: 'due_today', label: 'Termin dzisiaj' },
@@ -57,7 +59,8 @@ async function load(): Promise<void> {
   outcomesLoading.value = report.value?.training_outcomes !== null
   receivablesLoading.value = report.value?.receivables !== null
   formalFreshnessLoading.value = report.value?.formal_document_freshness !== null
-  salesError.value = ''; financeError.value = ''; capacityError.value = ''; outcomesError.value = ''; receivablesError.value = ''; formalFreshnessError.value = ''
+  courseCostsLoading.value = report.value?.course_costs !== null
+  salesError.value = ''; financeError.value = ''; capacityError.value = ''; outcomesError.value = ''; receivablesError.value = ''; formalFreshnessError.value = ''; courseCostsError.value = ''
   try {
     const params = new URLSearchParams()
     if (from.value && to.value) { params.set('from', from.value); params.set('to', to.value) }
@@ -65,16 +68,17 @@ async function load(): Promise<void> {
     const result = await api<Cockpit>('/api/v1/owner-cockpit' + query)
     report.value = result.data
     from.value = result.data.period.from; to.value = result.data.period.to
-    salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false; formalFreshnessLoading.value = false
+    salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false; formalFreshnessLoading.value = false; courseCostsLoading.value = false
     if (result.data.formal_document_freshness && !result.data.formal_document_freshness.available) formalFreshnessError.value = 'Dane świeżości dokumentów formalnych są chwilowo niedostępne.'
     if (result.data.capacity && result.data.capacity.current?.available === false) capacityError.value = 'Dane obłożenia są chwilowo niedostępne.'
     if (result.data.training_outcomes && result.data.training_outcomes.current?.available === false) outcomesError.value = 'Wyniki egzaminów są chwilowo niedostępne.'
     if (result.data.sales && result.data.sales.current?.available === false) salesError.value = 'Dane CRM są chwilowo niedostępne.'
     if (result.data.finance && result.data.finance.current?.available === false) financeError.value = 'Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.'
     if (result.data.receivables && result.data.receivables.current?.available === false) receivablesError.value = 'Dane należności są chwilowo niedostępne lub niespójne.'
+    if (result.data.course_costs && result.data.course_costs.current?.available === false) courseCostsError.value = 'Dane kosztów przypisanych do kursów są chwilowo niedostępne lub niespójne.'
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 422 ? 'Nieprawidłowy zakres dat.' : caught instanceof Error ? caught.message : 'Nie udało się pobrać pulpitu właściciela.'
-  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false; formalFreshnessLoading.value = false }
+  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false; formalFreshnessLoading.value = false; courseCostsLoading.value = false }
 }
 async function retryCapacity(): Promise<void> {
   if (!report.value) return
@@ -97,6 +101,19 @@ async function retryOutcomes(): Promise<void> {
     if (result.data.training_outcomes && result.data.training_outcomes.current?.available === false) outcomesError.value = 'Wyniki egzaminów są chwilowo niedostępne.'
   } catch (caught: unknown) { outcomesError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć wyników egzaminów.' }
   finally { outcomesLoading.value = false }
+}
+async function retryCourseCosts(): Promise<void> {
+  if (!report.value || report.value.course_costs === null || courseCostsLoading.value) return
+  courseCostsLoading.value = true
+  courseCostsError.value = ''
+  try {
+    const params = new URLSearchParams({ from: from.value, to: to.value, domain: 'course_costs' })
+    const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
+    report.value = { ...report.value, course_costs: result.data.course_costs }
+    if (result.data.course_costs && result.data.course_costs.current?.available === false) courseCostsError.value = 'Dane kosztów przypisanych do kursów są chwilowo niedostępne lub niespójne.'
+  } catch (caught: unknown) {
+    courseCostsError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć kosztów przypisanych do kursów.'
+  } finally { courseCostsLoading.value = false }
 }
 async function retryFormalFreshness(): Promise<void> {
   if (!report.value || report.value.formal_document_freshness === null || formalFreshnessLoading.value) return
@@ -192,7 +209,7 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
         </a>
       </nav>
       <div class="sidebar-foot">
-        CRM · A22.1–A22.3
+        CRM · A22.1–A22.4
       </div>
     </aside>
 
@@ -733,6 +750,48 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
           >
             Ponów
           </button>
+        </section>
+
+        <section
+          v-if="courseCostsAvailable"
+          class="cockpit-domain"
+          aria-labelledby="cockpit-course-costs-title"
+          data-testid="owner-cockpit-course-costs"
+        >
+          <div class="cockpit-domain-head">
+            <div><span class="eyebrow">Finanse · szkolenie</span><h2 id="cockpit-course-costs-title">Koszty przypisane do kursów</h2></div>
+            <a class="text-link strong" href="/wydatki">Ewidencja wydatków</a>
+          </div>
+          <div class="cockpit-metrics">
+            <article>
+              <span>Koszty bezpośrednio przypisane</span>
+              <strong>{{ money(report?.course_costs?.current?.direct?.amount_minor) }}</strong>
+              <small>Poprzednio: {{ money(report?.course_costs?.comparison?.direct?.amount_minor) }} · zmiana: {{ money(delta(report?.course_costs?.current?.direct?.amount_minor, report?.course_costs?.comparison?.direct?.amount_minor)) }}</small>
+              <small>Wpisy: {{ report?.course_costs?.current?.direct?.entries ?? 0 }}</small>
+            </article>
+            <article>
+              <span>Koszty wspólne — bez alokacji</span>
+              <strong>{{ money(report?.course_costs?.current?.shared_unallocated?.amount_minor) }}</strong>
+              <small>Poprzednio: {{ money(report?.course_costs?.comparison?.shared_unallocated?.amount_minor) }} · zmiana: {{ money(delta(report?.course_costs?.current?.shared_unallocated?.amount_minor, report?.course_costs?.comparison?.shared_unallocated?.amount_minor)) }}</small>
+              <small>Wpisy: {{ report?.course_costs?.current?.shared_unallocated?.entries ?? 0 }}</small>
+            </article>
+          </div>
+          <div class="cockpit-breakdowns">
+            <div><h3>Koszty bezpośrednie według kategorii wydatku</h3><ul>
+              <li v-for="row in report?.course_costs?.current?.direct_by_expense_category ?? []" :key="row.category">{{ row.category }} <strong>{{ money(row.amount_minor) }} · {{ row.entries }}</strong></li>
+              <li v-if="!report?.course_costs?.current?.direct_by_expense_category?.length">Brak bezpośrednio przypisanych kosztów w okresie.</li>
+            </ul></div>
+            <div><h3>Koszty wspólne według kategorii</h3><ul>
+              <li v-for="row in report?.course_costs?.current?.shared_by_expense_category ?? []" :key="row.category">{{ row.category }} <strong>{{ money(row.amount_minor) }} · {{ row.entries }}</strong></li>
+              <li v-if="!report?.course_costs?.current?.shared_by_expense_category?.length">Brak kosztów wspólnych w okresie.</li>
+            </ul></div>
+          </div>
+          <p class="cockpit-disclaimer">{{ report?.course_costs?.current?.definition }} Zestawienie nie ujawnia danych kursantów ani identyfikatorów kursów.</p>
+        </section>
+        <section v-else-if="report?.course_costs !== null" class="cockpit-domain" data-testid="owner-cockpit-course-costs-unavailable">
+          <h2>Koszty przypisane do kursów</h2>
+          <p role="status">{{ courseCostsLoading ? 'Odświeżanie kosztów kursów…' : courseCostsError || 'Dane kosztów przypisanych do kursów są niedostępne.' }}</p>
+          <button class="button ghost" type="button" :disabled="courseCostsLoading" @click="retryCourseCosts">Ponów</button>
         </section>
 
         <section

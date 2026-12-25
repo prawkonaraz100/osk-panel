@@ -368,4 +368,27 @@ final class OwnerCockpitTest extends TestCase
             ->update(['granted' => false]);
         self::assertNull(app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28')['formal_document_freshness']);
     }
+
+    public function test_a22_4_course_costs_are_separately_reported_without_allocating_shared_expenses(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.create', 'staff.create', 'courses.create', 'organization_expenses.manage', 'owner_cockpit.course_costs.view'] as $permission) FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        $student = app(StudentService::class)->create($actor['session_id'], ['first_name' => 'Alicja', 'last_name' => 'Koszty', 'pesel' => '02070803628', 'no_pesel' => false], (string) Str::uuid7());
+        $instructor = app(StaffService::class)->create($actor['session_id'], ['email' => 'a22-4.'.str_replace('-', '', (string) Str::uuid7()).'@example.test', 'first_name' => 'Jan', 'last_name' => 'Instruktor', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => []], (string) Str::uuid7());
+        $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], ['training_type' => 'basic', 'driving_category_code' => 'B', 'started_at' => '2027-03-01', 'lead_instructor_id' => $instructor['id'], 'pkk_number' => 'SYNTHETIC-A22-4'], (string) Str::uuid7());
+        $expenses = app(\\App\\Modules\\OrganizationExpenses\\OrganizationExpenseService::class);
+        $expenses->create($actor['session_id'], ['category' => 'fuel', 'description' => 'Bezpośredni koszt kursu', 'amount_minor' => 2500, 'incurred_on' => '2027-03-28', 'course_enrollment_id' => $course['id']], (string) Str::uuid7());
+        $expenses->create($actor['session_id'], ['category' => 'rent', 'description' => 'Koszt wspólny', 'amount_minor' => 3000, 'incurred_on' => '2027-03-28', 'course_enrollment_id' => null], (string) Str::uuid7());
+        $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
+        self::assertTrue($report['course_costs']['available']);
+        self::assertSame(2500, $report['course_costs']['current']['direct']['amount_minor']);
+        self::assertSame(3000, $report['course_costs']['current']['shared_unallocated']['amount_minor']);
+        self::assertArrayNotHasKey('course_enrollment_id', $report['course_costs']['current']);
+        self::assertArrayNotHasKey('student_id', $report['course_costs']['current']);
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28&domain=course_costs')->assertOk()->assertJsonPath('course_costs.current.direct.amount_minor', 2500)->assertJsonPath('sales', null)->assertJsonPath('finance', null);
+        DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])->where('permission_code', 'owner_cockpit.course_costs.view')->update(['granted' => false]);
+        self::assertNull(app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28')['course_costs']);
+    }
+
 }
