@@ -49,6 +49,7 @@ final class FoundationSchema
         'sales_lead_contacts',
         'sales_lead_contact_consents',
         'sales_lead_lifecycle_events',
+        'sales_lead_task_history',
         'sales_lead_tasks',
         'sales_leads',
         'data_retention_execution_runs',
@@ -647,7 +648,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['organization_expenses', 'calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events', 'sales_crm_segment_members', 'sales_crm_segment_action_batches', 'sales_crm_segments', 'group_training_attendance_events', 'public_inquiry_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
+            if (in_array($table, ['organization_expenses', 'calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_task_history', 'sales_lead_privacy_hold_events', 'sales_crm_segment_members', 'sales_crm_segment_action_batches', 'sales_crm_segments', 'group_training_attendance_events', 'public_inquiry_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
                 DB::table($table)->truncate();
 
                 continue;
