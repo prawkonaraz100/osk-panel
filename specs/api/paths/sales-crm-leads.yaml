@@ -114,9 +114,9 @@ paths:
       tags: [SalesCRM]
       operationId: salesOfficeTasksList
       x-requirement-id: sales.office_tasks.list
-      x-permission: [sales_lead_tasks.view, sales_leads.view, students.view]
+      x-permission: [sales_lead_tasks.view, sales_leads.view]
       x-runtime-status: implemented
-      description: Central in-app office task list for lead and student work. Tenant-scoped; mine/team/unassigned and overdue/today/upcoming/all buckets use the organization's IANA timezone. Students are visible only with students.view.
+      description: Central in-app office task list for lead and student work. Tenant-scoped; mine/team/unassigned and overdue/today/upcoming/all buckets use the organization's IANA timezone. Student-linked rows are included only with students.view; lead-only work remains available without it.
       parameters:
         - { name: period, in: query, schema: { type: string, enum: [overdue, today, upcoming, all], default: today } }
         - { name: scope, in: query, schema: { type: string, enum: [team, mine, unassigned], default: team } }
