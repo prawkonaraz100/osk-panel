@@ -464,6 +464,7 @@ modules:
       - docs/50-own-calendar-event-lifecycle.md
       - docs/51-calendar-important-dates.md
       - docs/calendar-internal-waitlist.md
+      - docs/613-calendar-weekly-dispatch-pdf.md
     preserved_capabilities:
       - month_week_day_views
       - today_previous_next_navigation
