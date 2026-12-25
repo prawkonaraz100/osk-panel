@@ -76,4 +76,5 @@ $course = app(CourseEnrollmentService::class)->create($sessionId, $student['id']
     'declared_practical_minutes' => 0, 'recognized_external_theory_minutes' => 0,
     'recognized_external_practical_minutes' => 0, 'lead_instructor_id' => $instructor['id'], 'location_id' => null,
 ], (string) Str::uuid7());
+echo 'BROWSER_FINANCE_STUDENT_ID='.$student['id']."\n";
 echo 'BROWSER_FINANCE_COURSE_ID='.$course['id']."\n";

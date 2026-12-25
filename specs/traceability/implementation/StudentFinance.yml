@@ -50,3 +50,11 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/StudentFinancePanel.vue
     acceptance_test: frontend-quality npm_lint_typecheck_build plus Tests\\Feature\\StudentFinanceCoreTest
     status: IMPLEMENTED
+  - evidence: specs/design/student-finance-ledger.yml#course_installment_schedule
+    requirement: course-bound installment schedules preserve the source charge total and exact enrollment binding; overdue and due-today are timezone-aware projections; student finance summary reports balances and arrears per course
+    domain_data: student_charges + student_payments + course_enrollments
+    api_use_case: charges.split + student_finance.summary
+    permission: student_finance.view/create_charge/cancel_charge
+    ui: resources/js/modules/StudentsCourses/StudentFinancePanel.vue
+    acceptance_test: Tests\\Feature\\StudentFinanceCoreTest::test_course_installment_schedule_projects_paid_and_overdue_balances_per_enrollment plus Browser E2E course installment schedule
+    status: IMPLEMENTED

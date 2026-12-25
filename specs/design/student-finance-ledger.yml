@@ -125,3 +125,23 @@ competitor_unknowns_nonblocking:
   - partial_payment_behavior
   - balance_calculation
   - correction_behavior
+
+course_installment_schedule:
+  representation: one immutable student_charge per scheduled installment
+  course_binding: every installment inherits the source charge course_enrollment_id and exact student/organization
+  constraints:
+    - installment_amounts_sum_exactly_to_source_charge
+    - due_dates_are_valid_and_strictly_increasing
+    - source_charge_is_cancelled_with_history_preserved
+    - split_rejected_after_any_payment_history
+    - 2_to_24_installments
+  projections:
+    - charge_due_state_uses_organization_timezone_and_is_not_a_mutable_ledger_status
+    - student_summary_groups_charged_paid_balance_and_overdue_by_course_enrollment
+    - overdue_amount_uses_remaining_amount_after_valid_non_reversed_payments
+  office_alerts:
+    channel: in_app_notifications_only
+    opt_in_default: false
+    recipients: active_members_with_student_finance_view_and_organization_scope
+    deduplication: one_active_notification_per_charge_type_and_recipient
+    external_delivery: forbidden

@@ -530,7 +530,70 @@ test('student finance golden path records a charge, partial payment and immutabl
 })
 
 
-test('student course training lifecycle records attendance and credits practical hours', async ({ page }) => {
+test('course installment schedule is linked to enrollment and shows overdue balance in the student panel', async ({ page }) => {
+  const email = await registerOwner(page, 'finance-course-installments')
+  const fixture = execFileSync('php', ['tests/Browser/owner-finance-fixture.php', email], {
+    cwd: root,
+    env: { ...process.env, BROWSER_FINANCE_INCLUDE_COURSE_ID: '1' },
+    encoding: 'utf8',
+  })
+  const studentId = fixture.match(/BROWSER_FINANCE_STUDENT_ID=([0-9a-f-]{36})/)?.[1]
+  const courseId = fixture.match(/BROWSER_FINANCE_COURSE_ID=([0-9a-f-]{36})/)?.[1]
+  expect(studentId).toBeTruthy()
+  expect(courseId).toBeTruthy()
+
+  await page.goto('/kursanci/' + studentId)
+  await expect(page.getByRole('heading', { name: 'Finanse kursanta' })).toBeVisible()
+  await page.getByRole('button', { name: 'Dodaj należność' }).click()
+  const chargeDialog = page.getByRole('dialog')
+  await chargeDialog.getByLabel('Tytuł *').fill('Kurs kat. B — czesne')
+  await chargeDialog.getByLabel('Kwota *').fill('2500,00')
+  await chargeDialog.getByLabel('Termin płatności').fill('2000-01-01')
+  await chargeDialog.getByLabel('Powiązany kurs').selectOption(courseId)
+  const chargeResponse = responseFor(page, '/api/v1/students/' + studentId + '/charges', 'POST')
+  await chargeDialog.getByRole('button', { name: 'Dodaj należność' }).click()
+  const chargeResult = await chargeResponse
+  expect(chargeResult.status()).toBe(201)
+  const charge = await chargeResult.json()
+
+  const originalRow = page.getByRole('row').filter({ hasText: 'Kurs kat. B — czesne' })
+  await expect(originalRow).toContainText('Kurs kat. B')
+  await originalRow.getByRole('button', { name: 'Rozłóż na raty' }).click()
+  const scheduleDialog = page.getByRole('dialog')
+  await scheduleDialog.getByLabel('Kwota raty 1').fill('1250,00')
+  await scheduleDialog.getByLabel('Termin raty 1').fill('2000-02-01')
+  await scheduleDialog.getByLabel('Kwota raty 2').fill('1250,00')
+  await scheduleDialog.getByLabel('Termin raty 2').fill('2000-03-01')
+  await scheduleDialog.getByRole('checkbox', { name: 'Potwierdzam zastąpienie pierwotnej należności ratami.' }).check()
+  const splitResponse = responseFor(page, '/api/v1/students/' + studentId + '/charges/' + charge.id + '/split', 'POST')
+  await scheduleDialog.getByRole('button', { name: 'Zapisz harmonogram rat' }).click()
+  expect((await splitResponse).status()).toBe(201)
+
+  const firstInstallment = page.getByRole('row').filter({ hasText: 'rata 1/2' })
+  const secondInstallment = page.getByRole('row').filter({ hasText: 'rata 2/2' })
+  await expect(firstInstallment).toContainText('Zaległa')
+  await expect(secondInstallment).toContainText('Zaległa')
+  await expect(firstInstallment).toContainText('Kurs kat. B')
+  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2 500,00 zł')
+  await expect(page.getByTestId('finance-course-summary')).toContainText('2 500,00 zł')
+
+  await firstInstallment.getByRole('button', { name: 'Dodaj wpłatę' }).click()
+  const paymentDialog = page.getByRole('dialog')
+  await paymentDialog.getByLabel('Kwota wpłaty *').fill('500,00')
+  await paymentDialog.getByLabel('Data wpłaty *').fill('2026-12-25T12:00')
+  const paymentResponse = responseFor(page, '/api/v1/students/' + studentId + '/payments', 'POST')
+  await paymentDialog.getByRole('button', { name: 'Zapisz wpłatę' }).click()
+  expect((await paymentResponse).status()).toBe(201)
+  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2 000,00 zł')
+  await expect(page.getByTestId('finance-course-summary')).toContainText('2 000,00 zł')
+  await expect(firstInstallment).toContainText('Częściowo opłacona')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Finanse kursanta' })).toBeVisible()
+  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2 000,00 zł')
+  await expect(page.getByTestId('finance-course-summary')).toContainText('2 000,00 zł')
+})
+
+test('student course training lifecycle records attendance and credits practical hours', async ({ page }) =>
   await registerOwner(page, 'course-training-lifecycle')
   const instructor = await instructorFixture(page, 'course-training-lifecycle')
   await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
