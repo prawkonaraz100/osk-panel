@@ -64,7 +64,7 @@ watch(() => props.organizationTimezone, timezone => {
   date.value = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(new Date())
 }, { immediate: true })
 function weekdayForDate(value: string): number | null {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null
+  if (value.length !== 10 || value[4] !== '-' || value[7] !== '-') return null
   return new Date(value + 'T00:00:00Z').getUTCDay() || 7
 }
 function defaultWeekdays(value: string): number[] {
