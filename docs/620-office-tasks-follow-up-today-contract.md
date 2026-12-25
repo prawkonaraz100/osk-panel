@@ -1,6 +1,6 @@
 # 620. Zadania biura i follow-up „Na dziś”
 
-Status: IMPLEMENTATION_IN_PROGRESS
+Status: IMPLEMENTATION_IN_PROGRESS — CI VALIDATION PENDING
 Base: `63d0bb8e49acf4f7733038ca612dd810b5451144`
 
 ## Audyt istniejących zdolności
@@ -36,3 +36,18 @@ Base: `63d0bb8e49acf4f7733038ca612dd810b5451144`
 - Existing UI: `SalesCrmWorkspace.vue`, `SalesContactQueue.vue`, owner/main dashboard projections.
 - Acceptance tests: `SalesCrmLeadsApiCoreTest.php`, `sales-crm.spec.js`, new feature and Chromium scenarios in this PR.
 - Deferred: automated delivery/reminders and any external communication are explicitly out of scope.
+
+## Implementacja w PR #599
+
+- Rozszerzono kontrolowany schemat `sales_lead_tasks` o opcjonalne `student_id`, priorytet 1–3, stan `snoozed` i nullable assignee; dodano `sales_lead_task_history` z triggerem blokującym UPDATE/DELETE.
+- Zadania mogą być powiązane z leadem, kursantem lub oboma rekordami tylko wtedy, gdy lead ma `converted_student_id` wskazujący dokładnie tego kursanta. Klucze obce pozostają tenant-scoped.
+- Dodano `GET/POST /api/v1/sales/office-tasks`, `POST /{taskId}/actions` i `GET /{taskId}/history`. Mutacje używają `expected_version`; snooze przesuwa termin wyłącznie w przyszłość, a complete/cancel pozostają odrębnymi zdarzeniami.
+- Centralny panel CRM pokazuje zadania leadów i kursantów w zakresach overdue/today/upcoming/all oraz team/mine/unassigned, z priorytetem, terminem i wykonawcą. Zadania kursantów są filtrowane zgodnie z `students.view`; brak tego uprawnienia nie ukrywa zadań leadów.
+- Istniejący formularz zadania leada obsługuje priorytet; historia nowych i istniejących mutacji lead-task jest zapisywana w append-only historii.
+- Nie dodano żadnych grantów, kanałów komunikacji, automatycznych wysyłek ani integracji płatnych dostawców.
+
+## Walidacja
+
+- Feature: `test_office_tasks_support_priority_snooze_complete_and_append_only_history_with_version_checks`.
+- Chromium: `office daily task workspace supports priority, snooze, history and completion in Chromium`.
+- CI dla końcowego SHA: oczekuje na uruchomienie po zakończeniu zmian; PR pozostaje Draft do pełnego SUCCESS obu bramek.
