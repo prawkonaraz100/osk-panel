@@ -51,12 +51,18 @@ final class CalendarWeeklyDispatchPdfService
         $vehicleNames = $this->vehicleNames($organizationId, $this->ids($items, 'vehicle_id'));
         $locationNames = $this->locationNames($organizationId, $this->ids($items, 'location_id'));
 
+        $plannedCount = count(array_filter($items, static fn (array $item): bool => ($item['status'] ?? null) === 'planned'));
+        $completedCount = count(array_filter($items, static fn (array $item): bool => ($item['status'] ?? null) === 'completed'));
+        $cancelledCount = count(array_filter($items, static fn (array $item): bool => ($item['status'] ?? null) === 'cancelled'));
+        $unassignedCount = count(array_filter($items, static fn (array $item): bool => empty($item['instructor_id']) || empty($item['vehicle_id'])));
+        $summary = 'Zaplanowane: '.$plannedCount.' · Zakończone: '.$completedCount.' · Anulowane: '.$cancelledCount.' · Brak przydziału: '.$unassignedCount;
+
+        $weekdayLabels = [1 => 'Pon', 2 => 'Wt', 3 => 'Śr', 4 => 'Czw', 5 => 'Pt', 6 => 'Sob', 7 => 'Niedz'];
         $rows = [];
         foreach ($items as $item) {
-            $allDay = (bool) ($item['all_day'] ?? false);
             $start = CarbonImmutable::parse((string) $item['starts_at'])->setTimezone($timezone);
             $end = CarbonImmutable::parse((string) $item['ends_at'])->setTimezone($timezone);
-            $time = $start->format('D d.m').' · '.$start->format('H:i').'–'.$end->format('H:i');
+            $time = $weekdayLabels[$start->isoWeekday()].' '.$start->format('d.m').' · '.$start->format('H:i').'–'.$end->format('H:i');
             $rows[] = [
                 'time' => $time,
                 'type' => match ($item['event_type']) {
@@ -73,8 +79,8 @@ final class CalendarWeeklyDispatchPdfService
                     default => 'Wydarzenie',
                 },
                 'student' => $this->lookup($studentNames, $item['student_id'] ?? null),
-                'instructor' => $this->lookup($instructorNames, $item['instructor_id'] ?? null),
-                'vehicle' => $this->lookup($vehicleNames, $item['vehicle_id'] ?? null),
+                'instructor' => empty($item['instructor_id']) ? 'Brak przydziału' : $this->lookup($instructorNames, $item['instructor_id']),
+                'vehicle' => empty($item['vehicle_id']) ? 'Brak przydziału' : $this->lookup($vehicleNames, $item['vehicle_id']),
                 'location' => $this->lookup($locationNames, $item['location_id'] ?? null) ?: (string) ($item['custom_meeting_place'] ?? '—'),
             ];
         }
@@ -85,6 +91,7 @@ final class CalendarWeeklyDispatchPdfService
             'date' => $weekStart.' – '.$localEnd->subDay()->format('Y-m-d'),
             'timezone' => $timezone,
             'generated_at' => $generatedAt,
+            'summary' => $summary,
         ], $rows);
 
         return [
