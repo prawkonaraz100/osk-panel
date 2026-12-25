@@ -171,3 +171,54 @@ safety:
   crm_release_status: NIE_WYDAWAĆ
   a17_status: OPEN
   a21_status: BLOCKED_EXTERNAL_EVIDENCE
+
+# A29.1 extension — generic office segments and shared saved views.
+office_views:
+  private_views:
+    existing_authority: organization_settings.preferences.private_views
+    owner: active_membership
+    visibility: owner_only
+    retain_existing_revision_and_audit_contract: true
+  team_views:
+    storage: organization_settings.preferences.team_views
+    owner: creator_membership_id
+    visibility_requires: crm_saved_views.view_team
+    create_update_archive_requires: crm_saved_views.manage_team
+    organization_scoped: true
+    revision_bound_to_authorization_version: true
+    all_permissions_default_deny: true
+    no_role_template_auto_grants: true
+
+office_segments:
+  purpose: typed lead_and_student_segmentation_without_duplicate_source_records
+  storage: controlled_stage5_crm_office_segments
+  columns: [id, organization_id, owner_membership_id, name, subject_type, criteria, version, archived_at, created_at, updated_at]
+  subject_type: [lead, student]
+  criteria:
+    server_whitelisted: true
+    lead_sources: [sales_leads, sales_lead_tasks]
+    student_sources: [students, course_enrollments, student_finance_ledger, student_progress_projections, training_sessions, formal_documents]
+    supported_dimensions:
+      - status_or_training_stage
+      - course_enrollment_and_driving_category
+      - overdue_balance_from_existing_finance_ledger
+      - missing_progress_or_attendance_from_existing_progress_projection
+      - authoritative_follow_up_lesson_exam_or_document_deadlines
+    absent_source_or_missing_permission: exclude_dimension_and_deny_filter_use
+    no_arbitrary_sql: true
+    no_cross_tenant_join: true
+  snapshots:
+    maximum_records: 50
+    immutable_ids_and_versions: true
+    tenant_and_subject_type_bound: true
+  bulk_actions:
+    allowed: [assign_owner, create_follow_up_task, transition_status]
+    exact_selection_and_preview_required: true
+    explicit_count_confirmation_required: true
+    independent_per_record_commands: true
+    partial_failure_reported_per_record: true
+    no_automatic_retry: true
+    per_record_audit: true
+    existing_domain_commands_and_scope_authorizers_required: true
+    maximum_records: 50
+    no_delete_or_archive_or_finance_mutation: true
