@@ -86,7 +86,7 @@ final class SalesOfficeSegmentService
                         ->toSql()
                     .'), 0)'
                 );
-            $query->whereExists($hasOverdueBalance);
+            $filters['overdue'] ? $query->whereExists($hasOverdueBalance) : $query->whereNotExists($hasOverdueBalance);
         }
 
         if (isset($filters['no_progress'])) {
