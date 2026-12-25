@@ -4811,7 +4811,7 @@ function handleError(caught: unknown): void {
                 <h4>{{ group.label }}</h4>
                 <span>{{ group.items.length }} {{ group.items.length === 1 ? 'jazda' : 'jazdy' }}</span>
               </header>
-              <article
+              <div
                 v-for="item in group.items"
                 :key="'queue-' + item.source_id"
                 class="dispatch-lesson dispatch-lesson-warning"
@@ -4820,8 +4820,7 @@ function handleError(caught: unknown): void {
                 data-testid="weekly-dispatch-unassigned"
                 :data-lesson-id="item.source_id"
               >
-                <button
-                  type="button"
+                <article
                   class="weekly-dispatch-lesson"
                   data-testid="weekly-dispatch-unassigned-drag-handle"
                   :aria-label="eventAccessibleLabel(item)"
@@ -4834,7 +4833,7 @@ function handleError(caught: unknown): void {
                   <span class="dispatch-missing">
                     {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
                   </span>
-                </button>
+                </article>
                 <button
                   type="button"
                   class="dispatch-edit"
@@ -4843,7 +4842,7 @@ function handleError(caught: unknown): void {
                 >
                   Edytuj / przypisz
                 </button>
-              </article>
+              </div>
             </section>
           </section>
           <section
