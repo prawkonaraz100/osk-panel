@@ -452,6 +452,7 @@ test('calendar creates a complete weekly series of practical driving lessons fro
   await expect(courseSelect.locator('option').nth(1)).toHaveValue(fixture.courseId)
   await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
   await dialog.getByLabel('Data pierwszej jazdy').fill('2026-09-15')
+  await expect(dialog.getByRole('checkbox', { name: 'Wt' })).toBeChecked()
   await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
   await dialog.getByLabel('Czas trwania (min)').fill('60')
   await dialog.getByLabel('Liczba tygodni').fill('3')
@@ -9825,4 +9826,70 @@ test('weekly dispatch assigns an unassigned vehicle from the queue through a con
   } finally {
     await timezoneContext.close()
   }
+})
+
+
+test.describe('Recurring lesson series on selected weekdays', () => {
+  test('previews and creates a multi-day weekly pattern only after explicit confirmation', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'recurring-series-selected-weekdays')
+    await page.getByTestId('open-recurring-series').click()
+    const dialog = page.getByRole('dialog', { name: 'Cykliczne jazdy kursanta' })
+    const studentSelect = dialog.getByTestId('recurring-series-student')
+    const courseSelect = dialog.getByLabel('Kurs', { exact: true })
+    const coursesLoaded = responseFor(page, '/api/v1/students/' + fixture.studentId + '/course-enrollments')
+    await studentSelect.selectOption(fixture.studentId)
+    expect((await coursesLoaded).status()).toBe(200)
+    await expect(courseSelect).toBeEnabled()
+    await courseSelect.selectOption(fixture.courseId)
+    await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
+    await dialog.getByLabel('Data pierwszej jazdy').fill('2026-09-11')
+    await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
+    await dialog.getByLabel('Czas trwania (min)').fill('60')
+    await dialog.getByLabel('Liczba tygodni').fill('2')
+    await dialog.getByRole('checkbox', { name: 'Pon' }).check()
+    await dialog.getByRole('checkbox', { name: 'Śr' }).check()
+
+    const requests = []
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/preflight' && request.method() === 'POST') {
+        requests.push(request.postDataJSON())
+      }
+    })
+    await dialog.getByRole('button', { name: 'Sprawdź terminy' }).click()
+    const preview = dialog.getByTestId('recurring-series-preview')
+    await expect(preview).toContainText('4/4 dostępnych')
+    for (const date of ['2026-09-11', '2026-09-14', '2026-09-16', '2026-09-18']) {
+      await expect(preview).toContainText(date)
+    }
+    await expect.poll(() => requests.length).toBe(4)
+    expect(requests.map(request => request.starts_at)).toEqual([
+      '2026-09-11T08:00:00.000Z',
+      '2026-09-14T08:00:00.000Z',
+      '2026-09-16T08:00:00.000Z',
+      '2026-09-18T08:00:00.000Z',
+    ])
+
+    await dialog.getByRole('checkbox', { name: 'Śr' }).uncheck()
+    await expect(dialog.getByTestId('recurring-series-preview')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Utwórz całą serię' })).toBeDisabled()
+    await dialog.getByRole('checkbox', { name: 'Śr' }).check()
+    await dialog.getByRole('button', { name: 'Sprawdź terminy' }).click()
+    await expect(preview).toContainText('4/4 dostępnych')
+    await expect.poll(() => requests.length).toBe(8)
+
+    const pending = responseFor(page, '/api/v1/calendar/driving-lessons/series', 'POST')
+    await dialog.getByRole('button', { name: 'Utwórz całą serię' }).click()
+    const response = await pending
+    expect(response.status()).toBe(201)
+    const body = await response.json()
+    expect(body.weeks).toBe(2)
+    expect(body.created).toHaveLength(4)
+    expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual([
+      '2026-09-11T08:00:00.000Z',
+      '2026-09-14T08:00:00.000Z',
+      '2026-09-16T08:00:00.000Z',
+      '2026-09-18T08:00:00.000Z',
+    ])
+    await expect(dialog).toHaveCount(0)
+  })
 })

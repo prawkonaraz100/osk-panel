@@ -129,6 +129,43 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(0, DB::table('calendar_resource_claims')->count());
     }
 
+    public function test_series_creates_each_selected_weekday_from_the_first_date_across_the_requested_weeks(): void
+    {
+        $fixture = $this->fixture();
+        $payload = $this->payload($fixture, 2);
+        $payload['weekdays'] = [5, 1, 3];
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
+
+        $response->assertCreated()->assertJsonCount(4, 'created')->assertJsonPath('weeks', 2);
+        $this->assertSame(
+            ['2026-09-11', '2026-09-14', '2026-09-16', '2026-09-18'],
+            array_map(
+                static fn (array $lesson): string => CarbonImmutable::parse($lesson['starts_at'])->setTimezone('Europe/Warsaw')->toDateString(),
+                $response->json('created'),
+            ),
+        );
+        $this->assertSame(4, DB::table('training_sessions')->count());
+        $this->assertSame(8, DB::table('calendar_resource_claims')->count());
+    }
+
+    public function test_series_rejects_empty_duplicate_or_nonmatching_weekdays_without_partial_writes(): void
+    {
+        $fixture = $this->fixture();
+        foreach ([[], [5, 5], [1, 3]] as $weekdays) {
+            $payload = $this->payload($fixture, 2);
+            $payload['weekdays'] = $weekdays;
+            $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->withHeader('Idempotency-Key', (string) Str::uuid7())
+                ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
+            $response->assertUnprocessable();
+        }
+        $this->assertSame(0, DB::table('training_sessions')->count());
+        $this->assertSame(0, DB::table('calendar_resource_claims')->count());
+    }
+
     public function test_series_requires_training_session_create_permission(): void
     {
         $fixture = $this->fixture();

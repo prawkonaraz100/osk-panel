@@ -16,7 +16,7 @@ final class RecurringDrivingLessonSeriesService
     ) {}
 
     /**
-     * @param  array{course_enrollment_id:string,starts_at:string,ends_at:string,weeks:int,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string}  $input
+     * @param  array{course_enrollment_id:string,starts_at:string,ends_at:string,weeks:int,weekdays?:list<int>,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string}  $input
      * @return array{created:list<array<string,mixed>>,weeks:int}
      */
     public function create(string $sessionId, array $input, string $requestId): array
@@ -33,36 +33,45 @@ final class RecurringDrivingLessonSeriesService
         }
 
         $weeks = $input['weeks'];
+        $weekdays = $input['weekdays'] ?? [$start->isoWeekday()];
+        $weekdays = array_values(array_unique($weekdays));
+        sort($weekdays);
         $duration = $start->diffInMinutes($end);
-        if ($weeks < 2 || $weeks > 12 || $start >= $end
-            || $start->toDateString() !== $end->toDateString()
+        if ($weeks < 2 || $weeks > 12 || $weekdays === []
+            || array_filter($weekdays, static fn (int $day): bool => $day < 1 || $day > 7) !== []
+            || ! in_array($start->isoWeekday(), $weekdays, true)
+            || $start >= $end || $start->toDateString() !== $end->toDateString()
             || $duration < 15 || $duration > 240) {
-            throw ResourceDomainException::rule('A recurring series requires 2–12 weekly lessons on the same local day, lasting 15–240 minutes.');
+            throw ResourceDomainException::rule('A recurring series requires 2–12 weeks, selected weekdays including the first date, and lessons lasting 15–240 minutes.');
         }
 
-        return DB::transaction(function () use ($sessionId, $input, $requestId, $start, $end, $weeks, $duration, $zone): array {
+        return DB::transaction(function () use ($sessionId, $input, $requestId, $start, $end, $weeks, $weekdays, $duration, $zone): array {
             $created = [];
+            $firstWeek = $start->startOfWeek(CarbonImmutable::MONDAY);
             for ($week = 0; $week < $weeks; $week++) {
-                $occurrenceStart = $start->addWeeks($week);
-                $occurrenceEnd = $end->addWeeks($week);
-                if ($occurrenceStart->format('H:i') !== $start->format('H:i')
-                    || $occurrenceEnd->format('H:i') !== $end->format('H:i')
-                    || $occurrenceStart->toDateString() !== $occurrenceEnd->toDateString()
-                    || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceStart->toDateTimeImmutable(), $zone)
-                    || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceEnd->toDateTimeImmutable(), $zone)
-                    || $occurrenceStart->diffInMinutes($occurrenceEnd) !== $duration) {
-                    throw ResourceDomainException::rule('A weekly occurrence falls on an invalid local time or daylight-saving boundary; schedule that date separately.');
-                }
+                foreach ($weekdays as $weekday) {
+                    $occurrenceDate = $firstWeek->addWeeks($week)->addDays($weekday - 1);
+                    if ($occurrenceDate->toDateString() < $start->toDateString()) {
+                        continue;
+                    }
+                    $occurrenceStart = $occurrenceDate->setTime($start->hour, $start->minute, $start->second);
+                    $occurrenceEnd = $occurrenceDate->setTime($end->hour, $end->minute, $end->second);
+                    if (! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceStart->toDateTimeImmutable(), $zone)
+                        || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceEnd->toDateTimeImmutable(), $zone)
+                        || $occurrenceStart->diffInMinutes($occurrenceEnd) !== $duration) {
+                        throw ResourceDomainException::rule('A weekly occurrence falls on an invalid local time or daylight-saving boundary; schedule that date separately.');
+                    }
 
-                $created[] = $this->training->create($sessionId, $input['course_enrollment_id'], [
-                    'session_type' => 'practical',
-                    'starts_at' => $occurrenceStart->toIso8601String(),
-                    'ends_at' => $occurrenceEnd->toIso8601String(),
-                    'instructor_id' => $input['instructor_id'],
-                    'vehicle_id' => $input['vehicle_id'] ?? null,
-                    'location_id' => $input['location_id'] ?? null,
-                    'display_name' => $input['display_name'] ?? null,
-                ], $requestId);
+                    $created[] = $this->training->create($sessionId, $input['course_enrollment_id'], [
+                        'session_type' => 'practical',
+                        'starts_at' => $occurrenceStart->toIso8601String(),
+                        'ends_at' => $occurrenceEnd->toIso8601String(),
+                        'instructor_id' => $input['instructor_id'],
+                        'vehicle_id' => $input['vehicle_id'] ?? null,
+                        'location_id' => $input['location_id'] ?? null,
+                        'display_name' => $input['display_name'] ?? null,
+                    ], $requestId);
+                }
             }
 
             return ['created' => $created, 'weeks' => $weeks];

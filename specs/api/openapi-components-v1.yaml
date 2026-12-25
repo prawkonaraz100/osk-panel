@@ -977,9 +977,10 @@ components:
       required: [course_enrollment_id, starts_at, ends_at, weeks, instructor_id]
       properties:
         course_enrollment_id: { type: string, format: uuid }
-        starts_at: { type: string, format: date-time, description: Local weekly start instant; recurrence preserves Europe/Warsaw wall-clock time. }
+        starts_at: { type: string, format: date-time, description: First local start instant in the active organization's IANA timezone; recurrence preserves that local wall-clock time. }
         ends_at: { type: string, format: date-time }
-        weeks: { type: integer, minimum: 2, maximum: 12 }
+        weeks: { type: integer, minimum: 2, maximum: 12, description: Number of weekly periods in the series. }
+        weekdays: { type: array, minItems: 1, maxItems: 7, uniqueItems: true, items: { type: integer, minimum: 1, maximum: 7 }, description: Optional ISO weekdays (Monday=1 through Sunday=7); defaults to the weekday of starts_at and must include it. }
         instructor_id: { type: string, format: uuid }
         vehicle_id: { type: [string, 'null'], format: uuid }
         location_id: { type: [string, 'null'], format: uuid }
