@@ -2249,17 +2249,6 @@ function startWeekTimelineRangeAtSlot(
   }
 }
 
-function startWeekTimelineRangeFromPoint(event: MouseEvent | PointerEvent, dayKey: string): void {
-  const canvas = event.currentTarget
-  if (!(canvas instanceof HTMLElement)) return
-  // The capture-phase pointerdown/mousedown target is the actual element
-  // that received the press. Do not let an overlapping transparent event layer
-  // veto that slot based on a second, independent hit-test.
-  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
-  if (!target || !canvas.contains(target)) return
-  startWeekTimelineRangeAtSlot(event, dayKey, target, event instanceof PointerEvent ? event.pointerId : -1)
-}
-
 function cancelWeekTimelineRange(): void {
   weekTimelineRangeAnchor.value = null
 }
