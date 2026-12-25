@@ -759,39 +759,117 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
           data-testid="owner-cockpit-course-costs"
         >
           <div class="cockpit-domain-head">
-            <div><span class="eyebrow">Finanse · szkolenie</span><h2 id="cockpit-course-costs-title">Koszty przypisane do kursów</h2></div>
-            <a class="text-link strong" href="/wydatki">Ewidencja wydatków</a>
+            <div>
+              <span class="eyebrow">
+                Finanse · szkolenie
+              </span>
+              <h2 id="cockpit-course-costs-title">
+                Koszty przypisane do kursów
+              </h2>
+            </div>
+            <a
+              class="text-link strong"
+              href="/wydatki"
+            >
+              Ewidencja wydatków
+            </a>
           </div>
           <div class="cockpit-metrics">
             <article>
-              <span>Koszty bezpośrednio przypisane</span>
-              <strong>{{ money(report?.course_costs?.current?.direct?.amount_minor) }}</strong>
-              <small>Poprzednio: {{ money(report?.course_costs?.comparison?.direct?.amount_minor) }} · zmiana: {{ money(delta(report?.course_costs?.current?.direct?.amount_minor, report?.course_costs?.comparison?.direct?.amount_minor)) }}</small>
-              <small>Wpisy: {{ report?.course_costs?.current?.direct?.entries ?? 0 }}</small>
+              <span>
+                Koszty bezpośrednio przypisane
+              </span>
+              <strong>
+                {{ money(report?.course_costs?.current?.direct?.amount_minor) }}
+              </strong>
+              <small>
+                Poprzednio: {{ money(report?.course_costs?.comparison?.direct?.amount_minor) }} ·
+                zmiana: {{ money(delta(report?.course_costs?.current?.direct?.amount_minor, report?.course_costs?.comparison?.direct?.amount_minor)) }}
+              </small>
+              <small>
+                Wpisy: {{ report?.course_costs?.current?.direct?.entries ?? 0 }}
+              </small>
             </article>
             <article>
-              <span>Koszty wspólne — bez alokacji</span>
-              <strong>{{ money(report?.course_costs?.current?.shared_unallocated?.amount_minor) }}</strong>
-              <small>Poprzednio: {{ money(report?.course_costs?.comparison?.shared_unallocated?.amount_minor) }} · zmiana: {{ money(delta(report?.course_costs?.current?.shared_unallocated?.amount_minor, report?.course_costs?.comparison?.shared_unallocated?.amount_minor)) }}</small>
-              <small>Wpisy: {{ report?.course_costs?.current?.shared_unallocated?.entries ?? 0 }}</small>
+              <span>
+                Koszty wspólne — bez alokacji
+              </span>
+              <strong>
+                {{ money(report?.course_costs?.current?.shared_unallocated?.amount_minor) }}
+              </strong>
+              <small>
+                Poprzednio: {{ money(report?.course_costs?.comparison?.shared_unallocated?.amount_minor) }} ·
+                zmiana: {{ money(delta(report?.course_costs?.current?.shared_unallocated?.amount_minor, report?.course_costs?.comparison?.shared_unallocated?.amount_minor)) }}
+              </small>
+              <small>
+                Wpisy: {{ report?.course_costs?.current?.shared_unallocated?.entries ?? 0 }}
+              </small>
             </article>
           </div>
           <div class="cockpit-breakdowns">
-            <div><h3>Koszty bezpośrednie według kategorii wydatku</h3><ul>
-              <li v-for="row in report?.course_costs?.current?.direct_by_expense_category ?? []" :key="row.category">{{ row.category }} <strong>{{ money(row.amount_minor) }} · {{ row.entries }}</strong></li>
-              <li v-if="!report?.course_costs?.current?.direct_by_expense_category?.length">Brak bezpośrednio przypisanych kosztów w okresie.</li>
-            </ul></div>
-            <div><h3>Koszty wspólne według kategorii</h3><ul>
-              <li v-for="row in report?.course_costs?.current?.shared_by_expense_category ?? []" :key="row.category">{{ row.category }} <strong>{{ money(row.amount_minor) }} · {{ row.entries }}</strong></li>
-              <li v-if="!report?.course_costs?.current?.shared_by_expense_category?.length">Brak kosztów wspólnych w okresie.</li>
-            </ul></div>
+            <div>
+              <h3>
+                Koszty bezpośrednie według kategorii wydatku
+              </h3>
+              <ul>
+                <li
+                  v-for="row in report?.course_costs?.current?.direct_by_expense_category ?? []"
+                  :key="row.category"
+                >
+                  {{ row.category }}
+                  <strong>
+                    {{ money(row.amount_minor) }} · {{ row.entries }}
+                  </strong>
+                </li>
+                <li v-if="!report?.course_costs?.current?.direct_by_expense_category?.length">
+                  Brak bezpośrednio przypisanych kosztów w okresie.
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3>
+                Koszty wspólne według kategorii
+              </h3>
+              <ul>
+                <li
+                  v-for="row in report?.course_costs?.current?.shared_by_expense_category ?? []"
+                  :key="row.category"
+                >
+                  {{ row.category }}
+                  <strong>
+                    {{ money(row.amount_minor) }} · {{ row.entries }}
+                  </strong>
+                </li>
+                <li v-if="!report?.course_costs?.current?.shared_by_expense_category?.length">
+                  Brak kosztów wspólnych w okresie.
+                </li>
+              </ul>
+            </div>
           </div>
-          <p class="cockpit-disclaimer">{{ report?.course_costs?.current?.definition }} Zestawienie nie ujawnia danych kursantów ani identyfikatorów kursów.</p>
+          <p class="cockpit-disclaimer">
+            {{ report?.course_costs?.current?.definition }}
+            Zestawienie nie ujawnia danych kursantów ani identyfikatorów kursów.
+          </p>
         </section>
-        <section v-else-if="report?.course_costs !== null" class="cockpit-domain" data-testid="owner-cockpit-course-costs-unavailable">
-          <h2>Koszty przypisane do kursów</h2>
-          <p role="status">{{ courseCostsLoading ? 'Odświeżanie kosztów kursów…' : courseCostsError || 'Dane kosztów przypisanych do kursów są niedostępne.' }}</p>
-          <button class="button ghost" type="button" :disabled="courseCostsLoading" @click="retryCourseCosts">Ponów</button>
+        <section
+          v-else-if="report?.course_costs !== null"
+          class="cockpit-domain"
+          data-testid="owner-cockpit-course-costs-unavailable"
+        >
+          <h2>
+            Koszty przypisane do kursów
+          </h2>
+          <p role="status">
+            {{ courseCostsLoading ? 'Odświeżanie kosztów kursów…' : courseCostsError || 'Dane kosztów przypisanych do kursów są niedostępne.' }}
+          </p>
+          <button
+            class="button ghost"
+            type="button"
+            :disabled="courseCostsLoading"
+            @click="retryCourseCosts"
+          >
+            Ponów
+          </button>
         </section>
 
         <section
