@@ -39,6 +39,7 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'sales_lead.anonymized' => 'sales.crm.privacy.v1',
         'sales_lead_task.created' => 'resources.lifecycle.v1',
         'sales_lead_task.completed' => 'resources.lifecycle.v1',
+        'sales_lead_task.snooze' => 'resources.lifecycle.v1',
         'sales_lead_task.cancelled' => 'resources.lifecycle.v1',
         'availability.learner_booking_request.submitted' => 'resources.lifecycle.v1',
         'availability.learner_booking_request.withdrawn' => 'resources.lifecycle.v1',
