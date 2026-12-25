@@ -73,8 +73,11 @@ async function runAttempt(page, fixture, csrf, part, passed) {
   expect(beforeStart.status()).toBe(409)
 
   const accessResponse = await page.request.post('/api/v1/internal-exam-attempts/' + attempt.id + '/accesses', {
-    headers: responseHeaders(csrf, randomUUID()),
-    data: { mode: 'assigned_exam_station', station_id: fixture.station_id },
+    headers: {
+      ...responseHeaders(csrf, randomUUID()),
+      'X-Exam-Station-Credential': fixture.station_credential,
+    },
+    data: { mode: 'local_current_workstation' },
   })
   expect(accessResponse.status()).toBe(201)
   const access = await accessResponse.json()
