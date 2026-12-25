@@ -39,8 +39,9 @@ $membership = DB::table('organization_memberships as m')
     ->sole(['m.id', 'm.organization_id', 'm.user_id']);
 
 $permissions = [
-    'students.view', 'students.create', 'courses.view', 'courses.create', 'courses.stage.change',
-    'staff.create', 'exams.view', 'exams.generate', 'exams.start.local', 'exams.results.view',
+    'students.view', 'students.create', 'students.edit',
+    'courses.view', 'courses.create', 'courses.edit', 'courses.stage.change', 'course_requirements.correct',
+    'staff.view', 'staff.create', 'exams.view', 'exams.generate', 'exams.start.local', 'exams.results.view',
     'exams.stations.view', 'exams.stations.manage',
 ];
 DB::transaction(function () use ($membership, $permissions): void {
