@@ -2666,6 +2666,41 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             $service->officeTaskHistory($actor['session_id'], $cancelTask['id']),
             'event_type',
         ));
+
+        $studentId = (string) Str::uuid7();
+        DB::table('students')->insert([
+            'id' => $studentId, 'organization_id' => $actor['organization_id'],
+            'first_name' => 'Kursant', 'last_name' => 'Chroniony',
+            'no_pesel_declared' => true, 'birth_date' => '1990-01-01',
+            'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $studentTask = $service->createOfficeTask($actor['session_id'], [
+            'student_id' => $studentId, 'title' => 'Poufne zadanie kursanta',
+            'due_at' => CarbonImmutable::now('UTC')->addHour()->toISOString(),
+            'assigned_membership_id' => $actor['membership_id'],
+        ], (string) Str::uuid7());
+        DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'students.view')->delete();
+        DB::table('membership_permission_scopes')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'students.view')->delete();
+        $visibleTaskIds = array_column($service->officeTasks($actor['session_id'], 'all', 'team', 1, 20)['data'], 'id');
+        $this->assertNotContains($studentTask['id'], $visibleTaskIds);
+        try {
+            $service->officeTaskHistory($actor['session_id'], $studentTask['id']);
+            $this->fail('Student task history must require students.view.');
+        } catch (AuthorizationException) {
+            $this->assertTrue(true);
+        }
+        try {
+            $service->mutateOfficeTask($actor['session_id'], $studentTask['id'], [
+                'action' => 'complete', 'expected_version' => 1,
+            ], (string) Str::uuid7());
+            $this->fail('Student task actions must require students.view.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseHas('sales_lead_tasks', [
+                'id' => $studentTask['id'], 'status' => 'open', 'version' => 1,
+            ]);
+        }
     }
 
     /** @return array<string, list<string>> */
