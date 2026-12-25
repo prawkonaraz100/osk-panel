@@ -438,7 +438,7 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
 
   // A second OSK has neither CRM nor student/course/calendar grants. It cannot
   // read this tenant's records or preflight a foreign course.
-  const otherContext = await browser.newContext({ locale: 'pl-PL', timezoneId: 'Europe/Warsaw' })
+  const otherContext = await browser.newContext({ baseURL: 'http://127.0.0.1:8123', locale: 'pl-PL', timezoneId: 'Europe/Warsaw' })
   try {
     const otherPage = await otherContext.newPage()
     await createTenantOwner(otherPage)
