@@ -4628,7 +4628,8 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
 })
 
 test('calendar week time grid drag-selects an exact lesson duration without saving', async ({ page }) => {
-  await calendarFixture(page, 'calendar-week-timeline-range-draft')
+  const fixture = await calendarFixture(page, 'calendar-week-timeline-range-draft')
+  await createLesson(page, fixture, 'Jazda przykrywająca slot osi', '10:00')
   const mutations = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname
