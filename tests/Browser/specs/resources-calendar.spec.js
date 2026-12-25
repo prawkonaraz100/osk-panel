@@ -4661,7 +4661,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     await expect(day).toHaveCount(1)
     await expect(start).toBeVisible()
     await expect(end).toBeVisible()
-    const timelineBoard = page.getByTestId('calendar-week-timeline')
+    const timelineBoard = page.getByTestId('calendar-week-timeline').last()
     await expect.poll(() => timelineBoard.evaluate((boardElement, range) => {
       // Vue's leave transition can keep the outgoing day section in the
       // board briefly. Prefer the live timeline subtree, not the first
