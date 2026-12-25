@@ -274,33 +274,36 @@ async function dragLessonToTarget(source, targetDay) {
   // while another point on the draggable button is a valid native drag handle.
   const sourceProbe = await source.evaluate(element => {
     const bounds = element.getBoundingClientRect()
-    // Prefer a point on the draggable element's own painted border. This avoids
-    // starting native HTML drag from nested text/action descendants, whose
-    // browser default can select text or activate a child control instead.
-    for (const [xFraction, yFraction] of [[0.01, 0.5], [0.99, 0.5], [0.5, 0.01], [0.5, 0.99]]) {
+    // Prefer visible lesson text inside the draggable. Chromium reliably
+    // starts native HTML drag from the painted content of a draggable button;
+    // a one-pixel border hit can be retargeted to an adjacent overlay while
+    // the pointer crosses the native drag threshold.
+    for (const handle of element.querySelectorAll('strong, span, small')) {
+      const handleBounds = handle.getBoundingClientRect()
+      if (handleBounds.width <= 0 || handleBounds.height <= 0) continue
+      const point = {
+        x: handleBounds.left + handleBounds.width / 2,
+        y: handleBounds.top + handleBounds.height / 2,
+      }
+      const hit = document.elementFromPoint(point.x, point.y)
+      if (!hit || !element.contains(hit)) continue
+      const interactive = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+      if (interactive && interactive !== element) continue
+      return { point, containsHit: true }
+    }
+
+    // Borderless cards still need a genuine hit-tested point inside the
+    // draggable. Reject nested controls rather than weakening the drag check.
+    for (const [xFraction, yFraction] of [[0.5, 0.5], [0.2, 0.35], [0.8, 0.65], [0.01, 0.5], [0.99, 0.5]]) {
       const point = {
         x: bounds.left + bounds.width * xFraction,
         y: bounds.top + bounds.height * yFraction,
       }
-      if (document.elementFromPoint(point.x, point.y) === element) {
-        return { point, containsHit: true }
-      }
-    }
-
-    // Fall back to a non-interactive descendant only when the element has no
-    // exposed border hit target (for example, a borderless lesson chip).
-    for (const yFraction of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-      for (const xFraction of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-        const point = {
-          x: bounds.left + bounds.width * xFraction,
-          y: bounds.top + bounds.height * yFraction,
-        }
-        const hit = document.elementFromPoint(point.x, point.y)
-        if (!hit || !element.contains(hit)) continue
-        const interactive = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
-        if (interactive && interactive !== element) continue
-        return { point, containsHit: element.contains(document.elementFromPoint(point.x, point.y)) }
-      }
+      const hit = document.elementFromPoint(point.x, point.y)
+      if (!hit || !element.contains(hit)) continue
+      const interactive = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+      if (interactive && interactive !== element) continue
+      return { point, containsHit: true }
     }
     return null
   })
@@ -4640,6 +4643,10 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
   })
 
   await page.getByTestId('calendar-week-timeline-button').click()
+  // The timeline shell appears before its asynchronous event projection is
+  // ready. Wait for the authoritative calendar state before measuring slots;
+  // otherwise Vue can replace the day subtree while the range geometry is read.
+  await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
   const day = page.getByTestId('calendar-week-timeline').locator('[data-day-key="2026-09-15"]')
   // Exercise the real pointer lifecycle: production resolves document-level
   // release coordinates against the physical slot, without pointer capture.
@@ -4654,20 +4661,34 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       // Resolve the end control inside the same day using the exact accessible
       // label used to locate it in Playwright. Locator.evaluate arguments are
       // serializable values; do not pass an ElementHandle as a page argument.
-      const dayElement = startSlot.closest<HTMLElement>('.week-timeline-day')
-      const board = dayElement?.closest<HTMLElement>('.week-timeline-board')
+      const dayElement = startSlot.closest<HTMLElement>('[data-day-key]')
+      const board = startSlot.closest<HTMLElement>('[data-testid="calendar-week-timeline"]')
+      const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas')
+      // The scrollport is the canvas parent in this view. Resolve it from the
+      // rendered canvas as well as the styling hook so harmless wrapper changes
+      // cannot make a valid pair of slot controls appear unavailable.
       const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
+        ?? canvas?.parentElement
       const endSlot = dayElement
         ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-          .find(slot => slot.getAttribute('aria-label') === 'Dodaj wpis od ' + endLabel) ?? null
+          .find(slot => slot.dataset.time === endLabel) ?? null
         : null
       if (!(dayElement instanceof HTMLElement)
         || !(board instanceof HTMLElement)
+        || !(canvas instanceof HTMLElement)
         || !(scrollport instanceof HTMLElement)
         || !(endSlot instanceof HTMLElement)
         || !dayElement.contains(startSlot)
         || !dayElement.contains(endSlot)) {
-        throw new Error('Timeline board, range endpoints or scrollport are unavailable')
+        throw new Error('Timeline range geometry is incomplete: ' + JSON.stringify({
+          day: Boolean(dayElement),
+          board: Boolean(board),
+          canvas: Boolean(canvas),
+          scrollport: Boolean(scrollport),
+          start: Boolean(startSlot && dayElement?.contains(startSlot)),
+          end: Boolean(endSlot && dayElement?.contains(endSlot)),
+          endTime: endLabel,
+        }))
       }
 
       // The seven-day board is its own horizontal scroll container. A day
