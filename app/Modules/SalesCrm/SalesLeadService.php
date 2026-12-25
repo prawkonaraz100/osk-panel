@@ -765,15 +765,21 @@ final class SalesLeadService
             if ($leadId === null && $studentId === null) {
                 throw ResourceDomainException::rule('A task must be linked to a lead or a student.');
             }
-            if ($leadId !== null && ! DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->whereNull('archived_at')->exists()) {
-                throw ResourceDomainException::notFound();
+            $leadRow = null;
+            if ($leadId !== null) {
+                $leadRow = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->whereNull('archived_at')->first(['id', 'converted_student_id']);
+                if ($leadRow === null) throw ResourceDomainException::notFound();
             }
             if ($studentId !== null) {
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'students.view');
                 if (! DB::table('students')->where('organization_id', $organizationId)->where('id', $studentId)->whereNull('archived_at')->exists()) {
                     throw ResourceDomainException::notFound();
                 }
+                if ($leadRow !== null && (string) $leadRow->converted_student_id !== (string) $studentId) {
+                    throw ResourceDomainException::rule('A lead and student can be linked together only when the lead is converted to that student.');
+                }
             }
+            if (trim((string) $input['title']) === '') throw ResourceDomainException::rule('Task title is required.');
             $assignee = $input['assigned_membership_id'] ?? null;
             if ($assignee !== null) $this->assertMembership($organizationId, $assignee);
             $id = (string) Str::uuid7();
@@ -810,6 +816,9 @@ final class SalesLeadService
             if (! in_array($action, ['complete', 'snooze', 'cancel'], true)) throw ResourceDomainException::rule('Unsupported task action.');
             $now = now();
             $nextDue = $action === 'snooze' ? $input['due_at'] : $task->due_at;
+            if ($action === 'snooze' && CarbonImmutable::parse($nextDue)->lte(CarbonImmutable::parse($task->due_at))) {
+                throw ResourceDomainException::rule('Snooze must move the due date later than its current value.');
+            }
             $nextStatus = $action === 'complete' ? 'completed' : ($action === 'cancel' ? 'cancelled' : 'snoozed');
             $version = (int) $task->version + 1;
             DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->update([
