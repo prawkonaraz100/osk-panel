@@ -3670,7 +3670,11 @@ test('team saved views are separate from personal views in the real CRM panel', 
   expect((await saved).status()).toBe(200)
   await expect(page.getByRole('option', { name: 'Chromium — wspólny widok' })).toBeVisible()
 
-  const privateResponse = await page.request.get('/api/v1/private-views/leads')
+  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const privateResponse = await page.request.get('/api/v1/private-views/leads', {
+    headers: { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken },
+  })
   expect(privateResponse.status()).toBe(200)
   expect((await privateResponse.json()).items).toEqual([])
 })
