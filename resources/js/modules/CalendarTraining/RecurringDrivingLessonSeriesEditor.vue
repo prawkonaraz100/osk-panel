@@ -63,9 +63,21 @@ const activeCourses = computed(() => courses.value.filter(course => !course.canc
 watch(() => props.organizationTimezone, timezone => {
   date.value = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(new Date())
 }, { immediate: true })
+function weekdayForDate(value: string): number | null {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null
+  return new Date(value + 'T00:00:00Z').getUTCDay() || 7
+}
+function defaultWeekdays(value: string): number[] {
+  const weekday = weekdayForDate(value)
+  return weekday === null ? [] : [weekday]
+}
 watch(date, value => {
-  if (!weekdaysTouched.value && value) weekdays.value = [new Date(value + 'T00:00:00Z').getUTCDay() || 7]
+  if (!weekdaysTouched.value && value) weekdays.value = defaultWeekdays(value)
 })
+// The timezone watcher above initializes date before this watcher is registered.
+// Seed the default weekday explicitly so opening the form on the already-selected
+// date never leaves the weekday set empty.
+if (date.value) weekdays.value = defaultWeekdays(date.value)
 
 function reset(): void {
   studentId.value = ''
@@ -75,7 +87,7 @@ function reset(): void {
   duration.value = 60
   weeks.value = 4
   weekdaysTouched.value = false
-  weekdays.value = date.value ? [new Date(date.value + 'T00:00:00Z').getUTCDay() || 7] : []
+  weekdays.value = defaultWeekdays(date.value)
   instructorId.value = ''
   vehicleId.value = ''
   locationId.value = ''
@@ -347,9 +359,15 @@ async function submit(): Promise<void> {
               :disabled="busy || previewBusy"
             >
           </label>
-          <fieldset class="weekday-picker" :disabled="busy || previewBusy">
+          <fieldset
+            class="weekday-picker"
+            :disabled="busy || previewBusy"
+          >
             <legend>Dni tygodnia (data pierwszej jazdy musi być zaznaczona)</legend>
-            <label v-for="option in weekdayOptions" :key="option.value">
+            <label
+              v-for="option in weekdayOptions"
+              :key="option.value"
+            >
               <input
                 type="checkbox"
                 :value="option.value"
