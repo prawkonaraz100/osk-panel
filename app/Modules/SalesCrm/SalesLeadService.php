@@ -9,6 +9,7 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
 use App\Modules\StudentsCourses\StudentService;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
