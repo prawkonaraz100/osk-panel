@@ -160,6 +160,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
     await expect(page.getByRole('alert')).toContainText('Nie masz uprawnień')
     expect((await page.request.get('/api/v1/sales/leads')).status()).toBe(403)
     expect((await page.request.get('/api/v1/sales/report')).status()).toBe(403)
+    expect((await page.request.get('/api/v1/sales/office-tasks')).status()).toBe(403)
     expect((await page.request.get('/api/v1/sales/privacy-policy')).status()).toBe(403)
     expect((await page.request.get('/api/v1/sales/archived-leads')).status()).toBe(403)
     expect((await page.request.get('/api/v1/crm/communication-templates')).status()).toBe(404)
