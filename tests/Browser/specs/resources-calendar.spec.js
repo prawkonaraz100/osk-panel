@@ -375,10 +375,13 @@ async function dragLessonToTarget(source, targetDay) {
   await page.mouse.move(sourcePoint.x, sourcePoint.y)
   await page.mouse.down()
   try {
-    // Cross Chromium's native drag threshold while remaining on the
-    // draggable element. Only after dragstart is observed do we traverse to
-    // the separate drop target.
-    await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 1 })
+    // Cross Chromium's native drag threshold with a sequence of real
+    // pointer movements while remaining on the draggable element. A single
+    // large mousemove can be coalesced by Chromium before its native HTML
+    // drag controller starts; incremental movement reliably crosses the
+    // threshold and dispatches dragstart on the source element.
+    // Only after dragstart is observed do we traverse to the drop target.
+    await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 4 })
     const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
     expect(dragStarted, 'native Chromium drag must start from the lesson card before traversing to the target').toBe(true)
     await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
