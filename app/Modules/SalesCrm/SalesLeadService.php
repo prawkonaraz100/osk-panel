@@ -675,6 +675,182 @@ final class SalesLeadService
     /**
      * @return list<array<string, mixed>>
      */
+    /** @return array{data:list<array<string,mixed>>,meta:array<string,mixed>} */
+    public function officeTasks(string $sessionId, string $period, string $scope, int $page, int $perPage): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_leads.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'students.view');
+        $organizationId = $actor['organization_id'];
+        $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
+        $nowUtc = CarbonImmutable::now('UTC');
+        $localNow = $nowUtc->setTimezone($timezone);
+        $query = DB::table('sales_lead_tasks as t')
+            ->leftJoin('sales_leads as l', function ($join): void {
+                $join->on('l.id', '=', 't.sales_lead_id')->on('l.organization_id', '=', 't.organization_id');
+            })
+            ->leftJoin('students as s', function ($join): void {
+                $join->on('s.id', '=', 't.student_id')->on('s.organization_id', '=', 't.organization_id');
+            })
+            ->where('t.organization_id', $organizationId)
+            ->whereIn('t.status', ['open', 'snoozed'])
+            ->where(function (Builder $q): void {
+                $q->whereNull('l.id')->orWhereNull('l.archived_at');
+            })
+            ->where(function (Builder $q): void {
+                $q->whereNull('s.id')->orWhereNull('s.archived_at');
+            })
+            ->select([
+                't.id', 't.sales_lead_id', 't.student_id', 't.title', 't.due_at', 't.priority',
+                't.status', 't.assigned_membership_id', 't.version',
+                'l.first_name as lead_first_name', 'l.last_name as lead_last_name',
+                's.first_name as student_first_name', 's.last_name as student_last_name',
+            ]);
+        if ($scope === 'mine') {
+            $query->where('t.assigned_membership_id', $actor['id']);
+        } elseif ($scope === 'unassigned') {
+            $query->whereNull('t.assigned_membership_id');
+        }
+        if ($period === 'overdue') {
+            $query->where('t.due_at', '<', $nowUtc->toIso8601String());
+        } elseif ($period === 'today') {
+            $start = $localNow->startOfDay();
+            $query->where('t.due_at', '>=', $start->utc()->toIso8601String())
+                ->where('t.due_at', '<', $start->addDay()->utc()->toIso8601String());
+        } elseif ($period === 'upcoming') {
+            $query->where('t.due_at', '>=', $localNow->startOfDay()->addDay()->utc()->toIso8601String());
+        }
+        $total = (clone $query)->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $lastPage);
+        $items = $query->orderByDesc('t.priority')->orderBy('t.due_at')->orderBy('t.id')
+            ->forPage($page, $perPage)->get();
+        $data = $items->map(static fn ($task): array => [
+            'id' => (string) $task->id,
+            'sales_lead_id' => $task->sales_lead_id === null ? null : (string) $task->sales_lead_id,
+            'student_id' => $task->student_id === null ? null : (string) $task->student_id,
+            'subject_name' => trim(($task->student_id !== null ? (string) $task->student_first_name : (string) $task->lead_first_name).' '.($task->student_id !== null ? (string) $task->student_last_name : (string) $task->lead_last_name)),
+            'subject_type' => $task->student_id !== null ? 'student' : 'lead',
+            'title' => (string) $task->title,
+            'due_at' => CarbonImmutable::parse($task->due_at)->toIso8601String(),
+            'priority' => (int) $task->priority,
+            'status' => (string) $task->status,
+            'assigned_membership_id' => $task->assigned_membership_id === null ? null : (string) $task->assigned_membership_id,
+            'version' => (int) $task->version,
+            'overdue' => CarbonImmutable::parse($task->due_at)->lt($localNow),
+        ])->all();
+
+        return ['data' => $data, 'meta' => [
+            'page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => $lastPage,
+            'timezone' => $timezone, 'as_of' => $localNow->toIso8601String(),
+        ]];
+    }
+
+    /** @param array<string,mixed> $input @return array<string,mixed> */
+    public function createOfficeTask(string $sessionId, array $input, string $requestId): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        return DB::transaction(function () use ($sessionId, $snapshot, $input, $requestId): array {
+            $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.manage');
+            $organizationId = $actor['organization_id'];
+            $leadId = $input['sales_lead_id'] ?? null;
+            $studentId = $input['student_id'] ?? null;
+            if ($leadId === null && $studentId === null) {
+                throw ResourceDomainException::rule('A task must be linked to a lead or a student.');
+            }
+            if ($leadId !== null && ! DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->whereNull('archived_at')->exists()) {
+                throw ResourceDomainException::notFound();
+            }
+            if ($studentId !== null) {
+                $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'students.view');
+                if (! DB::table('students')->where('organization_id', $organizationId)->where('id', $studentId)->whereNull('archived_at')->exists()) {
+                    throw ResourceDomainException::notFound();
+                }
+            }
+            $assignee = $input['assigned_membership_id'] ?? null;
+            if ($assignee !== null) $this->assertMembership($organizationId, $assignee);
+            $id = (string) Str::uuid7();
+            $now = now();
+            $priority = (int) ($input['priority'] ?? 2);
+            DB::table('sales_lead_tasks')->insert([
+                'id' => $id, 'organization_id' => $organizationId, 'sales_lead_id' => $leadId,
+                'student_id' => $studentId, 'title' => trim((string) $input['title']),
+                'due_at' => $input['due_at'], 'priority' => $priority, 'status' => 'open',
+                'assigned_membership_id' => $assignee, 'created_by_membership_id' => $actor['id'],
+                'version' => 1, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $this->recordTaskHistory($organizationId, $id, 'created', null, 'open', null, $input['due_at'], $priority, $actor['id'], null, $requestId, 1);
+            $this->auditOutbox->recordOrganizationEvent(
+                $organizationId, $actor['id'], $actor['user_id'], 'sales_lead_task.created',
+                'sales_lead_task', $id, $requestId, ['fields' => [], 'state' => 'absent', 'archived' => false],
+                ['fields' => ['sales_lead_id' => $leadId, 'student_id' => $studentId, 'title' => $input['title'], 'due_at' => $input['due_at'], 'priority' => $priority], 'state' => 'open', 'archived' => false],
+            );
+            return $this->presentTask(DB::table('sales_lead_tasks')->where('organization_id', $organizationId)->where('id', $id)->firstOrFail());
+        });
+    }
+
+    /** @param array<string,mixed> $input @return array<string,mixed> */
+    public function mutateOfficeTask(string $sessionId, string $taskId, array $input, string $requestId): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        return DB::transaction(function () use ($sessionId, $snapshot, $taskId, $input, $requestId): array {
+            $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.manage');
+            $task = DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->lockForUpdate()->first();
+            if ($task === null) throw ResourceDomainException::notFound();
+            if ((int) $task->version !== (int) $input['expected_version']) throw ResourceDomainException::conflict('Task changed since it was loaded. Refresh before retrying.');
+            if (! in_array($task->status, ['open', 'snoozed'], true)) throw ResourceDomainException::conflict('Only active tasks can be changed.');
+            $action = $input['action'];
+            if (! in_array($action, ['complete', 'snooze', 'cancel'], true)) throw ResourceDomainException::rule('Unsupported task action.');
+            $now = now();
+            $nextDue = $action === 'snooze' ? $input['due_at'] : $task->due_at;
+            $nextStatus = $action === 'complete' ? 'completed' : ($action === 'cancel' ? 'cancelled' : 'snoozed');
+            $version = (int) $task->version + 1;
+            DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->update([
+                'status' => $nextStatus, 'due_at' => $nextDue,
+                'completed_at' => $action === 'complete' ? $now : null,
+                'version' => $version, 'updated_at' => $now,
+            ]);
+            $this->recordTaskHistory($actor['organization_id'], $taskId, $action === 'complete' ? 'completed' : ($action === 'cancel' ? 'cancelled' : 'snoozed'),
+                (string) $task->status, $nextStatus, (string) $task->due_at, (string) $nextDue, (int) $task->priority,
+                $actor['id'], $input['reason'] ?? null, $requestId, $version);
+            $this->auditOutbox->recordOrganizationEvent(
+                $actor['organization_id'], $actor['id'], $actor['user_id'], 'sales_lead_task.'.$action,
+                'sales_lead_task', $taskId, $requestId,
+                ['fields' => ['status' => $task->status, 'due_at' => (string) $task->due_at], 'state' => $task->status, 'archived' => false],
+                ['fields' => ['status' => $nextStatus, 'due_at' => (string) $nextDue], 'state' => $nextStatus, 'archived' => false],
+            );
+            return $this->presentTask(DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->firstOrFail());
+        });
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function officeTaskHistory(string $sessionId, string $taskId): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.view');
+        if (! DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->exists()) throw ResourceDomainException::notFound();
+        return DB::table('sales_lead_task_history')->where('organization_id', $actor['organization_id'])->where('task_id', $taskId)
+            ->orderBy('occurred_at')->orderBy('id')->get()->map(static fn ($event): array => [
+                'event_type' => (string) $event->event_type, 'from_status' => $event->from_status,
+                'to_status' => (string) $event->to_status, 'previous_due_at' => $event->previous_due_at,
+                'due_at' => $event->due_at, 'priority' => (int) $event->priority,
+                'actor_membership_id' => (string) $event->actor_membership_id, 'reason' => $event->reason,
+                'task_version' => (int) $event->task_version, 'occurred_at' => (string) $event->occurred_at,
+            ])->all();
+    }
+
+    private function recordTaskHistory(string $organizationId, string $taskId, string $event, ?string $fromStatus, string $toStatus, ?string $previousDue, ?string $due, int $priority, string $actor, ?string $reason, string $requestId, int $version): void
+    {
+        DB::table('sales_lead_task_history')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $organizationId, 'task_id' => $taskId,
+            'event_type' => $event, 'from_status' => $fromStatus, 'to_status' => $toStatus,
+            'previous_due_at' => $previousDue, 'due_at' => $due, 'priority' => $priority,
+            'actor_membership_id' => $actor, 'reason' => $reason, 'request_id' => $requestId,
+            'task_version' => $version, 'occurred_at' => now(),
+        ]);
+    }
+
     public function listTasks(string $sessionId, string $leadId): array
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
@@ -1043,11 +1219,13 @@ final class SalesLeadService
     {
         return [
             'id' => (string) $task->id,
-            'sales_lead_id' => (string) $task->sales_lead_id,
+            'sales_lead_id' => $task->sales_lead_id === null ? null : (string) $task->sales_lead_id,
+            'student_id' => $task->student_id === null ? null : (string) $task->student_id,
             'title' => (string) $task->title,
             'due_at' => (string) $task->due_at,
+            'priority' => (int) $task->priority,
             'status' => (string) $task->status,
-            'assigned_membership_id' => (string) $task->assigned_membership_id,
+            'assigned_membership_id' => $task->assigned_membership_id === null ? null : (string) $task->assigned_membership_id,
             'version' => (int) $task->version,
             'completed_at' => $task->completed_at === null ? null : (string) $task->completed_at,
             'created_at' => (string) $task->created_at,
