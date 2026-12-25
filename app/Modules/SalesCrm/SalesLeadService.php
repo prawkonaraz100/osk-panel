@@ -355,9 +355,8 @@ final class SalesLeadService
                 ->value('after_redacted_json');
             if (is_string($auditAfter)) {
                 $auditPayload = json_decode($auditAfter, true);
-                $candidateCategoryId = is_array($auditPayload)
-                    ? ($auditPayload['fields']['confirmed_category_id'] ?? null)
-                    : null;
+                $auditFields = is_array($auditPayload) ? ($auditPayload['fields'] ?? null) : null;
+                $candidateCategoryId = is_array($auditFields) ? ($auditFields['confirmed_category_id'] ?? null) : null;
                 $convertedCategoryId = is_string($candidateCategoryId) ? $candidateCategoryId : null;
             }
         }
