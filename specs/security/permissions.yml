@@ -195,6 +195,7 @@ permission_groups:
     - owner_cockpit.capacity.view
     - owner_cockpit.training_outcomes.view
     - owner_cockpit.receivables.view
+    - owner_cockpit.course_costs.view
 
   group_theory_attendance:
     - group_training_sessions.view
@@ -385,6 +386,7 @@ permission_scope_profile_by_code:
   owner_cockpit.capacity.view: organization_only
   owner_cockpit.training_outcomes.view: organization_only
   owner_cockpit.receivables.view: organization_only
+  owner_cockpit.course_costs.view: organization_only
 
   group_training_sessions.view: organization_only
   group_training_sessions.create: organization_only
@@ -450,7 +452,7 @@ role_templates:
   Owner:
     strategy: all_core_permissions_known_in_this_catalog_version
     registration_excludes_groups: [sales_crm, learner_booking_review, group_theory_attendance]
-    registration_excludes_permissions: [student_finance.view, organization_expenses.view, owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view, owner_cockpit.receivables.view, calendar.resource_utilization.view]
+    registration_excludes_permissions: [student_finance.view, organization_expenses.view, owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view, owner_cockpit.receivables.view, owner_cockpit.course_costs.view, calendar.resource_utilization.view]
     scope_strategy:
       organization_when_profile_allows_it: true
       own_when_permission_profile_is_own_only: true
