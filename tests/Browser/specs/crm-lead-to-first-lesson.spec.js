@@ -252,13 +252,30 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
   page.off('request', observeNoCourseWrites)
   expect(noCourseWrites).toEqual([])
 
-  // Return to the CRM's explicit course handoff. Conversion itself did not
-  // create a course; the operator must submit the separate course form.
+  // Complete the formal identity required by CourseEnrollment before opening the course form.
   await page.goto('/sprzedaz')
   await page.getByRole('region', { name: 'Lista leadów' }).getByRole('button', { name: 'Maria Golden Path' }).click()
   const studentProfileLink = page.getByRole('link', { name: 'Otwórz profil kursanta' })
   await studentProfileLink.click()
-  await expect(page).toHaveURL(new RegExp('/kursanci/' + studentId + '  const courseDialog = page.getByRole('dialog')
+  await expect(page).toHaveURL(new RegExp('/kursanci/' + studentId + '$'))
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  const studentEditor = page.getByRole('dialog')
+  await studentEditor.getByLabel('Kursant nie posiada numeru PESEL').check()
+  await studentEditor.getByLabel('Data urodzenia *').fill('1990-05-10')
+  const studentUpdatedResponse = responseFor(page, '/api/v1/students/' + studentId, 'PATCH')
+  await studentEditor.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  expect((await studentUpdatedResponse).status()).toBe(200)
+  const formalStudent = await getJson(page, '/api/v1/students/' + studentId)
+  expect(formalStudent).toMatchObject({ no_pesel: true, birth_date: '1990-05-10' })
+
+  // Re-enter CRM after the identity update. The persisted conversion category
+  // must still restore the explicit course-form handoff.
+  await page.goto('/sprzedaz')
+  await page.getByRole('region', { name: 'Lista leadów' }).getByRole('button', { name: 'Maria Golden Path' }).click()
+  const courseHandoff = page.getByRole('link', { name: 'Przejdź do formularza kursu' })
+  await expect(courseHandoff).toHaveAttribute('href', '/kursanci/' + studentId + '?create_course=1&driving_category_code=B')
+  await courseHandoff.click()
+  const courseDialog = page.getByRole('dialog')
   await expect(courseDialog.getByLabel('Kategoria *')).toHaveValue('B')
   await courseDialog.getByLabel('Rodzaj *').selectOption('basic')
   await courseDialog.getByLabel(/^PKK \*/).fill('GOLDEN-PATH-PKK-2030-9157')
