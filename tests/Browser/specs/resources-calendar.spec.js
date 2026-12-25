@@ -4665,9 +4665,14 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       // board briefly. Prefer the live timeline subtree, not the first
       // matching day key, which may be the connected-but-empty outgoing node.
       const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('[data-day-key]'))
-        .find(candidate => candidate.dataset.dayKey === range.dayKey
-          && candidate.querySelector('.week-timeline-canvas')
-          && candidate.querySelector('.week-timeline-scroll')) ?? null
+        .find(candidate => {
+          if (candidate.dataset.dayKey !== range.dayKey
+            || !candidate.querySelector('.week-timeline-canvas')
+            || !candidate.querySelector('.week-timeline-scroll')) return false
+          const slots = Array.from(candidate.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+          return slots.some(slot => slot.dataset.time === range.from)
+            && slots.some(slot => slot.dataset.time === range.to)
+        }) ?? null
       const slots = dayElement ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot')) : []
       const startSlot = slots.find(slot => slot.dataset.time === range.from)
       const endSlot = slots.find(slot => slot.dataset.time === range.to)
@@ -4680,9 +4685,14 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // section may therefore resolve a connected but already-unmounted node.
     await timelineBoard.evaluate((boardElement, range) => {
       const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('[data-day-key]'))
-        .find(candidate => candidate.dataset.dayKey === range.dayKey
-          && candidate.querySelector('.week-timeline-canvas')
-          && candidate.querySelector('.week-timeline-scroll')) ?? null
+        .find(candidate => {
+          if (candidate.dataset.dayKey !== range.dayKey
+            || !candidate.querySelector('.week-timeline-canvas')
+            || !candidate.querySelector('.week-timeline-scroll')) return false
+          const slots = Array.from(candidate.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+          return slots.some(slot => slot.dataset.time === range.from)
+            && slots.some(slot => slot.dataset.time === range.to)
+        }) ?? null
       const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas') ?? null
       const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll') ?? null
       const startSlot = dayElement
