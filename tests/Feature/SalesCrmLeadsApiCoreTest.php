@@ -2596,7 +2596,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
     public function test_office_tasks_support_priority_snooze_complete_and_append_only_history_with_version_checks(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
-        foreach (['sales_leads.create', 'sales_leads.view', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.view'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $service = app(SalesLeadService::class);
