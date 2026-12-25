@@ -101,6 +101,28 @@ final class CalendarEventController
         );
     }
 
+    public function exportWeeklyDispatchPdf(Request $request, CalendarWeeklyDispatchPdfService $pdf): StreamedResponse
+    {
+        /** @var array{week_start:string} $input */
+        $input = $this->validatedInput($request->query(), [
+            'week_start' => ['required', 'date_format:Y-m-d'],
+        ]);
+        $result = $pdf->download($this->sessionId($request), $input['week_start']);
+
+        return response()->streamDownload(
+            static function () use ($result): void {
+                echo $result['bytes'];
+            },
+            $result['filename'],
+            [
+                'Content-Type' => 'application/pdf',
+                'Cache-Control' => 'private, no-store',
+                'X-Calendar-Timezone' => $result['timezone'],
+                'X-Calendar-Row-Count' => (string) $result['row_count'],
+            ],
+        );
+    }
+
     public function exportIcs(Request $request, CalendarIcsExporter $exporter): Response
     {
         /** @var array{from:string,to:string,staff_id?:?string} $input */
