@@ -475,6 +475,7 @@ modules:
       - filters_by_resources
       - self_booking_slots
       - important_date_projection
+      - weekly_dispatch_pdf
     api_requirements:
       - calendar.driving_lessons.create
       - calendar.driving_lessons.get
@@ -508,6 +509,7 @@ modules:
       - calendar.waitlist.close
       - calendar.waitlist.retention_hold.place
       - calendar.waitlist.retention_hold.release
+      - calendar.weekly_dispatch_pdf.download
     database:
       - calendar_events
       - training_sessions
