@@ -241,4 +241,13 @@ $consoleOutput = ob_get_clean();
 if ($consoleOutput !== false && $consoleOutput !== '') {
     fwrite(STDERR, $consoleOutput);
 }
-fwrite(STDOUT, $protocol."\n");
+
+// The browser runner invokes this fixture with fd 1 redirected to stderr and
+// fd 3 duplicated from the original stdout pipe. This keeps even direct
+// Symfony Console writes on stderr while reserving stdout exclusively for JSON.
+$protocolOutput = fopen('php://fd/3', 'wb');
+if ($protocolOutput === false) {
+    throw new RuntimeException('Fixture JSON protocol output stream is unavailable.');
+}
+fwrite($protocolOutput, $protocol."\n");
+fclose($protocolOutput);
