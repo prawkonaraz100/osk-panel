@@ -48,6 +48,7 @@ final class StudentFinanceService
     public function listCharges(string $sessionId, string $studentId): array
     {
         $membership = $this->scopeAuthorizer->requireStudentTarget($sessionId, 'student_finance.view', $studentId);
+        $today = $this->organizationToday((string) $membership['organization_id']);
 
         return array_values(DB::table('student_charges')
             ->where('organization_id', $membership['organization_id'])
@@ -55,7 +56,7 @@ final class StudentFinanceService
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
-            ->map(fn (object $row): array => $this->presentCharge($row))
+            ->map(fn (object $row): array => $this->presentCharge($row, $today))
             ->all());
     }
 
@@ -403,25 +404,82 @@ final class StudentFinanceService
     public function summary(string $sessionId, string $studentId): array
     {
         $membership = $this->scopeAuthorizer->requireStudentTarget($sessionId, 'student_finance.view', $studentId);
-        $charges = DB::table('student_charges')
-            ->where('organization_id', $membership['organization_id'])
+        $organizationId = (string) $membership['organization_id'];
+        $today = $this->organizationToday($organizationId);
+        $payments = DB::table('student_payments')
+            ->where('organization_id', $organizationId)
             ->where('student_id', $studentId)
-            ->whereNull('cancelled_at')
-            ->get();
-
-        $totalDue = (int) $charges->sum(static fn (object $row): int => (int) $row->amount_minor);
-        $chargeIds = $charges->pluck('id')->all();
-        $totalPaid = $chargeIds === [] ? 0 : (int) DB::table('student_payments')
-            ->where('organization_id', $membership['organization_id'])
-            ->where('student_id', $studentId)
-            ->whereIn('charge_id', $chargeIds)
             ->whereNull('reversed_at')
-            ->sum('amount_minor');
+            ->groupBy('charge_id')
+            ->selectRaw('charge_id, SUM(amount_minor) AS paid_minor');
+        $rows = DB::table('student_charges as c')
+            ->leftJoinSub($payments, 'p', fn ($join) => $join->on('p.charge_id', '=', 'c.id'))
+            ->where('c.organization_id', $organizationId)
+            ->where('c.student_id', $studentId)
+            ->whereNull('c.cancelled_at')
+            ->get([
+                'c.course_enrollment_id',
+                'c.amount_minor',
+                'c.currency',
+                'c.due_at',
+                DB::raw('COALESCE(p.paid_minor, 0) AS paid_minor'),
+            ]);
+
+        $totalCharged = 0;
+        $totalPaid = 0;
+        $totalOverdue = 0;
+        $byCourse = [];
+        foreach ($rows as $row) {
+            $charged = (int) $row->amount_minor;
+            $paid = (int) $row->paid_minor;
+            $remaining = max(0, $charged - $paid);
+            $overdue = $remaining > 0 && $row->due_at !== null && (string) $row->due_at < $today;
+            $courseId = $row->course_enrollment_id === null ? null : (string) $row->course_enrollment_id;
+            $key = $courseId ?? '__unassigned__';
+            $totalCharged += $charged;
+            $totalPaid += $paid;
+            if ($overdue) {
+                $totalOverdue += $remaining;
+            }
+            if (! isset($byCourse[$key])) {
+                $byCourse[$key] = [
+                    'course_enrollment_id' => $courseId,
+                    'total_charged' => 0,
+                    'total_paid' => 0,
+                    'balance' => 0,
+                    'overdue' => 0,
+                    'open_charges' => 0,
+                    'overdue_charges' => 0,
+                ];
+            }
+            $byCourse[$key]['total_charged'] += $charged;
+            $byCourse[$key]['total_paid'] += $paid;
+            $byCourse[$key]['balance'] += $remaining;
+            if ($remaining > 0) {
+                $byCourse[$key]['open_charges']++;
+            }
+            if ($overdue) {
+                $byCourse[$key]['overdue'] += $remaining;
+                $byCourse[$key]['overdue_charges']++;
+            }
+        }
+
+        $courseSummaries = array_values(array_map(static function (array $course): array {
+            foreach (['total_charged', 'total_paid', 'balance', 'overdue'] as $field) {
+                $course[$field] = ['amount_minor' => $course[$field], 'currency' => 'PLN'];
+            }
+
+            return $course;
+        }, $byCourse));
+        usort($courseSummaries, static fn (array $left, array $right): int => ($left['course_enrollment_id'] ?? '~~~~') <=> ($right['course_enrollment_id'] ?? '~~~~')
+        );
 
         return [
-            'total_charged' => ['amount_minor' => $totalDue, 'currency' => 'PLN'],
+            'total_charged' => ['amount_minor' => $totalCharged, 'currency' => 'PLN'],
             'total_paid' => ['amount_minor' => $totalPaid, 'currency' => 'PLN'],
-            'balance' => ['amount_minor' => $totalDue - $totalPaid, 'currency' => 'PLN'],
+            'balance' => ['amount_minor' => $totalCharged - $totalPaid, 'currency' => 'PLN'],
+            'overdue' => ['amount_minor' => $totalOverdue, 'currency' => 'PLN'],
+            'by_course' => $courseSummaries,
         ];
     }
 
@@ -559,7 +617,7 @@ final class StudentFinanceService
     }
 
     /** @return array<string,mixed> */
-    private function presentCharge(object $row): array
+    private function presentCharge(object $row, ?string $today = null): array
     {
         /** @var StudentChargeRow $row */
         $paidMinor = $this->validPaidMinor((string) $row->organization_id, (string) $row->id);
@@ -567,6 +625,14 @@ final class StudentFinanceService
         $status = $row->cancelled_at !== null
             ? 'cancelled'
             : ($remainingMinor === 0 ? 'paid' : ($paidMinor > 0 ? 'partially_paid' : 'open'));
+        $today ??= $this->organizationToday((string) $row->organization_id);
+        $dueState = $row->cancelled_at !== null
+            ? 'cancelled'
+            : ($remainingMinor === 0
+                ? 'settled'
+                : ($row->due_at === null
+                    ? 'no_due_date'
+                    : ((string) $row->due_at < $today ? 'overdue' : ((string) $row->due_at === $today ? 'due_today' : 'upcoming'))));
 
         return [
             'id' => (string) $row->id,
@@ -577,6 +643,7 @@ final class StudentFinanceService
             'paid_amount' => ['amount_minor' => $paidMinor, 'currency' => (string) $row->currency],
             'remaining_amount' => ['amount_minor' => $remainingMinor, 'currency' => (string) $row->currency],
             'status' => $status,
+            'due_state' => $dueState,
             'due_at' => $row->due_at === null ? null : (string) $row->due_at,
             'cancelled_at' => $row->cancelled_at === null ? null : (string) $row->cancelled_at,
             'created_at' => (string) $row->created_at,
@@ -599,6 +666,14 @@ final class StudentFinanceService
             'reversal_reason' => $row->reversal_reason === null ? null : (string) $row->reversal_reason,
             'created_at' => (string) $row->created_at,
         ];
+    }
+
+    private function organizationToday(string $organizationId): string
+    {
+        $timezone = DB::table('organizations')->where('id', $organizationId)->value('timezone');
+        $timezone = is_string($timezone) && $timezone !== '' ? $timezone : 'Europe/Warsaw';
+
+        return now($timezone)->toDateString();
     }
 
     private function nullableString(mixed $value): ?string

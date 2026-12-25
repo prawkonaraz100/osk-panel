@@ -386,6 +386,55 @@ final class StudentFinanceCoreTest extends TestCase
         $this->assertSame(1, DB::table('student_payments')->where('charge_id', $charge['id'])->whereNotNull('reversed_at')->count());
     }
 
+    public function test_course_installment_schedule_projects_paid_and_overdue_balances_per_enrollment(): void
+    {
+        $this->travelTo(now('Europe/Warsaw')->setDate(2026, 12, 25)->setTime(12, 0));
+        $actor = $this->financeActor();
+        $student = $this->student($actor);
+        $instructor = $this->instructor($actor);
+        $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'pkk_number' => 'PKK-FIN-INSTALLMENTS',
+            'started_at' => '2026-09-11T08:00:00+02:00',
+            'lead_instructor_id' => $instructor['id'],
+        ], (string) Str::uuid7());
+
+        $finance = app(StudentFinanceService::class);
+        $charge = $finance->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Kurs kat. B — czesne',
+            'amount' => ['amount_minor' => 100001, 'currency' => 'PLN'],
+            'course_enrollment_id' => $course['id'],
+            'due_at' => '2026-11-30',
+        ], (string) Str::uuid7());
+        $schedule = $finance->splitCharge($actor['session_id'], $student['id'], $charge['id'], [
+            ['amount_minor' => 40000, 'due_at' => '2026-12-01'],
+            ['amount_minor' => 60001, 'due_at' => '2026-12-10'],
+        ], (string) Str::uuid7());
+
+        $finance->recordPayment($actor['session_id'], $student['id'], [
+            'charge_id' => $schedule['installments'][0]['id'],
+            'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+            'paid_at' => now()->toIso8601String(),
+        ], (string) Str::uuid7());
+
+        $charges = $finance->listCharges($actor['session_id'], $student['id']);
+        $this->assertSame(2, count(array_filter($charges, static fn (array $row): bool => $row['due_state'] === 'overdue')));
+        $summary = $finance->summary($actor['session_id'], $student['id']);
+        $this->assertSame(100001, $summary['total_charged']['amount_minor']);
+        $this->assertSame(10000, $summary['total_paid']['amount_minor']);
+        $this->assertSame(90001, $summary['balance']['amount_minor']);
+        $this->assertSame(90001, $summary['overdue']['amount_minor']);
+        $this->assertCount(1, $summary['by_course']);
+        $this->assertSame($course['id'], $summary['by_course'][0]['course_enrollment_id']);
+        $this->assertSame(100001, $summary['by_course'][0]['total_charged']['amount_minor']);
+        $this->assertSame(10000, $summary['by_course'][0]['total_paid']['amount_minor']);
+        $this->assertSame(90001, $summary['by_course'][0]['balance']['amount_minor']);
+        $this->assertSame(90001, $summary['by_course'][0]['overdue']['amount_minor']);
+        $this->assertSame(2, $summary['by_course'][0]['open_charges']);
+        $this->assertSame(2, $summary['by_course'][0]['overdue_charges']);
+    }
+
     public function test_overpayment_cancellation_and_payment_after_cancellation_fail_closed(): void
     {
         $actor = $this->financeActor();

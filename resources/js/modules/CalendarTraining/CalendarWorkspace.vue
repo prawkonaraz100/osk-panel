@@ -5027,14 +5027,16 @@ function handleError(caught: unknown): void {
                       <article
                         class="weekly-dispatch-lesson"
                         :data-lesson-id="item.source_id"
-                        :draggable="isFormalLesson(item) && item.status === 'planned'"
-                        @dragstart="startLessonDrag($event, item)"
-                        @dragend="finishLessonDrag($event)"
                       >
+                        <!-- The interactive button is the native drag source; dragging its parent is suppressed by the nested control. -->
                         <button
                           type="button"
                           class="weekly-dispatch-lesson-open"
                           :aria-label="eventAccessibleLabel(item)"
+                          :data-lesson-id="item.source_id"
+                          :draggable="isFormalLesson(item) && item.status === 'planned'"
+                          @dragstart="startLessonDrag($event, item)"
+                          @dragend="finishLessonDrag($event)"
                           @click="openLesson(item)"
                         >
                           <strong>{{ eventMeta(item) }}</strong>
@@ -5223,14 +5225,16 @@ function handleError(caught: unknown): void {
                       <article
                         class="weekly-dispatch-lesson"
                         :data-lesson-id="item.source_id"
-                        :draggable="isFormalLesson(item) && item.status === 'planned'"
-                        @dragstart="startLessonDrag($event, item)"
-                        @dragend="finishLessonDrag($event)"
                       >
+                        <!-- The interactive button is the native drag source; dragging its parent is suppressed by the nested control. -->
                         <button
                           type="button"
                           class="weekly-dispatch-lesson-open"
                           :aria-label="eventAccessibleLabel(item)"
+                          :data-lesson-id="item.source_id"
+                          :draggable="isFormalLesson(item) && item.status === 'planned'"
+                          @dragstart="startLessonDrag($event, item)"
+                          @dragend="finishLessonDrag($event)"
                           @click="openLesson(item)"
                         >
                           <strong>{{ eventMeta(item) }}</strong>
@@ -7439,7 +7443,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-day-summary { display:block; min-height:28px; margin-bottom:6px; color:#64748b; font-size:10px; line-height:1.35; }
 .weekly-dispatch-day p { margin:8px 0; color:#64748b; font-size:11px; }
 .weekly-dispatch-lesson { display:grid; gap:3px; width:100%; margin:4px 0; padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; text-align:left; font:inherit; font-size:11px; cursor:pointer; }
-.weekly-dispatch-lesson[draggable='true'] { -webkit-user-drag: element; user-select: none; }
+.weekly-dispatch-lesson-open[draggable='true'] { -webkit-user-drag: element; user-select: none; }
 .weekly-dispatch-lesson-open { display:grid; gap:3px; width:100%; padding:0; border:0; background:transparent; color:inherit; text-align:left; font:inherit; cursor:pointer; }
 .weekly-dispatch-lesson span { overflow-wrap:anywhere; }
 .weekly-dispatch-quick-create { min-height:36px; width:100%; margin-top:5px; padding:6px 8px; border:1px dashed #b78d19; border-radius:7px; background:#fffdf5; color:#6c550b; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }

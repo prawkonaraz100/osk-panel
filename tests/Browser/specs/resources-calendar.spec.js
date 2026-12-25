@@ -233,10 +233,19 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
-  // Queue cards are semantic containers; the nested dedicated handle owns native draggable.
-  const draggableSource = await source.getAttribute('draggable') === 'true'
-    ? source
-    : source.locator('[draggable="true"]')
+  // Resource-week cards are semantic containers; their nested action button
+  // owns native dragging. Other calendar surfaces expose the draggable
+  // element directly (or through their existing dedicated handle).
+  const weeklyActionHandle = source.locator('button.weekly-dispatch-lesson-open')
+  let draggableSource
+  if (await weeklyActionHandle.count() > 0) {
+    draggableSource = weeklyActionHandle
+    expect(await source.evaluate((container, handle) => container.contains(handle), await draggableSource.elementHandle())).toBe(true)
+  } else if (await source.getAttribute('draggable') === 'true') {
+    draggableSource = source
+  } else {
+    draggableSource = source.locator('[draggable="true"]')
+  }
   await expect(draggableSource).toHaveAttribute('draggable', 'true')
 
   // Keep both endpoints visible before mouse-down. Scrolling during a native
@@ -328,11 +337,11 @@ async function dragLessonToTarget(source, targetDay) {
     }
     return null
   })
-  expect(sourceProbe, 'native drag must expose an in-bounds threshold path on the draggable lesson card').not.toBeNull()
+  expect(sourceProbe, 'native drag must expose an in-bounds threshold path on the dedicated lesson action handle').not.toBeNull()
   if (!sourceProbe) throw new Error('Nie znaleziono wewnętrznej ścieżki rozpoczęcia przeciągania karty jazdy.')
   const sourcePoint = sourceProbe.point
   const dragThresholdPoint = sourceProbe.dragPoint
-  expect(sourceProbe.containsHit, 'native drag must begin on the draggable lesson card').toBe(true)
+  expect(sourceProbe.containsHit, 'native drag must begin on the dedicated lesson action handle').toBe(true)
 
   // Select a real hit-tested point inside the requested drop boundary. A
   // fixed heading/center coordinate is not portable across day cells,
@@ -405,7 +414,7 @@ async function dragLessonToTarget(source, targetDay) {
     // Only after dragstart is observed do we traverse to the drop target.
     await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 4 })
     const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
-    expect(dragStarted, 'native Chromium drag must start from the lesson card before traversing to the target').toBe(true)
+    expect(dragStarted, 'native Chromium drag must start from the dedicated lesson action handle before traversing to the target').toBe(true)
     await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
   } finally {
     await page.mouse.up()
@@ -5402,7 +5411,8 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const board = page.getByTestId('calendar-weekly-dispatch')
   const instructorSourceDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"][data-resource-id="' + fixture.instructor.id + '"]')
   const source = instructorSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
-  await expect(source).toHaveAttribute('draggable', 'true')
+  const sourceHandle = source.locator('button.weekly-dispatch-lesson-open')
+  await expect(sourceHandle).toHaveAttribute('draggable', 'true')
   const instructorTargetDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-16"][data-resource-id="' + fixture.instructor.id + '"]')
   await expect(instructorTargetDay.getByTestId('weekly-dispatch-resource-day-summary')).toContainText('0 jazd')
   await expect(instructorTargetDay.locator('.weekly-dispatch-lesson')).toHaveCount(0)
@@ -5442,7 +5452,8 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
 
   const vehicleSourceDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-16"][data-resource-id="' + fixture.vehicle.id + '"]')
   const movedSource = vehicleSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
-  await expect(movedSource).toHaveAttribute('draggable', 'true')
+  const movedSourceHandle = movedSource.locator('button.weekly-dispatch-lesson-open')
+  await expect(movedSourceHandle).toHaveAttribute('draggable', 'true')
   const vehicleTargetDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-17"][data-resource-id="' + fixture.vehicle.id + '"]')
   await expect(vehicleTargetDay.getByTestId('weekly-dispatch-resource-day-summary')).toContainText('0 jazd')
   await expect(vehicleTargetDay.locator('.weekly-dispatch-lesson')).toHaveCount(0)
@@ -9517,6 +9528,8 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await expect(slots.nth(1)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*12:00–12:30/)
 
     const firstSource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] .weekly-dispatch-lesson').filter({ hasText: first.name })
+    await expect(firstSource).not.toHaveAttribute('draggable', 'true')
+    await expect(firstSource.locator('button.weekly-dispatch-lesson-open')).toHaveAttribute('draggable', 'true')
     await dragLessonToTarget(firstSource, slots.nth(0))
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
@@ -9547,6 +9560,8 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
 
     const sourceInstructorDay = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
     const secondSource = sourceInstructorDay.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
+    await expect(secondSource).not.toHaveAttribute('draggable', 'true')
+    await expect(secondSource.locator('button.weekly-dispatch-lesson-open')).toHaveAttribute('draggable', 'true')
     await dragLessonToTarget(secondSource, slots.nth(1))
     await expect(editor).toHaveCount(0)
     expect(writesBeforeConfirm).toHaveLength(1)

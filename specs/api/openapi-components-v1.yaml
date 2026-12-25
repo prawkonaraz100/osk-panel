@@ -1244,7 +1244,7 @@ components:
 
     StudentCharge:
       type: object
-      required: [id, student_id, title, original_amount, paid_amount, remaining_amount, status, created_at]
+      required: [id, student_id, title, original_amount, paid_amount, remaining_amount, status, due_state, created_at]
       properties:
         id: { type: string, format: uuid }
         student_id: { type: string, format: uuid }
@@ -1254,6 +1254,7 @@ components:
         paid_amount: { $ref: '#/components/schemas/Money' }
         remaining_amount: { $ref: '#/components/schemas/Money' }
         status: { type: string, enum: [open, partially_paid, paid, cancelled] }
+        due_state: { type: string, enum: [no_due_date, upcoming, due_today, overdue, settled, cancelled], readOnly: true }
         due_at: { type: [string, 'null'], format: date }
         cancelled_at: { type: [string, 'null'], format: date-time }
         created_at: { type: string, format: date-time }
@@ -1290,13 +1291,26 @@ components:
         paid_at: { type: string, format: date-time }
         payment_method: { type: [string, 'null'] }
         note: { type: [string, 'null'] }
+    StudentFinanceCourseSummary:
+      type: object
+      required: [course_enrollment_id, total_charged, total_paid, balance, overdue, open_charges, overdue_charges]
+      properties:
+        course_enrollment_id: { type: [string, 'null'], format: uuid }
+        total_charged: { $ref: '#/components/schemas/Money' }
+        total_paid: { $ref: '#/components/schemas/Money' }
+        balance: { $ref: '#/components/schemas/Money' }
+        overdue: { $ref: '#/components/schemas/Money' }
+        open_charges: { type: integer, minimum: 0 }
+        overdue_charges: { type: integer, minimum: 0 }
     StudentFinanceSummary:
       type: object
-      required: [total_charged, total_paid, balance]
+      required: [total_charged, total_paid, balance, overdue, by_course]
       properties:
         total_charged: { $ref: '#/components/schemas/Money' }
         total_paid: { $ref: '#/components/schemas/Money' }
         balance: { $ref: '#/components/schemas/Money' }
+        overdue: { $ref: '#/components/schemas/Money' }
+        by_course: { type: array, items: { $ref: '#/components/schemas/StudentFinanceCourseSummary' } }
 
     LicenseProduct:
       type: object
