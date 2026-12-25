@@ -212,3 +212,118 @@ paths:
         '404': { description: Segment is not visible }
         '409': { description: Expired or mismatched preview, stale versions, changed membership or idempotency conflict }
         '422': { description: Invalid confirmation }
+
+  /private-views/{area}/team:
+    get:
+      tags: [SalesCRM]
+      operationId: salesCrmTeamSavedViewsList
+      x-requirement-id: sales.saved_views.team.list
+      x-permission: crm_saved_views.view_team
+      x-runtime-status: planned
+      description: Lists same-organization shared saved views for the requested supported CRM area. Private member views remain separate. The active membership authorization version is part of the revision context.
+      parameters:
+        - { name: area, in: path, required: true, schema: { type: string, enum: [leads, students, queue, progress] } }
+      responses:
+        '200': { description: Team views visible to explicitly authorized members }
+        '403': { description: Missing explicit team-view visibility permission }
+    put:
+      tags: [SalesCRM]
+      operationId: salesCrmTeamSavedViewsReplace
+      x-requirement-id: sales.saved_views.team.replace
+      x-permission: [crm_saved_views.view_team, crm_saved_views.manage_team]
+      x-runtime-status: planned
+      description: Replaces the team-view collection using an optimistic revision. Each view is creator-attributed and audited. No private view is exposed or modified.
+      parameters:
+        - { name: area, in: path, required: true, schema: { type: string, enum: [leads, students, queue, progress] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, items]
+              properties:
+                revision: { type: string, minLength: 64, maxLength: 64 }
+                items:
+                  type: array
+                  maxItems: 32
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [name, filters]
+                    properties:
+                      name: { type: string, minLength: 1, maxLength: 60 }
+                      filters: { type: object }
+      responses:
+        '200': { description: New revision and visible team views }
+        '403': { description: Missing explicit team-view visibility or management grant }
+        '409': { description: Stale revision or changed authorization context }
+        '422': { description: Unsupported filters, duplicate names or more than 32 views }
+
+  /sales/office-segments:
+    get:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsList
+      x-requirement-id: sales.office_segments.list
+      x-permission: [sales_leads.view, crm_office_segments.view_students]
+      x-runtime-status: planned
+      description: Lists authorized typed lead/student segments. Each subject projection is separately permission- and scope-gated; student segments are not exposed without the explicit student-segment grant and underlying student visibility.
+      responses:
+        '200': { description: Tenant-scoped authorized office segment definitions }
+        '403': { description: Missing explicit visibility grant }
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsCreate
+      x-requirement-id: sales.office_segments.create
+      x-permission: [sales_leads.view, crm_office_segments.manage_students]
+      x-runtime-status: planned
+      description: Creates a typed, server-whitelisted lead or student segment using only existing tenant-scoped source projections. Creation does not change source records.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, subject_type, criteria]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                subject_type: { type: string, enum: [lead, student] }
+                criteria: { type: object }
+      responses:
+        '201': { description: Typed segment created }
+        '403': { description: Missing explicit subject management or source-data permission }
+        '422': { description: Unsupported or unauthorized criteria }
+
+  /sales/office-segments/{segmentId}/bulk-actions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkAction
+      x-requirement-id: sales.office_segments.bulk_action
+      x-permission: [sales_leads.view, crm_office_segment_actions.execute_students]
+      x-runtime-status: planned
+      description: Previews and explicitly confirms an exact selection of up to 50 leads or students, then runs independent authorized in-app domain commands. Returns per-record success, conflict, denial or unknown outcome with audit evidence. Partial failures do not trigger retries. No messaging, delivery providers, delete, finance mutation or payment action exists.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, record_ids, confirm_count]
+              properties:
+                action: { type: string, enum: [assign_owner, create_follow_up_task, transition_status] }
+                record_ids: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+                confirm_count: { type: integer, minimum: 1, maximum: 50 }
+                payload: { type: object }
+      responses:
+        '200': { description: Per-record partial result report with audit references }
+        '403': { description: Missing explicit action or source-data permission }
+        '409': { description: Stale segment, changed authorization or selection conflict }
+        '422': { description: Invalid action, selection or confirmation }
