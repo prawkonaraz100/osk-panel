@@ -107,6 +107,9 @@ final class CalendarEventController
         $input = $this->validatedInput($request->query(), [
             'week_start' => ['required', 'date_format:Y-m-d'],
         ]);
+        if (CarbonImmutable::createFromFormat('!Y-m-d', $input['week_start'])->isoWeekday() !== 1) {
+            throw ValidationException::withMessages(['week_start' => ['Choose a Monday in the organization calendar timezone.']]);
+        }
         $result = $pdf->download($this->sessionId($request), $input['week_start']);
 
         return response()->streamDownload(
