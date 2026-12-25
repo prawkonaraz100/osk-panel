@@ -1,0 +1,16 @@
+module: SalesCrm
+core_traceability_modules:
+  - sales_crm
+  - students_courses
+  - student_finance
+  - student_progress
+changed_scope:
+  - evidence: docs/621-crm-segmentation-saved-views-bulk-actions.md + docs/567-crm-a29-private-segments-bulk-actions.md + docs/290-sales-crm-bulk-lead-assignment.md + docs/394-sales-crm-bulk-follow-up-task-planning.md + app/Modules/SalesCrm/SalesCrmSegmentsService.php + app/Modules/StudentsCourses/PrivateViewController.php
+    requirement: extend existing CRM segmentation and saved-view foundations to support authorized team views and source-backed lead/student segments without duplicating A29 segments, existing student filters, or per-record bulk lead commands
+    domain_data: existing tenant-scoped sales_leads, students, course_enrollments, student_finance ledger, StudentProgress projections and existing office task/attention projections; add persistence only when existing authorities cannot safely represent team-view ownership/versioning
+    api_use_case: extend existing sales segment and private-view contracts; document every new endpoint and schema in OpenAPI before runtime implementation
+    permission: dedicated sales_saved_views.view_team/manage_team and student-segment visibility/action grants are organization-only default-deny; existing lead/student/course/finance/progress grants and scope intersections remain mandatory; no role-template or membership auto-grants
+    ui: CRM and student workspaces expose private/team saved views and typed source-backed segments; bulk actions show exact selection, eligible/blocked counts, explicit confirmation and per-record outcomes
+    safety: only in-app owner assignment, follow-up task creation and allowed lifecycle transition; no bulk delete, messaging, delivery providers, payment actions, automatic activation, production or demo
+    acceptance_test: PostgreSQL feature/policy tests cover default-deny, tenant isolation, source permission intersection, stale versions, idempotency, per-record audit and partial failure; Chromium verifies real panel flows for private/team view and mixed bulk outcomes
+    status: IN_PROGRESS
