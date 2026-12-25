@@ -1,0 +1,55 @@
+# CRM — segmentacja leadów i kursantów oraz zapisane widoki zespołowe
+
+Status: kontrakt implementacyjny; PR #621. CRM pozostaje **NIE WYDAWAĆ**. A17 pozostaje **OPEN**, A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`.
+
+## Audyt bazowego main
+
+- `SalesCrmSegmentsService` / `SalesCrmSegmentsPanel.vue` / A29 (#567) już dostarczają prywatne dynamiczne segmenty leadów, migawki do 50 leadów, podgląd kwalifikowalności i audytowane akcje atomowe. Nie tworzyć drugiego mechanizmu segmentów leadów.
+- Obecne kryteria A29 obejmują status, opiekuna, źródło, zaległy follow-up, daty utworzenia, kategorię i kanał kontaktu. Nie obejmują jeszcze powiązanych kursantów, kursów/zapisów, sald finansowych ani projekcji postępu i terminów.
+- `PrivateViews.vue` i `PrivateViewController` już zapisują do 32 prywatnych widoków w `organization_settings.preferences` z revision/optimistic concurrency i audytem. Widoki są przypisane do aktywnego członkostwa; brak współdzielenia zespołowego.
+- Rejestr leadów ma już filtry i masowe przypisanie opiekuna, planowanie follow-up oraz przejścia statusu z częściowymi wynikami per rekord. A29 bulk actions są natomiast atomowe (całość albo nic). A32 bulk task completion również jest atomowe. Rozszerzenie nie może dublować istniejących ścieżek ani zmieniać ich semantyki bez jawnego kontraktu.
+- Student list ma własne prywatne widoki oraz filtry etapów/kategorii. Student attention queue, StudentProgress, StudentFinance i kursy już dostarczają dane źródłowe. Należy używać istniejących tenant-scoped projekcji i permission scopes, nie budować kopii danych.
+
+## Cel i zakres
+
+Dostarczyć jeden spójny warsztat segmentacji biura dla leadów i kursantów, wykorzystujący istniejące rekordy i projekcje. Użytkownik może budować segmenty na podstawie:
+- statusu/etapu leada lub stanu sprawy kursanta;
+- kursu, zapisu i kategorii prawa jazdy;
+- zaległości finansowej wyliczanej wyłącznie z istniejącego ledgeru;
+- braku postępu / nieobecności / przerwanych wymagań z istniejącej projekcji postępu;
+- terminów: follow-up, kolejna jazda, wymagany dokument lub egzamin — tylko jeśli istnieje autorytatywne źródło i jednoznaczna semantyka daty.
+
+Kryteria są typowane, whitelistowane i walidowane po stronie serwera. Brak danych, brak scope lub brak uprawnienia nie może być interpretowany jako „brak zaległości” ani jako dopasowanie. Segmenty kursantów nie mogą ujawniać danych finansowych, egzaminacyjnych ani kursowych bez odpowiednich grantów i zakresów.
+
+## Zapisane widoki
+
+- Zachować obecne prywatne widoki `leads`, `students`, `queue` i `progress` bez regresji kompatybilności.
+- Dodać widoki zespołowe odrębne od prywatnych. Własność jest przypisana do członkostwa OSK; widoczność zespołowa wymaga osobnego jawnego grantu. Zarządzanie widokami zespołu wymaga osobnego grantu. Brak grantów oznacza odmowę; nie dodawać grantów do ról, szablonów ani członkostw.
+- Rewizja, walidacja filtrów i ponowna autoryzacja muszą być wykonywane po stronie serwera. Zapis/zmiana/archiwizacja widoku audytowane. Zmiana uprawnień unieważnia kontekst dostępu.
+
+## Operacje masowe
+
+Dopuszczone akcje in-app:
+1. przypisanie opiekuna;
+2. utworzenie zadania follow-up;
+3. zmiana statusu/etapu tylko przez istniejącą dozwoloną komendę domenową.
+
+Każda operacja wymaga jawnego zaznaczenia rekordów, podglądu dokładnego zakresu, liczby kwalifikowalnych i zablokowanych, jawnego potwierdzenia, kluczy idempotencji i audytu per rekord. Błędy częściowe są raportowane per rekord; brak automatycznych ponowień. Każdy rekord przechodzi niezależną transakcję/komendę, a awaria jednego nie zatrzymuje pozostałych. UI musi rozróżniać sukces, konflikt, odmowę i nieznany wynik. Nie wykonuje się operacji na rekordach spoza jawnej selekcji ani na danych nieaktualnych.
+
+Dla kursantów akcje muszą używać istniejących student/course services i scope authorizers; nie wolno wyprowadzać uprawnień z samego dostępu do segmentu. Akcje leadów zachowują obecne granty domenowe.
+
+## Bezpieczeństwo i zakazy
+
+- Każde zapytanie i każda komenda tenant-scoped; aktywne członkostwo i scope studentów/kursów/finansów/postępu weryfikowane ponownie na serwerze.
+- Nowe uprawnienia zapisanych widoków zespołowych i segmentacji kursantów są default-deny i nie są automatycznie grantowane.
+- Nie tworzyć automatyzacji kontaktu, harmonogramów, powiadomień ani integracji.
+- Brak SMS/e-mail/push, paid providers, płatności online, auto-grantów, auto-aktywacji OSK, produkcji i demo.
+- Brak masowego usuwania, archiwizacji, anonimizacji, konwersji lub operacji finansowych.
+
+## Kontrakt, testy i odbiór
+
+- OpenAPI i database/security authority aktualizowane przed implementacją.
+- Feature/policy tests: default-deny, brak auto-grantów, tenant isolation, scope intersection, ukrywanie pól bez uprawnień, stale revision/version, idempotency, audyt i partial failure.
+- Chromium E2E: rzeczywisty CRM panel, zapis prywatnego i zespołowego widoku, odmowa bez grantu, segment leadów i kursantów, filtry z danych źródłowych, dokładny podgląd/zakres, potwierdzenie, mieszany sukces/błąd i brak ponowienia.
+- Pełne Implementation CI i API Contract Gate muszą być SUCCESS na identycznym finalnym SHA przed Ready/merge. Czerwień naprawiać u źródła; bez skipów, osłabiania asercji, timeout-only fixes ani rerun-maskowania.
+- Traceability: `specs/traceability/implementation/SalesCrmSegmentationViews.yml`.
