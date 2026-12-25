@@ -4646,13 +4646,26 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
   const dragRange = async (from, to) => {
     const start = day.getByRole('button', { name: 'Dodaj wpis od ' + from })
     const end = day.getByRole('button', { name: 'Dodaj wpis od ' + to })
+    // Bring both endpoints into the scrollport before measuring. Scrolling
+    // only the destination can leave an early start slot above the visible
+    // timeline (the old 09:00→14:00 gesture began in the page header).
+    await start.scrollIntoViewIfNeeded()
     await end.scrollIntoViewIfNeeded()
     const startBox = await start.boundingBox()
     const endBox = await end.boundingBox()
     if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
-    await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2)
+    const startPoint = { x: startBox.x + startBox.width / 2, y: startBox.y + startBox.height / 2 }
+    const endPoint = { x: endBox.x + endBox.width / 2, y: endBox.y + endBox.height / 2 }
+    for (const [locator, point] of [[start, startPoint], [end, endPoint]]) {
+      const receivesPointer = await locator.evaluate((element, coordinates) => {
+        const hit = document.elementFromPoint(coordinates.x, coordinates.y)
+        return hit === element || (hit instanceof Element && element.contains(hit))
+      }, point)
+      expect(receivesPointer, 'range drag endpoints must be actual visible slot hit targets').toBe(true)
+    }
+    await page.mouse.move(startPoint.x, startPoint.y)
     await page.mouse.down()
-    await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2, { steps: 6 })
+    await page.mouse.move(endPoint.x, endPoint.y, { steps: 6 })
     await page.mouse.up()
   }
 
