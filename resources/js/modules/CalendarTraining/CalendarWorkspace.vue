@@ -261,7 +261,14 @@ const quickNextCourseId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<LessonDropTarget | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
-const weekTimelineRangeAnchor = ref<{ dayKey: string; elapsedMinutes: number; time: string; pointerId: number } | null>(null)
+const weekTimelineRangeAnchor = ref<{
+  dayKey: string
+  elapsedMinutes: number
+  time: string
+  pointerId: number
+  lastElapsedMinutes: number | null
+  lastTime: string | null
+} | null>(null)
 let suppressWeekTimelineSlotClick = false
 const eventSearch = ref('')
 
@@ -397,6 +404,9 @@ watch(
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleWorkspacePanelEscape, true)
   document.removeEventListener('keydown', handleCalendarDialogTab, true)
+  document.removeEventListener('pointerdown', handleWeekTimelineDocumentPointerDown, true)
+  document.removeEventListener('mousedown', handleWeekTimelineDocumentMouseDown, true)
+  document.removeEventListener('pointermove', handleWeekTimelineDocumentPointerMove, true)
   document.removeEventListener('pointerup', handleWeekTimelineDocumentPointerUp, true)
   document.removeEventListener('mouseup', handleWeekTimelineDocumentMouseUp, true)
   document.removeEventListener('pointercancel', handleWeekTimelineDocumentPointerCancel, true)
@@ -1326,6 +1336,9 @@ async function loadCalendarContext(): Promise<boolean> {
 
 onMounted(async () => {
   mobileInstructorViewportQuery?.addEventListener('change', updateMobileInstructorViewport)
+  document.addEventListener('pointerdown', handleWeekTimelineDocumentPointerDown, true)
+  document.addEventListener('mousedown', handleWeekTimelineDocumentMouseDown, true)
+  document.addEventListener('pointermove', handleWeekTimelineDocumentPointerMove, true)
   document.addEventListener('pointerup', handleWeekTimelineDocumentPointerUp, true)
   document.addEventListener('mouseup', handleWeekTimelineDocumentMouseUp, true)
   document.addEventListener('pointercancel', handleWeekTimelineDocumentPointerCancel, true)
@@ -2226,7 +2239,14 @@ function startWeekTimelineRangeAtSlot(
   // The slot button that received the press is the authoritative origin.
   // Avoid re-hit-testing its coordinates: overlapping timeline layers and
   // scrolling can make elementFromPoint disagree with the event target.
-  weekTimelineRangeAnchor.value = { dayKey, elapsedMinutes, time, pointerId }
+  weekTimelineRangeAnchor.value = {
+    dayKey,
+    elapsedMinutes,
+    time,
+    pointerId,
+    lastElapsedMinutes: null,
+    lastTime: null,
+  }
 }
 
 function startWeekTimelineRangeFromPoint(event: MouseEvent | PointerEvent, dayKey: string): void {
@@ -2262,6 +2282,41 @@ function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey
   finishWeekTimelineRange(event, dayKey)
 }
 
+function startWeekTimelineRangeFromDocument(event: MouseEvent | PointerEvent): void {
+  if (event.button !== 0 || weekTimelineRangeAnchor.value) return
+  const target = event.target instanceof Element ? event.target : null
+  const slot = target?.closest<HTMLButtonElement>('.day-timeline-slot')
+  const day = slot?.closest<HTMLElement>('.week-timeline-day')
+  const canvas = slot?.closest<HTMLElement>('.week-timeline-canvas')
+  const dayKey = day?.dataset.dayKey
+  if (!slot || !canvas || !dayKey) return
+  startWeekTimelineRangeAtSlot(event, dayKey, slot, event instanceof PointerEvent ? event.pointerId : -1)
+}
+
+function handleWeekTimelineDocumentPointerDown(event: PointerEvent): void {
+  startWeekTimelineRangeFromDocument(event)
+}
+
+function handleWeekTimelineDocumentMouseDown(event: MouseEvent): void {
+  startWeekTimelineRangeFromDocument(event)
+}
+
+function rememberWeekTimelineRangeEndpoint(event: MouseEvent | PointerEvent): void {
+  const anchor = weekTimelineRangeAnchor.value
+  if (!anchor || (event instanceof PointerEvent && anchor.pointerId !== event.pointerId)) return
+  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, anchor.dayKey, event.target, true)
+  if (!slot || slot.disabled) return
+  const elapsedMinutes = Number(slot.dataset.elapsedMinutes)
+  const time = slot.dataset.time
+  if (!Number.isFinite(elapsedMinutes) || !time || elapsedMinutes === anchor.elapsedMinutes) return
+  anchor.lastElapsedMinutes = elapsedMinutes
+  anchor.lastTime = time
+}
+
+function handleWeekTimelineDocumentPointerMove(event: PointerEvent): void {
+  rememberWeekTimelineRangeEndpoint(event)
+}
+
 function handleWeekTimelineDocumentPointerUp(event: PointerEvent): void {
   const anchor = weekTimelineRangeAnchor.value
   if (!anchor || anchor.pointerId !== event.pointerId) return
@@ -2289,9 +2344,12 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   // If pointer capture ever retargets the event, the slot geometry check in
   // weekTimelineSlotAtPoint rejects the origin and falls back to elementFromPoint.
   const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
-  if (!target || target.disabled) return
-  const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
-  const endTime = target.dataset.time
+  const endElapsedMinutes = target && !target.disabled
+    ? Number(target.dataset.elapsedMinutes)
+    : anchor.lastElapsedMinutes
+  const endTime = target && !target.disabled
+    ? target.dataset.time
+    : anchor.lastTime
   if (!Number.isFinite(endElapsedMinutes) || !endTime || endElapsedMinutes === anchor.elapsedMinutes) return
 
   const durationMinutes = Math.abs(endElapsedMinutes - anchor.elapsedMinutes)
@@ -3734,8 +3792,6 @@ function handleError(caught: unknown): void {
                 :style="{ height: day.canvasHeight + 'px' }"
                 @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
-                @pointerdown.capture="startWeekTimelineRangeFromPoint($event, day.key)"
-                @mousedown.capture="startWeekTimelineRangeFromPoint($event, day.key)"
               >
                 <div
                   v-for="tick in day.timeline.ticks"
