@@ -53,8 +53,27 @@ async function revokeExamViewPermission(page, email) {
 async function seedExamCourse(page, email) {
   const output = execFileSync('php', [
     'tests/Browser/internal-exam-course-fixture.php', email,
-  ], { cwd: root, env: process.env, encoding: 'utf8' })
-  return JSON.parse(output.trim())
+  ], {
+    cwd: root,
+    env: {
+      ...process.env,
+      INTERNAL_EXAM_STATION_HEARTBEAT_FRESH_SECONDS:
+        process.env.INTERNAL_EXAM_STATION_HEARTBEAT_FRESH_SECONDS || '90',
+    },
+    encoding: 'utf8',
+  })
+  // Laravel's CLI bootstrap may emit styled informational output before the
+  // fixture's machine-readable record. Parse the final protocol line only.
+  const payload = output.trim().split(/\r?\n/).at(-1)
+  const fixture = JSON.parse(payload)
+  expect(fixture).toMatchObject({
+    student_id: expect.any(String),
+    course_id: expect.any(String),
+    station_id: expect.any(String),
+    station_credential: expect.any(String),
+    owner_email: email,
+  })
+  return fixture
 }
 
 async function runAttempt(page, fixture, csrf, part, passed) {
