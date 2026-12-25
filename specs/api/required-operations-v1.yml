@@ -210,7 +210,9 @@ operations:
     - { id: calendar.context.read, method: GET, path: /calendar/context }
     - { id: calendar.free_windows.search, method: GET, path: /calendar/free-driving-windows }
     - { id: calendar.day_plan_pdf.download, method: GET, path: /calendar/day-plan.pdf }
-    - { id: calendar.weekly_dispatch_pdf.download, method: GET, path: /calendar/weekly-dispatch-plan.pdf }
+    - id: calendar.weekly_dispatch_pdf.download
+      type: projection_capability
+      requirement: weekly_dispatch_pdf_is_a_read_only_mode_of_the_existing_day_plan_pdf_operation
     - { id: calendar.events.list, method: GET, path: /calendar/events }
     - { id: calendar.events.create, method: POST, path: /calendar/events }
     - { id: calendar.events.get, method: GET, path: '/calendar/events/{eventId}' }
