@@ -26,32 +26,11 @@ async function registerOwner(page, name) {
   await page.getByLabel('Powtórz hasło', { exact: true }).fill(password)
   await page.getByLabel('Nazwa OSK').fill('OSK Egzaminy ' + name)
   await page.getByRole('checkbox').check()
-  const registered = await page.request.post('/api/v1/auth/register', {
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-CSRF-TOKEN': await page.locator('meta[name="csrf-token"]').getAttribute('content'),
-      'X-Request-Id': randomUUID(),
-      'Idempotency-Key': randomUUID(),
-    },
-    data: {
-      first_name: 'Anna',
-      last_name: 'Egzaminowa',
-      email,
-      password,
-      password_confirmation: password,
-      organization_name: 'OSK Egzaminy ' + name,
-      terms_accepted: true,
-    },
-  })
-  // Registration is performed through the visible form; this response lookup is
-  // intentionally not mocked and confirms the real browser request.
-  expect([201, 409]).toContain(registered.status())
-  if (registered.status() === 409) {
-    await page.getByRole('button', { name: 'Utwórz konto' }).click()
-  } else {
-    await page.getByRole('button', { name: 'Utwórz konto' }).click().catch(() => undefined)
-  }
+  const registered = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/auth/register' && response.request().method() === 'POST',
+  )
+  await page.getByRole('button', { name: 'Utwórz konto' }).click()
+  expect((await registered).status()).toBe(201)
   await expect(page.getByRole('status')).toContainText('Konto i organizacja zostały utworzone')
   await page.goto('/login')
   await page.getByLabel('Login lub e-mail').fill(email)
@@ -64,7 +43,6 @@ async function registerOwner(page, name) {
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
   return { email, password }
 }
-
 async function seedExamCourse(page, email) {
   const output = execFileSync('php', [
     'tests/Browser/internal-exam-course-fixture.php', email,
