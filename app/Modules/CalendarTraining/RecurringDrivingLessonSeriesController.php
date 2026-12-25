@@ -21,12 +21,14 @@ final class RecurringDrivingLessonSeriesController
 
     public function create(Request $request): JsonResponse
     {
-        /** @var array{course_enrollment_id:string,starts_at:string,ends_at:string,weeks:int,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string} $input */
+        /** @var array{course_enrollment_id:string,starts_at:string,ends_at:string,weeks:int,weekdays?:list<int>,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string} $input */
         $input = $this->validated($request, [
             'course_enrollment_id' => ['required', 'uuid'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date'],
             'weeks' => ['required', 'integer', 'min:2', 'max:12'],
+            'weekdays' => ['sometimes', 'array', 'min:1', 'max:7'],
+            'weekdays.*' => ['required', 'integer', 'min:1', 'max:7', 'distinct'],
             'instructor_id' => ['required', 'uuid'],
             'vehicle_id' => ['sometimes', 'nullable', 'uuid'],
             'location_id' => ['sometimes', 'nullable', 'uuid'],
