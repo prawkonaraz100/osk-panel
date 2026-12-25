@@ -18,7 +18,7 @@ Dyspozytornia tygodnia daje biuru zsynchronizowany obraz instruktorów, pojazdó
 ## Integralność i granice
 
 - Wykorzystanie istniejących danych CalendarEventService i istniejącego wzorca renderer/stream download PDF.
-- Nowa trasa odczytowa korzysta z istniejącego calendar.view; bez nowych uprawnień, grantów, ról, tabel lub migracji.
+- Rozszerzenie istniejącej trasy /calendar/day-plan.pdf korzysta z istniejącego calendar.view; tryb tygodniowy jest wybierany parametrem week_start, bez nowej trasy HTTP, uprawnień, grantów, ról, tabel lub migracji.
 - Walidacja wymaga prawidłowego lokalnego poniedziałku tygodnia; zakres zawsze wynosi dokładnie siedem lokalnych dni i poprawnie obejmuje tydzień przechodzący przez DST.
 - Odpowiedź ma Cache-Control: private, no-store, poprawny typ PDF i jawne nagłówki strefy/liczby rekordów.
 - Bez produkcji/demo, automatycznego włączania OSK, SMS/e-mail/push, płatności, płatnych dostawców i zmian PKK/PWPW.
