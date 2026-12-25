@@ -468,10 +468,10 @@ final class StudentFinanceService
             foreach (['total_charged', 'total_paid', 'balance', 'overdue'] as $field) {
                 $course[$field] = ['amount_minor' => $course[$field], 'currency' => 'PLN'];
             }
+
             return $course;
         }, $byCourse));
-        usort($courseSummaries, static fn (array $left, array $right): int =>
-            ($left['course_enrollment_id'] ?? '~~~~') <=> ($right['course_enrollment_id'] ?? '~~~~')
+        usort($courseSummaries, static fn (array $left, array $right): int => ($left['course_enrollment_id'] ?? '~~~~') <=> ($right['course_enrollment_id'] ?? '~~~~')
         );
 
         return [
