@@ -9517,6 +9517,8 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await expect(slots.nth(1)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*12:00–12:30/)
 
     const firstSource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] .weekly-dispatch-lesson').filter({ hasText: first.name })
+    await expect(firstSource).not.toHaveAttribute('draggable', 'true')
+    await expect(firstSource.locator('button.weekly-dispatch-lesson-open')).toHaveAttribute('draggable', 'true')
     await dragLessonToTarget(firstSource, slots.nth(0))
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
@@ -9547,6 +9549,8 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
 
     const sourceInstructorDay = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
     const secondSource = sourceInstructorDay.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
+    await expect(secondSource).not.toHaveAttribute('draggable', 'true')
+    await expect(secondSource.locator('button.weekly-dispatch-lesson-open')).toHaveAttribute('draggable', 'true')
     await dragLessonToTarget(secondSource, slots.nth(1))
     await expect(editor).toHaveCount(0)
     expect(writesBeforeConfirm).toHaveLength(1)
