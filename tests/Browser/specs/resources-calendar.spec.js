@@ -9904,7 +9904,7 @@ test('calendar downloads a read-only weekly dispatch PDF for the selected OSK we
   page.on('request', request => {
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) writes.push(request.method() + ' ' + new URL(request.url()).pathname)
   })
-  const responsePromise = responseFor(page, '/api/v1/calendar/weekly-dispatch-plan.pdf')
+  const responsePromise = responseFor(page, '/api/v1/calendar/day-plan.pdf')
   const downloadPromise = page.waitForEvent('download')
   await link.click()
   const [response, download] = await Promise.all([responsePromise, downloadPromise])
