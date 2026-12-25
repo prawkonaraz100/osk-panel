@@ -2637,6 +2637,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $history = $service->officeTaskHistory($actor['session_id'], $task['id']);
         $this->assertSame(['created', 'snoozed', 'completed'], array_column($history, 'event_type'));
         $this->assertSame(3, count($history));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'sales_lead_task.snoozed', 'entity_id' => $task['id']]);
         $this->assertSame('Oczekiwanie na odpowiedź', $history[1]['reason']);
         $this->assertNotSame($history[1]['previous_due_at'], $history[1]['due_at']);
         $this->assertDatabaseHas('sales_lead_task_history', [
@@ -2660,6 +2661,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'action' => 'cancel', 'expected_version' => 1,
         ], (string) Str::uuid7());
         $this->assertSame('cancelled', $cancelled['status']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'sales_lead_task.cancelled', 'entity_id' => $cancelTask['id']]);
         $this->assertSame(['created', 'cancelled'], array_column(
             $service->officeTaskHistory($actor['session_id'], $cancelTask['id']),
             'event_type',
