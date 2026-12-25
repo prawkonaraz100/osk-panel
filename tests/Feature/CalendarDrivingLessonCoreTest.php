@@ -1065,7 +1065,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $beforeClaims = DB::table('calendar_resource_claims')->count();
 
         $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
-            ->get('/api/v1/calendar/weekly-dispatch-plan.pdf?week_start=2026-09-07');
+            ->get('/api/v1/calendar/day-plan.pdf?week_start=2026-09-07');
 
         $response->assertOk()
             ->assertHeader('Content-Type', 'application/pdf')
@@ -1077,7 +1077,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')->count());
 
         $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
-            ->get('/api/v1/calendar/weekly-dispatch-plan.pdf?week_start=2026-09-08')
+            ->get('/api/v1/calendar/day-plan.pdf?week_start=2026-09-08')
             ->assertUnprocessable();
     }
 
