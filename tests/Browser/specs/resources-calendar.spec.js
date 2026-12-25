@@ -4661,40 +4661,28 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     await expect(day).toHaveCount(1)
     await expect(start).toBeVisible()
     await expect(end).toBeVisible()
-    const timelineBoard = page.getByTestId('calendar-week-timeline').last()
-    await expect.poll(() => timelineBoard.evaluate((boardElement, range) => {
-      // Vue's leave transition can keep the outgoing day section in the
-      // board briefly. Prefer the live timeline subtree, not the first
-      // matching day key, which may be the connected-but-empty outgoing node.
-      const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('[data-day-key]'))
-        .find(candidate => {
-          if (candidate.dataset.dayKey !== range.dayKey
-            || !candidate.querySelector('.week-timeline-canvas')
-            || !candidate.querySelector('.week-timeline-scroll')) return false
-          const slots = Array.from(candidate.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-          return slots.some(slot => slot.dataset.time === range.from)
-            && slots.some(slot => slot.dataset.time === range.to)
-        }) ?? null
-      const slots = dayElement ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot')) : []
+    await expect.poll(() => day.evaluate((dayElement, range) => {
+      // The day locator is already scoped to the active board and has both
+      // visible endpoint buttons. Validate those same live nodes instead of
+      // independently selecting a possibly outgoing duplicate day by key.
+      const slots = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
       const startSlot = slots.find(slot => slot.dataset.time === range.from)
       const endSlot = slots.find(slot => slot.dataset.time === range.to)
-      return boardElement.isConnected && dayElement?.isConnected === true
+      return dayElement.isConnected
+        && dayElement.classList.contains('week-timeline-day')
+        && dayElement.querySelector('.week-timeline-canvas') !== null
+        && dayElement.querySelector('.week-timeline-scroll') !== null
         && startSlot?.isConnected === true && endSlot?.isConnected === true
-    }, { from, to, dayKey: '2026-09-15' })).toBe(true)
-    // Resolve the day and all geometry from the stable board root in one
-    // browser task. Vue transitions can leave an outgoing day section
-    // connected briefly after removing its children; a locator scoped to that
-    // section may therefore resolve a connected but already-unmounted node.
-    await timelineBoard.evaluate((boardElement, range) => {
-      const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('[data-day-key]'))
-        .find(candidate => {
-          if (candidate.dataset.dayKey !== range.dayKey
-            || !candidate.querySelector('.week-timeline-canvas')
-            || !candidate.querySelector('.week-timeline-scroll')) return false
-          const slots = Array.from(candidate.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-          return slots.some(slot => slot.dataset.time === range.from)
-            && slots.some(slot => slot.dataset.time === range.to)
-        }) ?? null
+    }, { from, to })).toBe(true)
+    // Resolve the day and all geometry from the same active day locator in
+    // one browser task so transitions cannot redirect geometry to another day.
+    await day.evaluate((dayElement, range) => {
+      const canvas = dayElement.querySelector<HTMLElement>('.week-timeline-canvas')
+      const scrollport = dayElement.querySelector<HTMLElement>('.week-timeline-scroll')
+      const startSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+        .find(slot => slot.dataset.time === range.from) ?? null
+      const endSlot = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+        .find(slot => slot.dataset.time === range.to) ?? null
       const canvas = dayElement?.querySelector<HTMLElement>('.week-timeline-canvas') ?? null
       const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll') ?? null
       const startSlot = dayElement
@@ -4703,12 +4691,11 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       const endSlot = dayElement
         ? Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot')).find(slot => slot.dataset.time === range.to) ?? null
         : null
-      if (!(boardElement instanceof HTMLElement) || !(dayElement instanceof HTMLElement)
+      if (!(dayElement instanceof HTMLElement)
         || !(canvas instanceof HTMLElement) || !(scrollport instanceof HTMLElement)
         || !(startSlot instanceof HTMLButtonElement) || !(endSlot instanceof HTMLButtonElement)
-        || !boardElement.isConnected || !dayElement.isConnected || !startSlot.isConnected || !endSlot.isConnected) {
+        || !dayElement.isConnected || !startSlot.isConnected || !endSlot.isConnected) {
         throw new Error('Timeline range geometry is incomplete in the live board: ' + JSON.stringify({
-          board: boardElement instanceof HTMLElement && boardElement.isConnected,
           day: dayElement instanceof HTMLElement && dayElement.isConnected,
           canvas: canvas instanceof HTMLElement,
           scrollport: scrollport instanceof HTMLElement,
@@ -4723,6 +4710,8 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       // The seven-day board is its own horizontal scroll container. A day
       // can exist in the DOM while being completely outside that viewport;
       // vertical scrolling its inner timeline cannot make its slots hittable.
+      const board = dayElement.closest<HTMLElement>('.week-timeline-board')
+      if (!board) throw new Error('Timeline day is detached from its weekly board')
       const boardRect = board.getBoundingClientRect()
       const dayRect = dayElement.getBoundingClientRect()
       const dayLeft = dayRect.left - boardRect.left + board.scrollLeft
