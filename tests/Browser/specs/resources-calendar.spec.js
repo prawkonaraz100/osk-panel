@@ -278,7 +278,6 @@ async function dragLessonToTarget(source, targetDay) {
     // Pick both ends of a short threshold-crossing movement inside the
     // draggable surface. Starting on text and then moving a fixed 24px can
     // leave narrow lesson buttons before Chromium dispatches dragstart.
-    const inset = 4
     const centerX = bounds.left + bounds.width / 2
     const centerY = bounds.top + bounds.height / 2
     // Cross the native drag threshold with the smallest practical movement.
