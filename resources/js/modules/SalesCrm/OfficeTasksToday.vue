@@ -46,7 +46,7 @@ async function load() {
   error.value = ''
   try {
     const result = await api<{ data: Task[] }>('/api/v1/sales/office-tasks?period=' + period.value + '&scope=' + scope.value)
-    rows.value = result.data
+    rows.value = result.data.data
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Nie udało się pobrać zadań biura.'
   } finally { loading.value = false }
@@ -60,12 +60,12 @@ async function action(task: Task, kind: 'complete' | 'cancel' | 'snooze') {
     await api('/api/v1/sales/office-tasks/' + task.id + '/actions', {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: {
+      body: JSON.stringify({
         action: kind,
         expected_version: task.version,
         ...(kind === 'snooze' ? { due_at: due } : {}),
         ...(reason.value.trim() ? { reason: reason.value.trim() } : {}),
-      },
+      }),
     })
     notice.value = kind === 'complete' ? 'Zadanie wykonano.' : kind === 'cancel' ? 'Zadanie anulowano.' : 'Termin zadania odłożono.'
     reason.value = ''
@@ -76,7 +76,7 @@ async function showHistory(task: Task) {
   historyTask.value = task.id
   try {
     const result = await api<{ data: Event[] }>('/api/v1/sales/office-tasks/' + task.id + '/history')
-    history.value = result.data
+    history.value = result.data.data
   } catch (e) { error.value = e instanceof Error ? e.message : 'Nie udało się pobrać historii.' }
 }
 watch(() => [period.value, scope.value, props.revision], () => { void load() })
