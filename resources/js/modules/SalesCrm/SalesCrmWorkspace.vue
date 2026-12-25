@@ -375,7 +375,7 @@ async function run(action: () => Promise<void>): Promise<void> {
 const tasksLoaded = ref(false)
 const taskFilter = ref<'all' | 'open' | 'today' | 'tomorrow' | 'next7' | 'overdue' | 'completed' | 'cancelled'>('all')
 function isOverdueTask(task: Task): boolean {
-  return task.status === 'open' && Date.parse(task.due_at) < now.value
+  return ['open', 'snoozed'].includes(task.status) && Date.parse(task.due_at) < now.value
 }
 const taskEmployee = ref('')
 const taskEmployees = computed(() => {
@@ -415,7 +415,7 @@ const datedTasks = computed(() => {
 })
 const tasksByState = computed(() => ({
   all: employeeTasks.value,
-  open: employeeTasks.value.filter(task => task.status === 'open'),
+  open: employeeTasks.value.filter(task => ['open', 'snoozed'].includes(task.status)),
   overdue: employeeTasks.value.filter(isOverdueTask),
   completed: employeeTasks.value.filter(task => task.status === 'completed'),
   cancelled: employeeTasks.value.filter(task => task.status === 'cancelled'),
