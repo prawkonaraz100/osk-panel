@@ -65,19 +65,9 @@ final class CalendarWeeklyDispatchPdfService
             $time = $weekdayLabels[$start->isoWeekday()].' '.$start->format('d.m').' · '.$start->format('H:i').'–'.$end->format('H:i');
             $rows[] = [
                 'time' => $time,
-                'type' => match ($item['event_type']) {
-                    'driving_lesson' => 'Jazda',
-                    'group_theory_session' => 'Teoria grupowa',
-                    'important_date' => 'Ważna data',
-                    default => 'Wydarzenie',
-                },
+                'type' => 'Jazda',
                 'status' => $this->statusLabel((string) $item['status']),
-                'title' => trim((string) ($item['name'] ?? '')) !== '' ? (string) $item['name'] : match ($item['event_type']) {
-                    'driving_lesson' => 'Jazda',
-                    'group_theory_session' => 'Teoria grupowa',
-                    'important_date' => 'Ważna data',
-                    default => 'Wydarzenie',
-                },
+                'title' => trim((string) ($item['name'] ?? '')) !== '' ? (string) $item['name'] : 'Jazda',
                 'student' => $this->lookup($studentNames, $item['student_id'] ?? null),
                 'instructor' => empty($item['instructor_id']) ? 'Brak przydziału' : $this->lookup($instructorNames, $item['instructor_id']),
                 'vehicle' => empty($item['vehicle_id']) ? 'Brak przydziału' : $this->lookup($vehicleNames, $item['vehicle_id']),
