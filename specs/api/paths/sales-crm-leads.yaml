@@ -109,6 +109,110 @@ paths:
                       timezone: { type: string }
                       as_of: { type: string, format: date-time }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/office-tasks:
+    get:
+      tags: [SalesCRM]
+      operationId: salesOfficeTasksList
+      x-requirement-id: sales.office_tasks.list
+      x-permission: [sales_lead_tasks.view, sales_leads.view, students.view]
+      x-runtime-status: implemented
+      description: Central in-app office task list for lead and student work. Tenant-scoped; mine/team/unassigned and overdue/today/upcoming/all buckets use the organization's IANA timezone. Students are visible only with students.view.
+      parameters:
+        - { name: period, in: query, schema: { type: string, enum: [overdue, today, upcoming, all], default: today } }
+        - { name: scope, in: query, schema: { type: string, enum: [team, mine, unassigned], default: team } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/Page' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/PerPage' }
+      responses:
+        '200':
+          description: Priority-descending active tasks with optimistic versions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, sales_lead_id, student_id, subject_name, subject_type, title, due_at, priority, status, assigned_membership_id, version, overdue]
+                      properties:
+                        id: { type: string, format: uuid }
+                        sales_lead_id: { type: [string, 'null'], format: uuid }
+                        student_id: { type: [string, 'null'], format: uuid }
+                        subject_name: { type: string }
+                        subject_type: { type: string, enum: [lead, student] }
+                        title: { type: string, maxLength: 160 }
+                        due_at: { type: string, format: date-time }
+                        priority: { type: integer, minimum: 1, maximum: 3 }
+                        status: { type: string, enum: [open, snoozed] }
+                        assigned_membership_id: { type: [string, 'null'], format: uuid }
+                        version: { type: integer, minimum: 1 }
+                        overdue: { type: boolean }
+                  meta: { type: object, required: [page, per_page, total, last_page, timezone, as_of], properties: { page: { type: integer }, per_page: { type: integer }, total: { type: integer }, last_page: { type: integer }, timezone: { type: string }, as_of: { type: string, format: date-time } } }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeTasksCreate
+      x-requirement-id: sales.office_tasks.create
+      x-permission: [sales_lead_tasks.view, sales_lead_tasks.manage]
+      x-runtime-status: implemented
+      description: Creates an in-app task linked to a tenant lead or student. Student linkage additionally requires students.view. No external delivery.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, due_at]
+              properties:
+                sales_lead_id: { type: [string, 'null'], format: uuid }
+                student_id: { type: [string, 'null'], format: uuid }
+                title: { type: string, minLength: 1, maxLength: 160 }
+                due_at: { type: string, format: date-time }
+                priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
+                assigned_membership_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '201': { description: Created tenant task and version 1 }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/office-tasks/{taskId}/actions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeTaskAction
+      x-requirement-id: sales.office_tasks.action
+      x-permission: [sales_lead_tasks.view, sales_lead_tasks.manage]
+      x-runtime-status: implemented
+      description: Optimistic concurrency lifecycle action. Snooze changes due_at and appends an immutable history event; cancel remains distinct from snooze.
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, expected_version]
+              properties:
+                action: { type: string, enum: [complete, snooze, cancel] }
+                expected_version: { type: integer, minimum: 1 }
+                due_at: { type: string, format: date-time, description: Required for snooze }
+                reason: { type: string, maxLength: 240 }
+      responses:
+        '200': { description: Updated task and incremented version }
+        '409': { description: Stale version or invalid lifecycle transition }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/office-tasks/{taskId}/history:
+    get:
+      tags: [SalesCRM]
+      operationId: salesOfficeTaskHistory
+      x-requirement-id: sales.office_tasks.history
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Append-only lifecycle history with actor, due-date transitions, reason and task version }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/report:
     get:
       tags: [SalesCRM]
