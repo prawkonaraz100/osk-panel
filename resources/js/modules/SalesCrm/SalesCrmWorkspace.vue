@@ -1719,12 +1719,6 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :busy="busy"
           @apply="restoreView"
         />
-        <OfficeTasksToday
-          v-if="can('sales_lead_tasks.view')"
-          :members="members"
-          :can-manage="can('sales_lead_tasks.manage')"
-          :revision="queueRevision"
-        />
         <SalesContactQueue
           v-if="queueOpen && can('sales_lead_tasks.view')"
           :members="members"
@@ -3277,6 +3271,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           </section>
         </section>
       </template>
+      <OfficeTasksToday
+        v-if="can('sales_lead_tasks.view')"
+        :members="members"
+        :can-manage="can('sales_lead_tasks.manage')"
+        :revision="queueRevision"
+      />
     </main>
   </div>
 </template>
