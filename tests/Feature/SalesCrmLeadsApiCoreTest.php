@@ -2642,6 +2642,28 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertDatabaseHas('sales_lead_task_history', [
             'task_id' => $task['id'], 'event_type' => 'snoozed', 'task_version' => 2,
         ]);
+        try {
+            DB::table('sales_lead_task_history')->where('task_id', $task['id'])->update(['reason' => 'tampering']);
+            $this->fail('Lifecycle history must reject UPDATE.');
+        } catch (QueryException) {
+            $this->assertDatabaseMissing('sales_lead_task_history', [
+                'task_id' => $task['id'], 'reason' => 'tampering',
+            ]);
+        }
+
+        $cancelTask = $service->createOfficeTask($actor['session_id'], [
+            'sales_lead_id' => $lead['id'], 'title' => 'Osobne anulowanie',
+            'due_at' => CarbonImmutable::now('UTC')->addHour()->toISOString(),
+            'assigned_membership_id' => null, 'priority' => 1,
+        ], (string) Str::uuid7());
+        $cancelled = $service->mutateOfficeTask($actor['session_id'], $cancelTask['id'], [
+            'action' => 'cancel', 'expected_version' => 1,
+        ], (string) Str::uuid7());
+        $this->assertSame('cancelled', $cancelled['status']);
+        $this->assertSame(['created', 'cancelled'], array_column(
+            $service->officeTaskHistory($actor['session_id'], $cancelTask['id']),
+            'event_type',
+        ));
     }
 
     /** @return array<string, list<string>> */
