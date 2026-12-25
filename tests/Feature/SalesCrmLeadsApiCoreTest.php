@@ -2593,6 +2593,57 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_office_tasks_support_priority_snooze_complete_and_append_only_history_with_version_checks(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Biuro', 'last_name' => 'Follow-up', 'email' => 'office-follow-up@example.test',
+        ], (string) Str::uuid7());
+        $task = $service->createOfficeTask($actor['session_id'], [
+            'sales_lead_id' => $lead['id'],
+            'title' => 'Oddzwonić po ofercie',
+            'due_at' => CarbonImmutable::now('UTC')->addHour()->toISOString(),
+            'priority' => 3,
+            'assigned_membership_id' => $actor['membership_id'],
+        ], (string) Str::uuid7());
+        $this->assertSame(3, $task['priority']);
+        $this->assertSame(1, $task['version']);
+        $this->assertSame($task['id'], $service->officeTasks($actor['session_id'], 'all', 'mine', 1, 20)['data'][0]['id']);
+
+        $snoozedDue = CarbonImmutable::now('UTC')->addDays(2)->toISOString();
+        $snoozed = $service->mutateOfficeTask($actor['session_id'], $task['id'], [
+            'action' => 'snooze', 'expected_version' => 1, 'due_at' => $snoozedDue, 'reason' => 'Oczekiwanie na odpowiedź',
+        ], (string) Str::uuid7());
+        $this->assertSame('snoozed', $snoozed['status']);
+        $this->assertSame(2, $snoozed['version']);
+        $this->assertSame($snoozedDue, CarbonImmutable::parse($snoozed['due_at'])->toISOString());
+        try {
+            $service->mutateOfficeTask($actor['session_id'], $task['id'], [
+                'action' => 'complete', 'expected_version' => 1,
+            ], (string) Str::uuid7());
+            $this->fail('A stale task version must be rejected.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->status);
+        }
+        $completed = $service->mutateOfficeTask($actor['session_id'], $task['id'], [
+            'action' => 'complete', 'expected_version' => 2,
+        ], (string) Str::uuid7());
+        $this->assertSame('completed', $completed['status']);
+        $this->assertSame(3, $completed['version']);
+        $history = $service->officeTaskHistory($actor['session_id'], $task['id']);
+        $this->assertSame(['created', 'snoozed', 'completed'], array_column($history, 'event_type'));
+        $this->assertSame(3, count($history));
+        $this->assertSame('Oczekiwanie na odpowiedź', $history[1]['reason']);
+        $this->assertNotSame($history[1]['previous_due_at'], $history[1]['due_at']);
+        $this->assertDatabaseHas('sales_lead_task_history', [
+            'task_id' => $task['id'], 'event_type' => 'snoozed', 'task_version' => 2,
+        ]);
+    }
+
     /** @return array<string, list<string>> */
     private function downstreamState(): array
     {
