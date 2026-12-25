@@ -9597,10 +9597,11 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
     await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
     const board = timezonePage.getByTestId('calendar-weekly-dispatch')
     const queueCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + unassigned.id + '"]')
+    const dragHandle = queueCard.getByTestId('weekly-dispatch-unassigned-drag-handle')
     const resource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + targetInstructor.id + '"]')
     const tuesday = resource.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
     const slot = tuesday.getByTestId('weekly-dispatch-instructor-availability')
-    await expect(queueCard).toHaveAttribute('draggable', 'true')
+    await expect(dragHandle).toHaveAttribute('draggable', 'true')
     await expect(slot).toHaveCount(1)
     await expect(slot).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*09:00–10:30/)
 
@@ -9609,7 +9610,7 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
       if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writes.push(request)
     }
     timezonePage.on('request', observeWrites)
-    await dragLessonToTarget(queueCard, slot)
+    await dragLessonToTarget(dragHandle, slot)
 
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
