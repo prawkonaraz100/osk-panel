@@ -184,33 +184,38 @@ foreach (['theory', 'practical'] as $part) {
     ]);
 }
 
-for ($unit = 0; $unit < 4; $unit++) {
-    $inventoryId = (string) Str::uuid7();
-    DB::table('internal_exam_inventory_entries')->insert([
-        'id' => $inventoryId,
-        'organization_id' => $membership->organization_id,
-        'source_type' => 'free',
-        'source_order_item_id' => null,
-        'source_adjustment_id' => null,
-        'current_state' => 'available',
-        'created_at' => $now,
-    ]);
-    DB::table('internal_exam_inventory_ledger_entries')->insert([
-        'id' => (string) Str::uuid7(),
-        'organization_id' => $membership->organization_id,
-        'internal_exam_inventory_entry_id' => $inventoryId,
-        'internal_exam_reservation_id' => null,
-        'internal_exam_attempt_id' => null,
-        'internal_exam_inventory_adjustment_id' => null,
-        'event_sequence' => 1,
-        'event_type' => 'unit_granted',
-        'available_delta' => 1,
-        'actor_user_id' => $membership->user_id,
-        'reason' => 'isolated browser exam acceptance fixture',
-        'occurred_at' => $now,
-        'created_at' => $now,
-    ]);
-}
+DB::transaction(function () use ($membership, $now): void {
+    // The database enforces inventory/ledger equivalence with deferred
+    // constraint triggers. Create each unit and its first ledger event in the
+    // same transaction so the invariant is checked only after both exist.
+    for ($unit = 0; $unit < 4; $unit++) {
+        $inventoryId = (string) Str::uuid7();
+        DB::table('internal_exam_inventory_entries')->insert([
+            'id' => $inventoryId,
+            'organization_id' => $membership->organization_id,
+            'source_type' => 'free',
+            'source_order_item_id' => null,
+            'source_adjustment_id' => null,
+            'current_state' => 'available',
+            'created_at' => $now,
+        ]);
+        DB::table('internal_exam_inventory_ledger_entries')->insert([
+            'id' => (string) Str::uuid7(),
+            'organization_id' => $membership->organization_id,
+            'internal_exam_inventory_entry_id' => $inventoryId,
+            'internal_exam_reservation_id' => null,
+            'internal_exam_attempt_id' => null,
+            'internal_exam_inventory_adjustment_id' => null,
+            'event_sequence' => 1,
+            'event_type' => 'unit_granted',
+            'available_delta' => 1,
+            'actor_user_id' => $membership->user_id,
+            'reason' => 'isolated browser exam acceptance fixture',
+            'occurred_at' => $now,
+            'created_at' => $now,
+        ]);
+    }
+});
 
 $stationId = (string) Str::uuid7();
 DB::table('exam_stations')->insert([
