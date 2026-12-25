@@ -1990,10 +1990,13 @@ function dropWeeklyDispatchResourceAtPosition(
   const resource = event.currentTarget
   if (!(resource instanceof HTMLElement)) return
   const daysContainer = resource.querySelector<HTMLElement>('.weekly-dispatch-days')
-  const bounds = daysContainer?.getBoundingClientRect()
-  if (!bounds || event.clientX < bounds.left || event.clientX > bounds.right
-    || event.clientY < bounds.top || event.clientY > bounds.bottom) return
+  if (!daysContainer) return
 
+  // Native HTML drag may retarget drop to the resource wrapper. Do not reject
+  // the event against the aggregate days-container rectangle: Chromium can
+  // report the resource wrapper as the drop target even when the pointer is
+  // physically over a nested day. Resolve the concrete day below by hit-test
+  // first and its own rectangle second.
   // Native HTML drag may retarget drop to the resource wrapper. This bubble
   // fallback resolves the physical day/availability target without preempting
   // a more specific day or availability handler during capture.
