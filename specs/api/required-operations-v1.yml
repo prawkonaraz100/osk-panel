@@ -530,6 +530,10 @@ operations:
     - { id: sales.office_tasks.create, method: POST, path: /sales/office-tasks }
     - { id: sales.office_tasks.action, method: POST, path: '/sales/office-tasks/{taskId}/actions' }
     - { id: sales.office_tasks.history, method: GET, path: '/sales/office-tasks/{taskId}/history' }
+    - { id: salesOfficeTasksList, method: GET, path: /sales/office-tasks }
+    - { id: salesOfficeTasksCreate, method: POST, path: /sales/office-tasks }
+    - { id: salesOfficeTaskAction, method: POST, path: '/sales/office-tasks/{taskId}/actions' }
+    - { id: salesOfficeTaskHistory, method: GET, path: '/sales/office-tasks/{taskId}/history' }
     - { id: sales.leads.duplicate_candidates, method: GET, path: '/sales/leads/{leadId}/duplicate-candidates' }
 
   audit:
