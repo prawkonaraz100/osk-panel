@@ -4667,6 +4667,12 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     await expect(day).toHaveCount(1)
     await expect(start).toBeVisible()
     await expect(end).toBeVisible()
+    // The day scrollport is independently scrollable, but it can itself sit
+    // below the browser viewport when the page is left at the top of the CRM.
+    // Visibility assertions only check CSS visibility, not viewport exposure.
+    // Bring the complete active timeline board into the page viewport before
+    // aligning its nested horizontal and vertical scroll containers.
+    await activeBoard.scrollIntoViewIfNeeded()
     // Resolve the actual start button, its containing day, the end button and
     // both scroll containers in one browser task. This avoids a separate
     // expect.poll() repeatedly querying a board while Vue updates its subtree:
@@ -4731,15 +4737,21 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       const rangeTop = Math.min(startRect.top, endRect.top)
       const rangeBottom = Math.max(startRect.bottom, endRect.bottom)
       const margin = 12
-      if (rangeBottom - rangeTop > scrollport.clientHeight - margin * 2) {
-        throw new Error('Timeline range does not fit in the visible scrollport')
+      // A nested scrollport may be clipped by the document viewport even when
+      // its own client box contains the requested interval. Align against the
+      // intersection of both viewports so the native pointer starts on pixels
+      // that are actually exposed to the user, not merely inside scroll content.
+      const visibleTop = Math.max(scrollRect.top, margin)
+      const visibleBottom = Math.min(scrollRect.bottom, window.innerHeight) - margin
+      if (rangeBottom - rangeTop > visibleBottom - visibleTop) {
+        throw new Error('Timeline range does not fit in the visible browser scrollport')
       }
-      if (rangeTop < scrollRect.top + margin) {
-        scrollport.scrollTop = Math.max(0, scrollport.scrollTop - (scrollRect.top + margin - rangeTop))
-      } else if (rangeBottom > scrollRect.bottom - margin) {
+      if (rangeTop < visibleTop) {
+        scrollport.scrollTop = Math.max(0, scrollport.scrollTop - (visibleTop - rangeTop))
+      } else if (rangeBottom > visibleBottom) {
         scrollport.scrollTop = Math.min(
           scrollport.scrollHeight - scrollport.clientHeight,
-          scrollport.scrollTop + rangeBottom - (scrollRect.bottom - margin),
+          scrollport.scrollTop + rangeBottom - visibleBottom,
         )
       }
 
