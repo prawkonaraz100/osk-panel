@@ -21,6 +21,7 @@ final class SalesOfficeSegmentController
             'subject_type' => ['required', 'in:lead,student'],
             'filters' => ['sometimes', 'array'],
         ])->validate();
+
         $filters = $this->segments->validateFilters($input['subject_type'], $input['filters'] ?? []);
         return response()->json($this->segments->list($sessionId, $input['subject_type'], $filters))
             ->header('Cache-Control', 'private, no-store');
