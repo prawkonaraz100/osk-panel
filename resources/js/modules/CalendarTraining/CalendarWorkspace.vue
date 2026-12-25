@@ -2247,7 +2247,10 @@ function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey
   // mouseup listener is a second native-browser completion path for mouse
   // input; whichever event arrives first consumes the anchor, so it cannot
   // open the draft twice.
-  const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target)
+  // With no pointer capture, pointerup/mouseup exposes the physical
+  // release target. Prefer that dispatched slot before consulting the
+  // independent hit-test, which can disagree at overlapping event boundaries.
+  const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
   suppressWeekTimelineSlotClick = !releaseSlot
     || Number(releaseSlot.dataset.elapsedMinutes) !== anchor.elapsedMinutes
 
@@ -2277,7 +2280,10 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   if (!anchor || anchor.dayKey !== dayKey || !pointerIdMatches) return
   // Resolve the release coordinate for mouse, touch and pen alike. Event
   // targets are not a reliable destination after pointer capture or overlay hit-testing.
-  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target)
+  // Match the release target resolution used by the document handler.
+  // If pointer capture ever retargets the event, the slot geometry check in
+  // weekTimelineSlotAtPoint rejects the origin and falls back to elementFromPoint.
+  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
   if (!target || target.disabled) return
   const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
   const endTime = target.dataset.time
