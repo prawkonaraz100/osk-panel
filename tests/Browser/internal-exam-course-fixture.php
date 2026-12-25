@@ -66,6 +66,8 @@ if (! is_string($sessionId) || $sessionId === '') {
 }
 
 $suffix = bin2hex(random_bytes(6));
+// Keep this isolated acceptance definition distinct from the shared sample catalog.
+$languageCode = 'pl-x-'.$suffix;
 $student = app(StudentService::class)->create($sessionId, [
     'first_name' => 'Maria',
     'last_name' => 'Egzaminy '.$suffix,
@@ -122,7 +124,7 @@ foreach (['theory', 'practical'] as $part) {
         'id' => (string) Str::uuid7(),
         'driving_category_id' => $categoryId,
         'exam_part' => $part,
-        'language_code' => 'pl',
+        'language_code' => $languageCode,
         'enabled_at' => $now,
         'disabled_at' => null,
         'source_reference' => 'browser-e2e-internal-exam-fixture',
@@ -171,7 +173,7 @@ foreach (['theory', 'practical'] as $part) {
         'id' => $definitionId,
         'driving_category_id' => $categoryId,
         'exam_part' => $part,
-        'language_code' => 'pl',
+        'language_code' => $languageCode,
         'engine_kind' => 'question_test',
         'definition_version' => 'browser-'.$suffix.'-v1',
         'definition_schema_version' => 1,
@@ -240,6 +242,7 @@ $protocol = json_encode([
     'station_credential' => $issued['raw_credential'],
     'student_name' => $student['first_name'].' '.$student['last_name'],
     'owner_email' => $email,
+    'language_code' => $languageCode,
 ], JSON_THROW_ON_ERROR);
 
 $consoleOutput = ob_get_clean();
