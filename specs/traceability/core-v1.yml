@@ -92,8 +92,6 @@ modules:
       - postgres_tenant_isolation_dst_cohort_and_cash_flow_contract
       - independent_domain_permission_revocation_and_retry
       - chromium_period_comparison_empty_and_navigation_flow
-      - postgres_weekly_dispatch_pdf_tenant_scope_dst_and_read_only_contract
-      - chromium_weekly_dispatch_pdf_download_and_no_mutation
   auth_identity:
     documentation_status: CONTRACT_READY
     evidence:
@@ -510,6 +508,7 @@ modules:
       - calendar.waitlist.close
       - calendar.waitlist.retention_hold.place
       - calendar.waitlist.retention_hold.release
+      - calendar.weekly_dispatch_pdf.download
     database:
       - calendar_events
       - training_sessions
@@ -574,6 +573,8 @@ modules:
       - cancelled_lesson_offer_accept_reject_expiry_stale_source_candidate_conflict_and_double_acceptance
       - timezone_boundaries
       - custom_meeting_place_vs_location
+      - postgres_weekly_dispatch_pdf_tenant_scope_dst_and_read_only_contract
+      - chromium_weekly_dispatch_pdf_download_and_no_mutation
 
   locations:
     documentation_status: CONTRACT_READY
