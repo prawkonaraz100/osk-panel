@@ -574,8 +574,8 @@ test('course installment schedule is linked to enrollment and shows overdue bala
   await expect(firstInstallment).toContainText('Zaległa')
   await expect(secondInstallment).toContainText('Zaległa')
   await expect(firstInstallment).toContainText('Kurs kat. B')
-  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2 500,00 zł')
-  await expect(page.getByTestId('finance-course-summary')).toContainText('2 500,00 zł')
+  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2500,00 zł')
+  await expect(page.getByTestId('finance-course-summary')).toContainText('2500,00 zł')
 
   await firstInstallment.getByRole('button', { name: 'Dodaj wpłatę' }).click()
   const paymentDialog = page.getByRole('dialog')
@@ -584,13 +584,13 @@ test('course installment schedule is linked to enrollment and shows overdue bala
   const paymentResponse = responseFor(page, '/api/v1/students/' + studentId + '/payments', 'POST')
   await paymentDialog.getByRole('button', { name: 'Zapisz wpłatę' }).click()
   expect((await paymentResponse).status()).toBe(201)
-  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2 000,00 zł')
-  await expect(page.getByTestId('finance-course-summary')).toContainText('2 000,00 zł')
+  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2000,00 zł')
+  await expect(page.getByTestId('finance-course-summary')).toContainText('2000,00 zł')
   await expect(firstInstallment).toContainText('Częściowo opłacona')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Finanse kursanta' })).toBeVisible()
-  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2 000,00 zł')
-  await expect(page.getByTestId('finance-course-summary')).toContainText('2 000,00 zł')
+  await expect(page.getByTestId('finance-overdue-summary')).toContainText('2000,00 zł')
+  await expect(page.getByTestId('finance-course-summary')).toContainText('2000,00 zł')
 })
 
 test('student course training lifecycle records attendance and credits practical hours', async ({ page }) =>
