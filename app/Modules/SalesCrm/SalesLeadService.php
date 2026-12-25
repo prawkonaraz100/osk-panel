@@ -526,7 +526,7 @@ final class SalesLeadService
 
             if ($suppressFollowUp) {
                 $openTasks = DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])
-                    ->where('sales_lead_id', $leadId)->where('status', 'open')->orderBy('id')->lockForUpdate()->get();
+                    ->where('sales_lead_id', $leadId)->whereIn('status', ['open', 'snoozed'])->orderBy('id')->lockForUpdate()->get();
                 foreach ($openTasks as $task) {
                     DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $task->id)->update([
                         'status' => 'cancelled',
@@ -534,6 +534,7 @@ final class SalesLeadService
                         'version' => (int) $task->version + 1,
                         'updated_at' => $now,
                     ]);
+                    $this->recordTaskHistory($actor['organization_id'], (string) $task->id, 'cancelled', (string) $task->status, 'cancelled', (string) $task->due_at, (string) $task->due_at, (int) ($task->priority ?? 2), $actor['id'], 'lead_closed', $requestId, (int) $task->version + 1);
                     $this->auditOutbox->recordOrganizationEvent(
                         $actor['organization_id'], $actor['id'], $actor['user_id'],
                         'sales_lead_task.cancelled', 'sales_lead_task', (string) $task->id, $requestId,
@@ -1042,7 +1043,7 @@ final class SalesLeadService
             }
 
             foreach ($tasks as $task) {
-                if ($task->status !== 'open' || (int) $task->version !== ($expectedVersions[(string) $task->id] ?? 0)) {
+                if (! in_array($task->status, ['open', 'snoozed'], true) || (int) $task->version !== ($expectedVersions[(string) $task->id] ?? 0)) {
                     throw ResourceDomainException::conflict('The selected follow-up tasks changed. Refresh the contact queue and review the selection again.');
                 }
             }
@@ -1058,6 +1059,7 @@ final class SalesLeadService
                         'version' => (int) $task->version + 1,
                         'updated_at' => $now,
                     ]);
+                $this->recordTaskHistory($actor['organization_id'], (string) $task->id, 'completed', (string) $task->status, 'completed', (string) $task->due_at, (string) $task->due_at, (int) ($task->priority ?? 2), $actor['id'], null, $requestId, (int) $task->version + 1);
                 $this->auditOutbox->recordOrganizationEvent(
                     $actor['organization_id'],
                     $actor['id'],
