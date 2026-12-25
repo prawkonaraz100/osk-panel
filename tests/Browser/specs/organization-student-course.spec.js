@@ -593,7 +593,7 @@ test('course installment schedule is linked to enrollment and shows overdue bala
   await expect(page.getByTestId('finance-course-summary')).toContainText('2000,00 zł')
 })
 
-test('student course training lifecycle records attendance and credits practical hours', async ({ page }) =>
+test('student course training lifecycle records attendance and credits practical hours', async ({ page }) => {
   await registerOwner(page, 'course-training-lifecycle')
   const instructor = await instructorFixture(page, 'course-training-lifecycle')
   await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
