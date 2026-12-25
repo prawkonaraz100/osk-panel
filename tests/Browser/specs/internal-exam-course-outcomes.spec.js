@@ -43,6 +43,13 @@ async function registerOwner(page, name) {
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
   return { email, password }
 }
+async function revokeExamViewPermission(page, email) {
+  const output = execFileSync('php', [
+    'tests/Browser/internal-exam-revoke-view-permission.php', email,
+  ], { cwd: root, env: process.env, encoding: 'utf8' })
+  expect(output.trim()).toBe('BROWSER_INTERNAL_EXAM_PERMISSION_REVOKED=PASS')
+}
+
 async function seedExamCourse(page, email) {
   const output = execFileSync('php', [
     'tests/Browser/internal-exam-course-fixture.php', email,
@@ -139,10 +146,13 @@ async function courseAssessment(page, courseId) {
 test('Chromium records theory and practical exam outcomes, retries, course blockers and formal readiness', async ({ page, browser }) => {
   const suffix = randomBytes(6).toString('hex')
   const owner = await registerOwner(page, 'exams-' + suffix)
-  const deniedBeforeGrant = await page.request.get('/api/v1/internal-exam/subjects', {
+  // Registered owners receive baseline permissions. Revoke this explicit scope
+  // in the isolated database to verify that the API enforces a missing grant.
+  await revokeExamViewPermission(page, owner.email)
+  const deniedWithoutGrant = await page.request.get('/api/v1/internal-exam/subjects', {
     headers: { Accept: 'application/json' },
   })
-  expect(deniedBeforeGrant.status()).toBe(403)
+  expect(deniedWithoutGrant.status()).toBe(403)
 
   const fixture = await seedExamCourse(page, owner.email)
   const providerCalls = []
