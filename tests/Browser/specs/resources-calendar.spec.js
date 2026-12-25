@@ -4672,21 +4672,15 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // expect.poll() repeatedly querying a board while Vue updates its subtree:
     // the previous readiness poll could stay false even though the scoped
     // start/end locators were already attached and visible.
-    const { startPoint, endPoint } = await page.evaluate((range) => {
-      // Resolve the settled calendar card, board, day and both slots from the
-      // document in one browser task. A Playwright locator can resolve a board
-      // node, then Vue can replace that node before locator.evaluate executes;
-      // querying from the document avoids measuring an obsolete board handle.
-      // The Playwright readiness checks above establish the settled calendar
-      // before geometry is read. Resolve the unique live weekly board directly,
-      // then derive its owning card; re-filtering by aria-busy here can discard
-      // an otherwise connected board if a background projection toggles the
-      // card state between the locator checks and this synchronous DOM read.
-      const boards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="calendar-week-timeline"]'))
-      const boardElement = boards.length === 1 ? boards[0] : null
-      const card = boardElement?.closest<HTMLElement>('[data-testid="calendar-card"]') ?? null
-      const dayElement = Array.from(boardElement?.querySelectorAll<HTMLElement>('.week-timeline-day') ?? [])
-        .find(day => day.dataset.dayKey === range.dayKey) ?? null
+    const { startPoint, endPoint } = await day.evaluate((dayElement, range) => {
+      // Anchor geometry to the exact day locator already scoped to the settled
+      // calendar card and weekly board. During Vue's view transition, an outgoing
+      // board can coexist briefly in the document; a document-wide uniqueness
+      // check mistakes that legitimate transition node for the active board.
+      // Resolving both endpoints from this connected day keeps the whole range
+      // in one live subtree and in the same synchronous browser task.
+      const boardElement = dayElement.closest<HTMLElement>('[data-testid="calendar-week-timeline"]')
+      const card = dayElement.closest<HTMLElement>('[data-testid="calendar-card"]')
       const startElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
         .find(slot => slot.dataset.time === range.from) ?? null
       const endElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
