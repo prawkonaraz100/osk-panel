@@ -4650,15 +4650,19 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // Calling scrollIntoViewIfNeeded() on each endpoint in sequence is unsafe:
     // the second call can scroll the first endpoint back out of the clipped
     // viewport, so the subsequent native mouse gesture starts outside the grid.
-    await day.evaluate((dayElement, times) => {
-      const board = dayElement.closest<HTMLElement>('.week-timeline-board')
-      const scrollport = dayElement.querySelector('.week-timeline-scroll')
-      const startSlot = dayElement.querySelector(`.day-timeline-slot[data-time="${times.from}"]`)
-      const endSlot = dayElement.querySelector(`.day-timeline-slot[data-time="${times.to}"]`)
-      if (!(board instanceof HTMLElement)
+    await start.evaluate((startSlot, endSlot) => {
+      // Resolve the exact controls already selected by their accessible names.
+      // Do not reconstruct their identity through data-time: the rendered
+      // timeline label and its backing time value are separate representations.
+      const dayElement = startSlot.closest<HTMLElement>('.week-timeline-day')
+      const board = dayElement?.closest<HTMLElement>('.week-timeline-board')
+      const scrollport = dayElement?.querySelector<HTMLElement>('.week-timeline-scroll')
+      if (!(dayElement instanceof HTMLElement)
+        || !(board instanceof HTMLElement)
         || !(scrollport instanceof HTMLElement)
-        || !(startSlot instanceof HTMLElement)
-        || !(endSlot instanceof HTMLElement)) {
+        || !(endSlot instanceof HTMLElement)
+        || !dayElement.contains(startSlot)
+        || !dayElement.contains(endSlot)) {
         throw new Error('Timeline board, range endpoints or scrollport are unavailable')
       }
 
@@ -4691,7 +4695,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
 
       const maxScrollTop = scrollport.scrollHeight - scrollport.clientHeight
       scrollport.scrollTop = Math.max(0, Math.min(maxScrollTop, rangeTop - margin))
-    }, { from, to })
+    }, await end.elementHandle())
     const startBox = await start.boundingBox()
     const endBox = await end.boundingBox()
     if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
