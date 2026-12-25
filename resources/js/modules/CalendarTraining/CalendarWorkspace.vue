@@ -137,7 +137,7 @@ const mobileInstructorViewportQuery = typeof window !== 'undefined' ? window.mat
 const updateMobileInstructorViewport = (event: MediaQueryListEvent) => { mobileInstructorViewport.value = event.matches }
 const WEEKDAY_LABELS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz']
 
-const loading = ref(false)
+const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -263,6 +263,7 @@ const lessonDropTarget = ref<LessonDropTarget | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
 const weekTimelineRangeAnchor = ref<{
   dayKey: string
+  dayElement: HTMLElement
   elapsedMinutes: number
   time: string
   pointerId: number
@@ -2200,9 +2201,14 @@ function weekTimelineSlotAtPoint(
   dayKey: string,
   eventTarget: EventTarget | null = null,
   preferEventTarget = false,
+  dayElement: HTMLElement | null = null,
 ): HTMLButtonElement | null {
-  const day = Array.from(document.querySelectorAll<HTMLElement>('.week-timeline-day'))
-    .find((candidate) => candidate.dataset.dayKey === dayKey)
+  // Resolve within the exact day that owns this pointer sequence. During Vue
+  // leave/enter transitions, multiple boards can temporarily contain the same
+  // date; a document-wide first-match lookup can select the outgoing day.
+  const day = dayElement?.isConnected && dayElement.dataset.dayKey === dayKey
+    ? dayElement
+    : null
   const canvas = day?.querySelector<HTMLElement>('.week-timeline-canvas')
   const scrollport = day?.querySelector<HTMLElement>('.week-timeline-scroll')
   const scrollRect = scrollport?.getBoundingClientRect()
@@ -2273,6 +2279,7 @@ function startWeekTimelineRangeAtSlot(
   // scrolling can make elementFromPoint disagree with the event target.
   weekTimelineRangeAnchor.value = {
     dayKey,
+    dayElement: slot.closest<HTMLElement>('.week-timeline-day') as HTMLElement,
     elapsedMinutes,
     time,
     pointerId,
@@ -2296,7 +2303,7 @@ function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey
   // With no pointer capture, pointerup/mouseup exposes the physical
   // release target. Prefer that dispatched slot before consulting the
   // independent hit-test, which can disagree at overlapping event boundaries.
-  const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
+  const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true, anchor.dayElement)
   suppressWeekTimelineSlotClick = !releaseSlot
     || Number(releaseSlot.dataset.elapsedMinutes) !== anchor.elapsedMinutes
 
@@ -2311,7 +2318,7 @@ function startWeekTimelineRangeFromDocument(event: MouseEvent | PointerEvent): v
     ?? (physicalTarget instanceof Element ? physicalTarget.closest<HTMLElement>('.week-timeline-day') : null)
   const dayKey = day?.dataset.dayKey
   if (!day || !dayKey) return
-  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
+  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true, day)
   if (!slot || !day.contains(slot)) return
   startWeekTimelineRangeAtSlot(event, dayKey, slot, event instanceof PointerEvent ? event.pointerId : -1)
 }
@@ -2327,7 +2334,7 @@ function handleWeekTimelineDocumentMouseDown(event: MouseEvent): void {
 function rememberWeekTimelineRangeEndpoint(event: MouseEvent | PointerEvent): void {
   const anchor = weekTimelineRangeAnchor.value
   if (!anchor || (event instanceof PointerEvent && anchor.pointerId !== event.pointerId)) return
-  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, anchor.dayKey, event.target, true)
+  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, anchor.dayKey, event.target, true, anchor.dayElement)
   if (!slot || slot.disabled) return
   const elapsedMinutes = Number(slot.dataset.elapsedMinutes)
   const time = slot.dataset.time
@@ -2366,7 +2373,7 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   // Match the release target resolution used by the document handler.
   // If pointer capture ever retargets the event, the slot geometry check in
   // weekTimelineSlotAtPoint rejects the origin and falls back to elementFromPoint.
-  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
+  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true, anchor.dayElement)
   const releasedElapsedMinutes = target && !target.disabled
     ? Number(target.dataset.elapsedMinutes)
     : null
