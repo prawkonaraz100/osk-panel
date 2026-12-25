@@ -237,13 +237,16 @@ async function dragLessonToTarget(source, targetDay) {
   // owns native dragging. Other calendar surfaces expose the draggable
   // element directly (or through their existing dedicated handle).
   const weeklyActionHandle = source.locator('button.weekly-dispatch-lesson-open')
-  const draggableSource = await weeklyActionHandle.count() > 0
-    ? weeklyActionHandle
-    : await source.getAttribute('draggable') === 'true'
-      ? source
-      : source.locator('[draggable="true"]')
+  let draggableSource
+  if (await weeklyActionHandle.count() > 0) {
+    draggableSource = weeklyActionHandle
+    await expect(source).toContainElement(draggableSource)
+  } else if (await source.getAttribute('draggable') === 'true') {
+    draggableSource = source
+  } else {
+    draggableSource = source.locator('[draggable="true"]')
+  }
   await expect(draggableSource).toHaveAttribute('draggable', 'true')
-  if (await weeklyActionHandle.count() > 0) await expect(source).toContainElement(draggableSource)
 
   // Keep both endpoints visible before mouse-down. Scrolling during a native
   // HTML drag can cancel Chromium's drag session or move the drop surface.
