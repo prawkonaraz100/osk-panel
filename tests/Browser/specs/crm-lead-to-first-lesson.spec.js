@@ -149,12 +149,21 @@ async function getJson(page, path) {
 
 test('Chromium completes CRM lead to first practical lesson through real forms, API and PostgreSQL', async ({ page, browser }) => {
   const owner = await registerOwner(page)
+  const targetInstant = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+  const targetDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(targetInstant)
+  const weekdayName = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Warsaw', weekday: 'short',
+  }).format(targetInstant)
+  const targetWeekday = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[weekdayName]
+  expect(targetWeekday).toBeTruthy()
 
   // CRM and the student-attention queue are both default-deny before explicit,
   // isolated test-organization grants are materialized.
   expect((await page.request.get('/api/v1/sales/leads')).status()).toBe(403)
   expect((await page.request.get('/api/v1/sales/student-attention-queue')).status()).toBe(403)
-  const grants = execFileSync('php', [
+  execFileSync('php', [
     'tests/Browser/sales-crm-fixture.php', owner.email, 'with-student-attention',
   ], { cwd: root, env: process.env, encoding: 'utf8' })
   await loginOwner(page, owner)
@@ -209,6 +218,18 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
 
   // Follow the CRM planner handoff before a course exists: no course means no
   // enabled proposal action and no preflight/write request.
+  const noCourseWrites = []
+  const noCourseWritePaths = new Set([
+    '/api/v1/calendar/driving-schedule-proposals/preview',
+    '/api/v1/calendar/driving-schedule-proposals/accept',
+    '/api/v1/calendar/driving-lessons',
+  ])
+  const observeNoCourseWrites = request => {
+    if (request.method() === 'POST' && noCourseWritePaths.has(new URL(request.url()).pathname)) {
+      noCourseWrites.push(new URL(request.url()).pathname)
+    }
+  }
+  page.on('request', observeNoCourseWrites)
   const plannerHandoff = page.getByRole('link', { name: 'Zaplanuj jazdy' })
   await expect(plannerHandoff).toHaveAttribute('href', '/kalendarz?student=' + studentId + '#driving-schedule-proposals')
   await plannerHandoff.click()
@@ -221,6 +242,8 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
   expect(await getJson(page, '/api/v1/students/' + studentId + '/course-enrollments')).toHaveLength(0)
   const noCourseEvents = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
   expect(noCourseEvents.some(item => item.student_id === studentId)).toBe(false)
+  page.off('request', observeNoCourseWrites)
+  expect(noCourseWrites).toEqual([])
 
   // Return to the CRM's explicit course handoff. Conversion itself did not
   // create a course; the operator must submit the separate course form.
@@ -233,7 +256,7 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
   await expect(courseDialog.getByLabel('Kategoria *')).toHaveValue('B')
   await courseDialog.getByLabel('Rodzaj *').selectOption('basic')
   await courseDialog.getByLabel(/^PKK \*/).fill('GOLDEN-PATH-PKK-2030-9157')
-  await courseDialog.getByLabel('Data i godzina rozpoczęcia *').fill('2027-01-05T08:00')
+  await courseDialog.getByLabel('Data i godzina rozpoczęcia *').fill('2026-12-01T08:00')
   await courseDialog.getByLabel(/^Godzin teorii/).fill('30')
   await courseDialog.getByLabel(/^Godzin praktyki/).fill('30')
   await courseDialog.getByLabel('Instruktor *').selectOption(instructor.id)
@@ -273,7 +296,7 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
     headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
     data: {
       course_enrollment_id: randomUUID(), instructor_id: instructor.id,
-      from: '2027-01-05', to: '2027-01-05',
+      from: targetDate, to: targetDate,
       duration_minutes: 60, step_minutes: 60,
       vehicle_id: vehicle.id, location_id: location.id,
     },
@@ -304,14 +327,20 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
   await template.getByLabel('Instruktor grafiku').selectOption(instructor.id)
   await template.getByRole('button', { name: 'Dodaj przedział' }).click()
   const interval = template.getByTestId('weekly-interval')
-  await interval.getByLabel('Dzień tygodnia').selectOption('2')
+  await interval.getByLabel('Dzień tygodnia').selectOption(String(targetWeekday))
   await interval.getByLabel('Od', { exact: true }).fill('09:00')
   await interval.getByLabel('Do', { exact: true }).fill('11:00')
   const templateSaved = responseFor(page, '/api/v1/instructors/' + instructor.id + '/weekly-template', 'PUT')
   await template.getByRole('button', { name: 'Zapisz grafik' }).click()
   expect((await templateSaved).status()).toBe(200)
 
-  const eventsPath = '/api/v1/calendar/events?from=2027-01-04T23:00:00.000Z&to=2027-01-06T23:00:00.000Z&event_type[]=driving_lesson'
+  const eventBounds = await page.evaluate(date => {
+    const start = new Date(date + 'T00:00:00')
+    const end = new Date(date + 'T23:59:59.999')
+    return { from: start.toISOString(), to: end.toISOString() }
+  }, targetDate)
+  const eventsPath = '/api/v1/calendar/events?from=' + encodeURIComponent(eventBounds.from)
+    + '&to=' + encodeURIComponent(eventBounds.to) + '&event_type[]=driving_lesson'
   const beforePreview = await getJson(page, eventsPath)
   expect(beforePreview.filter(item => item.student_id === studentId && item.course_enrollment_id === course.id)).toHaveLength(0)
   const queuePath = '/api/v1/sales/student-attention-queue?page=1&per_page=50&kind=all'
@@ -324,8 +353,8 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
   ]))
 
   const previewPending = responseFor(page, '/api/v1/calendar/driving-schedule-proposals/preview', 'POST')
-  await refreshedPlanner.getByLabel('Od dnia').fill('2027-01-05')
-  await refreshedPlanner.getByLabel('Do dnia').fill('2027-01-05')
+  await refreshedPlanner.getByLabel('Od dnia').fill(targetDate)
+  await refreshedPlanner.getByLabel('Do dnia').fill(targetDate)
   await refreshedPlanner.getByLabel('Czas jazdy (min)').fill('60')
   await refreshedPlanner.getByLabel('Krok propozycji (min)').fill('60')
   await refreshedPlanner.getByLabel('Pojazd (opcjonalnie)').selectOption(vehicle.id)
@@ -421,7 +450,7 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
       headers: { Accept: 'application/json', 'X-CSRF-TOKEN': otherCsrf },
       data: {
         course_enrollment_id: course.id, instructor_id: instructor.id,
-        from: '2027-01-05', to: '2027-01-05',
+        from: targetDate, to: targetDate,
         duration_minutes: 60, step_minutes: 60,
         vehicle_id: vehicle.id, location_id: location.id,
       },
