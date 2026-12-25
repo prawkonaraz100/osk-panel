@@ -271,7 +271,7 @@ async function submit(): Promise<void> {
           </button>
         </header>
         <p>
-          Utworzy od 2 do 12 formalnych jazd praktycznych, co tydzień o tej samej godzinie w strefie {{ props.organizationTimezone }}.
+          Utworzy jazdy praktyczne w wybrane dni tygodnia przez 2–12 tygodni, o tej samej godzinie w strefie {{ props.organizationTimezone }}.
           Cała seria zapisuje się albo nie zapisuje wcale. Konflikt dowolnego terminu blokuje całą serię.
         </p>
         <form
