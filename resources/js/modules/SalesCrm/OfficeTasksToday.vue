@@ -84,10 +84,17 @@ onMounted(() => { void load() })
 </script>
 
 <template>
-  <section class="office-tasks sales-card" aria-labelledby="office-tasks-heading" data-testid="office-tasks-today">
-    <h2 id="office-tasks-heading">Zadania biura — Na dziś</h2>
+  <section
+    class="office-tasks sales-card"
+    aria-labelledby="office-tasks-heading"
+    data-testid="office-tasks-today"
+  >
+    <h2 id="office-tasks-heading">
+      Zadania biura — Na dziś
+    </h2>
     <div class="sales-fields">
-      <label>Termin
+      <label>
+        Termin
         <select v-model="period">
           <option value="overdue">Zaległe</option>
           <option value="today">Na dziś</option>
@@ -95,35 +102,104 @@ onMounted(() => { void load() })
           <option value="all">Wszystkie aktywne</option>
         </select>
       </label>
-      <label>Zakres
+      <label>
+        Zakres
         <select v-model="scope">
           <option value="team">Zespół</option>
           <option value="mine">Moje</option>
           <option value="unassigned">Nieprzypisane</option>
         </select>
       </label>
-      <label>Powód / notatka do historii
-        <input v-model="reason" maxlength="240" placeholder="Opcjonalnie">
+      <label>
+        Powód / notatka do historii
+        <input
+          v-model="reason"
+          maxlength="240"
+          placeholder="Opcjonalnie"
+        >
       </label>
     </div>
-    <p v-if="loading" role="status">Ładowanie zadań…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="!loading && !rows.length && !error">Brak zadań w tym widoku.</p>
+    <p
+      v-if="loading"
+      role="status"
+    >
+      Ładowanie zadań…
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="notice"
+      role="status"
+    >
+      {{ notice }}
+    </p>
+    <p v-if="!loading && !rows.length && !error">
+      Brak zadań w tym widoku.
+    </p>
     <ul>
-      <li v-for="task in rows" :key="task.id" :data-testid="'office-task-' + task.id">
+      <li
+        v-for="task in rows"
+        :key="task.id"
+        :data-testid="'office-task-' + task.id"
+      >
         <strong>{{ task.title }}</strong> — {{ task.subject_type === 'student' ? 'Kursant' : 'Lead' }}: {{ task.subject_name }}
-        <time :datetime="task.due_at">{{ new Date(task.due_at).toLocaleString('pl-PL') }}</time>
+        <time :datetime="task.due_at">
+          {{ new Date(task.due_at).toLocaleString('pl-PL') }}
+        </time>
         <span>Priorytet: {{ task.priority }} · {{ assignee(task.assigned_membership_id) }}</span>
         <strong v-if="task.overdue">Po terminie</strong>
         <template v-if="canManage">
-          <button type="button" @click="action(task, 'complete')">Zakończ</button>
-          <label>Nowy termin snooze
-            <input v-model="snoozeDue[task.id]" type="datetime-local">
+          <button
+            type="button"
+            @click="action(task, 'complete')"
+          >
+            Zakończ
+          </button>
+          <label>
+            Nowy termin snooze
+            <input
+              v-model="snoozeDue[task.id]"
+              type="datetime-local"
+            >
           </label>
-          <button type="button" @click="action(task, 'snooze')">Odłóż</button>
-          <button type="button" @click="action(task, 'cancel')">Anuluj</button>
+          <button
+            type="button"
+            @click="action(task, 'snooze')"
+          >
+            Odłóż
+          </button>
+          <button
+            type="button"
+            @click="action(task, 'cancel')"
+          >
+            Anuluj
+          </button>
         </template>
+        <button
+          type="button"
+          @click="showHistory(task)"
+        >
+          Historia
+        </button>
+        <ol v-if="historyTask === task.id">
+          <li
+            v-for="(event, index) in history"
+            :key="task.id + '-' + index"
+          >
+            {{ labels[event.event_type] ?? event.event_type }} · {{ event.from_status ?? '—' }} → {{ event.to_status }}
+            · {{ event.due_at ? new Date(event.due_at).toLocaleString('pl-PL') : 'bez terminu' }}
+            · wersja {{ event.task_version }}
+            <span v-if="event.reason">· {{ event.reason }}</span>
+          </li>
+        </ol>
+      </li>
+    </ul>
+  </section>
+</template>
         <button type="button" @click="showHistory(task)">Historia</button>
         <ol v-if="historyTask === task.id">
           <li v-for="(event, index) in history" :key="task.id + '-' + index">
