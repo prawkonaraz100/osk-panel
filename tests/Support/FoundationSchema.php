@@ -126,6 +126,7 @@ final class FoundationSchema
         'course_requirement_contexts',
         'training_requirement_rule_sets',
         'course_enrollment_lifecycle_events',
+        'organization_expenses',
         'course_enrollments',
         'students',
         'vehicle_location_assignments',
