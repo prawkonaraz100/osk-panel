@@ -2228,6 +2228,15 @@ function startWeekTimelineMouseRange(event: MouseEvent, dayKey: string, slot: HT
   startWeekTimelineRangeAtSlot(event, dayKey, slot, -1)
 }
 
+function startWeekTimelineRangeFromPoint(event: MouseEvent | PointerEvent, dayKey: string): void {
+  const target = event.target instanceof Element
+    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
+  const canvas = event.currentTarget
+  if (!(canvas instanceof HTMLElement) || !target || !canvas.contains(target)) return
+  startWeekTimelineRangeAtSlot(event, dayKey, target, event instanceof PointerEvent ? event.pointerId : -1)
+}
+
 function cancelWeekTimelineRange(): void {
   weekTimelineRangeAnchor.value = null
 }
@@ -3716,6 +3725,8 @@ function handleError(caught: unknown): void {
                 :style="{ height: day.canvasHeight + 'px' }"
                 @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
+                @pointerdown.capture="startWeekTimelineRangeFromPoint($event, day.key)"
+                @mousedown.capture="startWeekTimelineRangeFromPoint($event, day.key)"
               >
                 <div
                   v-for="tick in day.timeline.ticks"
@@ -3732,8 +3743,6 @@ function handleError(caught: unknown): void {
                     :disabled="tick.ambiguous"
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
-                    @pointerdown.stop="startWeekTimelineRange($event, day.key, $event.currentTarget as HTMLButtonElement)"
-                    @mousedown.stop="startWeekTimelineMouseRange($event, day.key, $event.currentTarget as HTMLButtonElement)"
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
@@ -4797,7 +4806,6 @@ function handleError(caught: unknown): void {
                 :aria-label="`Instruktor ${person.first_name} ${person.last_name}, ${person.workload.total} jazd, ${formatResourceWorkloadMinutes(person.workload.minutes)}`"
                 @dragenter.capture.prevent="allowLessonDrop"
                 @dragover.capture.prevent="allowLessonDrop"
-                @drop.capture="dropWeeklyDispatchResourceAtPosition($event, person.id, 'instructor')"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -4995,7 +5003,6 @@ function handleError(caught: unknown): void {
                 :aria-label="`Pojazd ${vehicle.make} ${vehicle.model}, ${vehicle.registration_number}, ${vehicle.workload.total} jazd, ${formatResourceWorkloadMinutes(vehicle.workload.minutes)}`"
                 @dragenter.capture.prevent="allowLessonDrop"
                 @dragover.capture.prevent="allowLessonDrop"
-                @drop.capture="dropWeeklyDispatchResourceAtPosition($event, vehicle.id, 'vehicle')"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
