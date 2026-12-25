@@ -187,7 +187,7 @@ async function previewSeries(): Promise<void> {
 
 async function submit(): Promise<void> {
   if (busy.value || !courseId.value || !instructorId.value) return
-  if (previewSignature.value !== currentSignature() || previewRows.value.length !== weeks.value) {
+  if (previewSignature.value !== currentSignature() || previewRows.value.length !== occurrenceDates.value.length) {
     error.value = 'Najpierw sprawdź wszystkie terminy serii.'
     return
   }
