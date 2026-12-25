@@ -1393,6 +1393,7 @@ test('A07 keeps requirement context and cancel-restore retries isolated to the s
   await rowA.getByRole('button', { name: 'Anuluj', exact: true }).click()
   const cancelled = await cancelResponse
   expect(cancelled.status()).toBe(200)
+  expect(cancelled.request().headers()['if-match']).toBe('"v2"')
   expect(await cancelled.json()).toMatchObject({ id: courseAData.id, version: 3 })
   await expect(rowA.getByRole('button', { name: 'Przywróć', exact: true })).toBeVisible()
 
@@ -1400,6 +1401,7 @@ test('A07 keeps requirement context and cancel-restore retries isolated to the s
   await rowA.getByRole('button', { name: 'Przywróć', exact: true }).click()
   const restored = await restoreResponse
   expect(restored.status()).toBe(200)
+  expect(restored.request().headers()['if-match']).toBe('"v3"')
   expect(await restored.json()).toMatchObject({ id: courseAData.id, version: 4, cancelled_at: null })
 
   const coursesResponse = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments', { headers: { Accept: 'application/json' } })

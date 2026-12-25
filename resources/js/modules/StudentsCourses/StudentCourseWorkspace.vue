@@ -763,10 +763,13 @@ async function mutateCourse(course: Course, path: string, body: Record<string, u
   saving.value = true
   error.value = ''
   try {
+    // The selected-course context can advance the aggregate version independently
+    // of the course row object captured by the list. Re-read before lifecycle writes.
+    const latest = await api<Course>(`/api/v1/course-enrollments/${course.id}`)
     await api<Course>(path, {
       method: 'POST',
       idempotent: true,
-      headers: { 'If-Match': `"v${course.version}"` },
+      headers: { 'If-Match': `"v${latest.data.version}"` },
       body: JSON.stringify(body),
     })
     notice.value = message
