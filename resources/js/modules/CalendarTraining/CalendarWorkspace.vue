@@ -2154,6 +2154,7 @@ function weekTimelineSlotAtPoint(
   clientY: number,
   dayKey: string,
   eventTarget: EventTarget | null = null,
+  preferEventTarget = false,
 ): HTMLButtonElement | null {
   const day = Array.from(document.querySelectorAll<HTMLElement>('.week-timeline-day'))
     .find((candidate) => candidate.dataset.dayKey === dayKey)
@@ -2167,13 +2168,20 @@ function weekTimelineSlotAtPoint(
   // Prefer it to geometric reconstruction, which is ambiguous because timeline
   // row separators have zero height while their slot buttons extend 30px below.
   const physicalTarget = document.elementFromPoint(clientX, clientY)
-  // The physical release point, not a possibly captured/retargeted event target,
-  // decides whether the operator released over an event card or a free slot.
-  if (physicalTarget instanceof Element && physicalTarget.closest('.day-timeline-event')) return null
-
+  // On pointerdown the dispatched target is the element that actually
+  // received the press. A transparent event-layer boundary can make the
+  // independent elementFromPoint hit-test report an adjacent event card.
+  // On release, prefer the physical hit-test so a drag ending over an event
+  // card is rejected even if the original target was retargeted.
   const eventElement = eventTarget instanceof Element ? eventTarget : null
   const eventSlot = eventElement?.closest<HTMLButtonElement>('.day-timeline-slot')
-  if (eventSlot && day.contains(eventSlot) && !eventSlot.disabled) {
+  if (preferEventTarget && eventSlot && day.contains(eventSlot) && !eventSlot.disabled) {
+    const rect = eventSlot.getBoundingClientRect()
+    if (clientX >= rect.left && clientX <= rect.right
+      && clientY >= rect.top && clientY <= rect.bottom) return eventSlot
+  }
+  if (physicalTarget instanceof Element && physicalTarget.closest('.day-timeline-event')) return null
+  if (!preferEventTarget && eventSlot && day.contains(eventSlot) && !eventSlot.disabled) {
     const rect = eventSlot.getBoundingClientRect()
     if (clientX >= rect.left && clientX <= rect.right
       && clientY >= rect.top && clientY <= rect.bottom) return eventSlot
@@ -2219,7 +2227,10 @@ function startWeekTimelineRangeAtSlot(
 function startWeekTimelineRangeFromPoint(event: MouseEvent | PointerEvent, dayKey: string): void {
   const canvas = event.currentTarget
   if (!(canvas instanceof HTMLElement)) return
-  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target)
+  // The capture-phase pointerdown/mousedown target is the actual element
+  // that received the press. Do not let an overlapping transparent event layer
+  // veto that slot based on a second, independent hit-test.
+  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
   if (!target || !canvas.contains(target)) return
   startWeekTimelineRangeAtSlot(event, dayKey, target, event instanceof PointerEvent ? event.pointerId : -1)
 }
@@ -2267,7 +2278,7 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   // Resolve the release coordinate for mouse, touch and pen alike. Event
   // targets are not a reliable destination after pointer capture or overlay hit-testing.
   const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target)
-   if (!target || target.disabled) return
+  if (!target || target.disabled) return
   const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
   const endTime = target.dataset.time
   if (!Number.isFinite(endElapsedMinutes) || !endTime || endElapsedMinutes === anchor.elapsedMinutes) return
