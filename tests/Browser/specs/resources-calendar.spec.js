@@ -4663,7 +4663,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     await expect(day).toHaveCount(1)
     await expect(start).toBeVisible()
     await expect(end).toBeVisible()
-    await expect.poll(() => day.evaluate(dayElement => {
+    await expect.poll(() => day.evaluate((dayElement, range) => {
       const startSlot = Array.from(dayElement.querySelectorAll('.day-timeline-slot')).find(slot => slot.dataset.time === range.from)
       const endSlot = Array.from(dayElement.querySelectorAll('.day-timeline-slot')).find(slot => slot.dataset.time === range.to)
       return dayElement.isConnected && startSlot?.isConnected === true && endSlot?.isConnected === true
