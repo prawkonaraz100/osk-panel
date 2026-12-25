@@ -102,6 +102,17 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             ],
             (string) Str::uuid7(),
         );
+        $foreign = $this->fixture();
+        app(CalendarDrivingLessonService::class)->create(
+            $foreign['actor']['session_id'],
+            [
+                'course_enrollment_id' => $foreign['course']['id'],
+                'starts_at' => '2026-09-11T12:00:00+02:00',
+                'ends_at' => '2026-09-11T13:00:00+02:00',
+                'instructor_id' => $foreign['instructor']['id'],
+            ],
+            (string) Str::uuid7(),
+        );
         $beforeSessions = DB::table('training_sessions')->count();
         $beforeClaims = DB::table('calendar_resource_claims')->count();
 
@@ -1048,6 +1059,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             );
         }
     }
+
     public function test_weekly_dispatch_pdf_is_tenant_scoped_read_only_and_uses_organization_local_week_boundaries(): void
     {
         $fixture = $this->fixture();
