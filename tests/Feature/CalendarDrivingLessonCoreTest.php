@@ -1092,5 +1092,4 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             ->get('/api/v1/calendar/day-plan.pdf?week_start=2026-09-08')
             ->assertUnprocessable();
     }
-
 }
