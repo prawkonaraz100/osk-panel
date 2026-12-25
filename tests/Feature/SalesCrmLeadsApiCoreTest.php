@@ -2627,7 +2627,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ], (string) Str::uuid7());
             $this->fail('A stale task version must be rejected.');
         } catch (ResourceDomainException $exception) {
-            $this->assertSame(409, $exception->status);
+            $this->assertSame(409, $exception->httpStatus);
         }
         $completed = $service->mutateOfficeTask($actor['session_id'], $task['id'], [
             'action' => 'complete', 'expected_version' => 2,
