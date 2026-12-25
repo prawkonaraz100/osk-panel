@@ -684,7 +684,7 @@ final class SalesLeadService
         $canViewStudents = true;
         try {
             $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'students.view');
-        } catch (\\Illuminate\\Auth\\Access\\AuthorizationException) {
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
             $canViewStudents = false;
         }
         $organizationId = $actor['organization_id'];
