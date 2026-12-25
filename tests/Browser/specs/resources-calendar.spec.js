@@ -8645,6 +8645,62 @@ test('office previews and copies a vehicle week with an explicit skip for a conf
   expect(sourceTuesday.course_enrollment_id).toBe(sourceThursday.course_enrollment_id)
 })
 
+test('office previews and copies a complete OSK week with an explicit skip for a conflicting lesson', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-copy-whole-osk-week')
+  const sourceTuesday = await createLesson(page, { ...fixture, day: '2026-09-15' }, 'Cały OSK — wtorek', '10:00')
+  const sourceThursday = await createLesson(page, { ...fixture, day: '2026-09-17' }, 'Cały OSK — czwartek', '12:00')
+  await createLesson(page, { ...fixture, day: '2026-09-22' }, 'Zajęty termin docelowy', '10:00')
+
+  await page.getByTestId('open-calendar-weekly-dispatch-copy').click()
+  const panel = page.getByTestId('calendar-weekly-dispatch-copy')
+  await expect(panel.getByLabel('Poniedziałek tygodnia źródłowego')).toHaveValue('2026-09-14')
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await panel.getByRole('button', { name: 'Pobierz tydzień' }).click()
+  const sourceResponse = await loaded
+  expect(sourceResponse.status()).toBe(200)
+  const sourceUrl = new URL(sourceResponse.url())
+  expect(sourceUrl.searchParams.has('staff_id')).toBe(false)
+  expect(sourceUrl.searchParams.has('vehicle_id')).toBe(false)
+  expect(sourceUrl.searchParams.get('from')).toBe('2026-09-13T22:00:00.000Z')
+  expect(sourceUrl.searchParams.get('to')).toBe('2026-09-20T22:00:00.000Z')
+  await expect(panel).toContainText('Znaleziono 2 zaplanowanych jazd')
+  await expect(panel).toContainText('Cel: 2026-09-21 – 2026-09-27')
+
+  let bulkWrites = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-copy') bulkWrites++
+  })
+  await panel.getByRole('button', { name: 'Sprawdź cały tydzień' }).click()
+  await expect(panel).toContainText('Podgląd tygodnia przed zapisem')
+  await expect(panel).toContainText('Kursant: Maria Kalendarzowa')
+  await expect(panel).toContainText('Instruktor:')
+  await expect(panel).toContainText('Pojazd:')
+  await expect(panel).toContainText('Konflikt/blokada:')
+  await expect(panel.getByRole('button', { name: /Zapisz 1 jazd/ })).toBeDisabled()
+  expect(bulkWrites).toBe(0)
+
+  const skip = panel.getByLabel('Pomiń tę konfliktową jazdę')
+  await expect(skip).toHaveCount(1)
+  await skip.check()
+  const save = panel.getByRole('button', { name: 'Zapisz 1 jazd do następnego tygodnia' })
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(panel).toContainText('Zapisano 1 jazd. Pominięto jawnie: 1.')
+  expect(bulkWrites).toBe(1)
+
+  const targetWeek = await getJson(page, '/api/v1/calendar/events?from=2026-09-20T22:00:00.000Z&to=2026-09-27T22:00:00.000Z&event_type[]=driving_lesson')
+  const copied = targetWeek.filter(item => item.name === 'Cały OSK — czwartek')
+  expect(copied).toHaveLength(1)
+  expect(copied[0].course_enrollment_id).toBe(sourceThursday.course_enrollment_id)
+  expect(copied[0].instructor_id).toBe(fixture.instructor.id)
+  expect(copied[0].vehicle_id).toBe(fixture.vehicle.id)
+  expect(copied[0].status).toBe('planned')
+  expect(copied[0].version).toBe(1)
+  expect(targetWeek.filter(item => item.name === 'Cały OSK — wtorek')).toHaveLength(0)
+  expect(targetWeek.filter(item => item.name === 'Zajęty termin docelowy')).toHaveLength(1)
+  expect(sourceTuesday.course_enrollment_id).toBe(sourceThursday.course_enrollment_id)
+})
+
 test('office previews and copies an instructor month with an explicit skip for a conflicting lesson', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-copy-instructor-month')
   const sourceTuesday = await createLesson(page, { ...fixture, day: '2026-09-15' }, 'Miesiąc instruktora — wtorek', '10:00')
@@ -8929,6 +8985,7 @@ test('calendar bulk resource and copy panels close on Escape and restore their t
     ['open-calendar-instructor-week-copy', 'calendar-instructor-week-copy'],
     ['open-calendar-vehicle-week-copy', 'calendar-vehicle-week-copy'],
     ['open-calendar-vehicle-day-copy', 'calendar-vehicle-day-copy'],
+    ['open-calendar-weekly-dispatch-copy', 'calendar-weekly-dispatch-copy'],
   ]
 
   for (const [triggerId, panelId] of panels) {

@@ -2055,3 +2055,26 @@ weekly_timeline_range_draft:
   accessibility:
     single_click: preserves_existing_default_duration_create_form
     keyboard: existing_button_activation_remains_available
+
+weekly_dispatch_whole_osk_week_copy:
+  evidence: docs/614-calendar-weekly-dispatch-copy.md
+  entrypoint: calendar_workspace_weekly_dispatch_tools
+  source: existing_tenant_scoped_calendar_event_projection
+  action: copy_all_eligible_planned_practical_lessons_for_osk_week_to_next_week
+  selection:
+    source_week: monday_to_sunday_in_organization_iana_timezone
+    eligible: planned_training_sessions_with_active_course_and_assigned_instructor
+    maximum_lessons: 50
+    preserve: [student, course_enrollment, instructor, vehicle, location, meeting_place, weekday, local_clock, elapsed_duration]
+  preflight:
+    endpoint: existing_calendar_driving_lesson_preflight_per_lesson
+    conflicts: [student, instructor, vehicle, location, instructor_absence, required_documents]
+    conflict_decision: explicit_per_item_skip_required
+    mutation: none
+  save:
+    endpoint: existing_idempotent_calendar_driving_lessons_bulk_copy
+    atomic: true
+    revalidate_tenant_course_permissions_documents_and_resource_claims: true
+    source_week_mutation: none
+  authorization: existing_calendar_view_and_training_sessions_create_default_deny
+  acceptance: chromium_whole_osk_week_copy_osktime_conflict_skip_no_write_before_confirmation_atomic_existing_bulk_copy
