@@ -342,8 +342,29 @@ final class SalesLeadService
         $activityPage = min(max(1, $activityPage), max(1, (int) ceil($activityTotal / $activityPerPage)));
         $activity = $activityQuery->orderByDesc('occurred_at')->orderByDesc('id')->forPage($activityPage, $activityPerPage)->get();
 
+        $lead = $this->present($row);
+        $convertedCategoryId = null;
+        if ($row->converted_student_id !== null) {
+            $auditAfter = DB::table('audit_logs')
+                ->where('organization_id', $actor['organization_id'])
+                ->where('action', 'sales_lead.converted')
+                ->where('entity_type', 'sales_lead')
+                ->where('entity_id', $leadId)
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->value('after_redacted_json');
+            if (is_string($auditAfter)) {
+                $auditPayload = json_decode($auditAfter, true);
+                $candidateCategoryId = is_array($auditPayload)
+                    ? ($auditPayload['fields']['confirmed_category_id'] ?? null)
+                    : null;
+                $convertedCategoryId = is_string($candidateCategoryId) ? $candidateCategoryId : null;
+            }
+        }
+
         return [
-            ...$this->present($row),
+            ...$lead,
+            'converted_category_id' => $convertedCategoryId,
             'activity' => array_values($activity->map(static fn ($event): array => [
                 'id' => (string) $event->id, 'event_type' => (string) $event->event_type,
                 'from_status' => $event->from_status, 'to_status' => $event->to_status,
