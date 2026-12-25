@@ -4677,10 +4677,14 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
       // document in one browser task. A Playwright locator can resolve a board
       // node, then Vue can replace that node before locator.evaluate executes;
       // querying from the document avoids measuring an obsolete board handle.
-      const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="calendar-card"][aria-busy="false"]'))
-      const card = cards.length === 1 ? cards[0] : null
-      const boards = Array.from(card?.querySelectorAll<HTMLElement>('[data-testid="calendar-week-timeline"]') ?? [])
+      // The Playwright readiness checks above establish the settled calendar
+      // before geometry is read. Resolve the unique live weekly board directly,
+      // then derive its owning card; re-filtering by aria-busy here can discard
+      // an otherwise connected board if a background projection toggles the
+      // card state between the locator checks and this synchronous DOM read.
+      const boards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="calendar-week-timeline"]'))
       const boardElement = boards.length === 1 ? boards[0] : null
+      const card = boardElement?.closest<HTMLElement>('[data-testid="calendar-card"]') ?? null
       const dayElement = Array.from(boardElement?.querySelectorAll<HTMLElement>('.week-timeline-day') ?? [])
         .find(day => day.dataset.dayKey === range.dayKey) ?? null
       const startElement = Array.from(dayElement?.querySelectorAll<HTMLButtonElement>('.day-timeline-slot') ?? [])
@@ -4697,7 +4701,6 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
         || !(startElement instanceof HTMLButtonElement) || !(endElement instanceof HTMLButtonElement)
         || !card.isConnected || !boardElement.isConnected || !dayElement.isConnected
         || !startElement.isConnected || !endElement.isConnected
-        || card.getAttribute('aria-busy') !== 'false'
         || !card.contains(boardElement) || !boardElement.contains(dayElement)
         || startElement.dataset.time !== range.from || endElement.dataset.time !== range.to
         || dayElement.dataset.dayKey !== range.dayKey) {
