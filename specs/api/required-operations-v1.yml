@@ -526,6 +526,10 @@ operations:
     - { id: sales.lead_tasks.list, method: GET, path: '/sales/leads/{leadId}/tasks' }
     - { id: sales.lead_tasks.create, method: POST, path: '/sales/leads/{leadId}/tasks' }
     - { id: sales.lead_tasks.bulk_complete, method: POST, path: '/sales/lead-tasks/bulk-complete' }
+    - { id: salesOfficeTasksList, method: GET, path: /sales/office-tasks }
+    - { id: salesOfficeTasksCreate, method: POST, path: /sales/office-tasks }
+    - { id: salesOfficeTaskAction, method: POST, path: '/sales/office-tasks/{taskId}/actions' }
+    - { id: salesOfficeTaskHistory, method: GET, path: '/sales/office-tasks/{taskId}/history' }
     - { id: sales.leads.duplicate_candidates, method: GET, path: '/sales/leads/{leadId}/duplicate-candidates' }
 
   audit:
@@ -547,13 +551,13 @@ operations:
 coverage_status:
   stage3_contract_gate: PASS
   frozen_at: 2026-12-24
-  coverage_change_note: Intentional addition of calendar.free_windows.search; one new HTTP requirement row and one canonical operation.
+  coverage_change_note: Intentional addition of four in-app office task endpoints; four new HTTP requirement rows and four canonical operations.
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 322
-  unique_openapi_path_method_operations_required: 308
+  http_requirement_rows: 326
+  unique_openapi_path_method_operations_required: 312
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 303
+  direct_and_shared_http_requirements_with_operationId_mapping: 307
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true

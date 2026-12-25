@@ -2593,6 +2593,116 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_office_tasks_support_priority_snooze_complete_and_append_only_history_with_version_checks(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Biuro', 'last_name' => 'Follow-up', 'email' => 'office-follow-up@example.test',
+        ], (string) Str::uuid7());
+        $task = $service->createOfficeTask($actor['session_id'], [
+            'sales_lead_id' => $lead['id'],
+            'title' => 'Oddzwonić po ofercie',
+            'due_at' => CarbonImmutable::now('UTC')->addHour()->toISOString(),
+            'priority' => 3,
+            'assigned_membership_id' => $actor['membership_id'],
+        ], (string) Str::uuid7());
+        $this->assertSame(3, $task['priority']);
+        $this->assertSame(1, $task['version']);
+        $this->assertSame($task['id'], $service->officeTasks($actor['session_id'], 'all', 'mine', 1, 20)['data'][0]['id']);
+
+        $snoozedDue = CarbonImmutable::now('UTC')->addDays(2)->toISOString();
+        $snoozed = $service->mutateOfficeTask($actor['session_id'], $task['id'], [
+            'action' => 'snooze', 'expected_version' => 1, 'due_at' => $snoozedDue, 'reason' => 'Oczekiwanie na odpowiedź',
+        ], (string) Str::uuid7());
+        $this->assertSame('snoozed', $snoozed['status']);
+        $this->assertSame(2, $snoozed['version']);
+        $this->assertSame($snoozedDue, CarbonImmutable::parse($snoozed['due_at'])->toISOString());
+        try {
+            $service->mutateOfficeTask($actor['session_id'], $task['id'], [
+                'action' => 'complete', 'expected_version' => 1,
+            ], (string) Str::uuid7());
+            $this->fail('A stale task version must be rejected.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+        $completed = $service->mutateOfficeTask($actor['session_id'], $task['id'], [
+            'action' => 'complete', 'expected_version' => 2,
+        ], (string) Str::uuid7());
+        $this->assertSame('completed', $completed['status']);
+        $this->assertSame(3, $completed['version']);
+        $history = $service->officeTaskHistory($actor['session_id'], $task['id']);
+        $this->assertSame(['created', 'snoozed', 'completed'], array_column($history, 'event_type'));
+        $this->assertSame(3, count($history));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'sales_lead_task.snoozed', 'entity_id' => $task['id']]);
+        $this->assertSame('Oczekiwanie na odpowiedź', $history[1]['reason']);
+        $this->assertNotSame($history[1]['previous_due_at'], $history[1]['due_at']);
+        $this->assertDatabaseHas('sales_lead_task_history', [
+            'task_id' => $task['id'], 'event_type' => 'snoozed', 'task_version' => 2,
+        ]);
+        try {
+            DB::table('sales_lead_task_history')->where('task_id', $task['id'])->update(['reason' => 'tampering']);
+            $this->fail('Lifecycle history must reject UPDATE.');
+        } catch (QueryException) {
+            $this->assertDatabaseMissing('sales_lead_task_history', [
+                'task_id' => $task['id'], 'reason' => 'tampering',
+            ]);
+        }
+
+        $cancelTask = $service->createOfficeTask($actor['session_id'], [
+            'sales_lead_id' => $lead['id'], 'title' => 'Osobne anulowanie',
+            'due_at' => CarbonImmutable::now('UTC')->addHour()->toISOString(),
+            'assigned_membership_id' => null, 'priority' => 1,
+        ], (string) Str::uuid7());
+        $cancelled = $service->mutateOfficeTask($actor['session_id'], $cancelTask['id'], [
+            'action' => 'cancel', 'expected_version' => 1,
+        ], (string) Str::uuid7());
+        $this->assertSame('cancelled', $cancelled['status']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'sales_lead_task.cancelled', 'entity_id' => $cancelTask['id']]);
+        $this->assertSame(['created', 'cancelled'], array_column(
+            $service->officeTaskHistory($actor['session_id'], $cancelTask['id']),
+            'event_type',
+        ));
+
+        $studentId = (string) Str::uuid7();
+        DB::table('students')->insert([
+            'id' => $studentId, 'organization_id' => $actor['organization_id'],
+            'first_name' => 'Kursant', 'last_name' => 'Chroniony',
+            'no_pesel_declared' => true, 'birth_date' => '1990-01-01',
+            'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $studentTask = $service->createOfficeTask($actor['session_id'], [
+            'student_id' => $studentId, 'title' => 'Poufne zadanie kursanta',
+            'due_at' => CarbonImmutable::now('UTC')->addHour()->toISOString(),
+            'assigned_membership_id' => $actor['membership_id'],
+        ], (string) Str::uuid7());
+        DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'students.view')->delete();
+        DB::table('membership_permission_scopes')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'students.view')->delete();
+        $visibleTaskIds = array_column($service->officeTasks($actor['session_id'], 'all', 'team', 1, 20)['data'], 'id');
+        $this->assertNotContains($studentTask['id'], $visibleTaskIds);
+        try {
+            $service->officeTaskHistory($actor['session_id'], $studentTask['id']);
+            $this->fail('Student task history must require students.view.');
+        } catch (AuthorizationException) {
+            $this->assertTrue(true);
+        }
+        try {
+            $service->mutateOfficeTask($actor['session_id'], $studentTask['id'], [
+                'action' => 'complete', 'expected_version' => 1,
+            ], (string) Str::uuid7());
+            $this->fail('Student task actions must require students.view.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseHas('sales_lead_tasks', [
+                'id' => $studentTask['id'], 'status' => 'open', 'version' => 1,
+            ]);
+        }
+    }
+
     /** @return array<string, list<string>> */
     private function downstreamState(): array
     {

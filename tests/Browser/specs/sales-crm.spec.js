@@ -91,6 +91,65 @@ async function loginCrmOwner(page, owner) {
   await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeVisible()
 }
 
+test('office daily task workspace supports priority, snooze, history and completion in Chromium', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.context().clearCookies()
+  await loginCrmOwner(page, owner)
+  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const headers = { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() }
+  const membersResponse = await page.request.get('/api/v1/sales/members', { headers })
+  expect(membersResponse.status()).toBe(200)
+  const membersPayload = await membersResponse.json()
+  const members = membersPayload.data ?? membersPayload
+  expect(members.length).toBeGreaterThan(0)
+  const leadResponse = await page.request.post('/api/v1/sales/leads', {
+    headers,
+    data: { first_name: 'Biuro', last_name: 'Chromium Follow-up', email: 'office.chromium@example.test' },
+  })
+  expect(leadResponse.status()).toBe(201)
+  const lead = await leadResponse.json()
+  const due = '2030-05-10T10:00:00Z'
+  const createTask = await page.request.post('/api/v1/sales/office-tasks', {
+    headers: { ...headers, 'Idempotency-Key': randomUUID() },
+    data: {
+      sales_lead_id: lead.id,
+      title: 'Chromium: oddzwonić po ofercie',
+      due_at: due,
+      priority: 3,
+      assigned_membership_id: members[0].id,
+    },
+  })
+  expect(createTask.status()).toBe(201)
+  const task = await createTask.json()
+  expect(task.priority).toBe(3)
+  expect(task.version).toBe(1)
+  await page.reload()
+  const office = page.getByTestId('office-tasks-today')
+  await expect(office).toBeVisible()
+  await office.getByLabel('Termin').selectOption('all')
+  const row = office.getByTestId('office-task-' + task.id)
+  await expect(row).toContainText('Chromium: oddzwonić po ofercie')
+  await expect(row).toContainText('Priorytet: 3')
+  await row.getByRole('button', { name: 'Historia' }).click()
+  await expect(row).toContainText('Utworzono')
+  await row.getByLabel('Nowy termin snooze').fill('2030-05-12T12:00')
+  await row.getByRole('button', { name: 'Odłóż' }).click()
+  await expect(office).toContainText('Termin zadania odłożono.')
+  await row.getByRole('button', { name: 'Historia' }).click()
+  await expect(row).toContainText('Odłożono')
+  const snoozed = await page.request.get('/api/v1/sales/office-tasks/' + task.id + '/history', { headers })
+  expect(snoozed.status()).toBe(200)
+  const events = (await snoozed.json()).data
+  expect(events.map(event => event.event_type)).toEqual(['created', 'snoozed'])
+  expect(events[1].previous_due_at).not.toBe(events[1].due_at)
+  await row.getByRole('button', { name: 'Zakończ' }).click()
+  await expect(office.getByTestId('office-task-' + task.id)).toHaveCount(0)
+  const completed = await page.request.get('/api/v1/sales/office-tasks/' + task.id + '/history', { headers })
+  expect((await completed.json()).data.map(event => event.event_type)).toEqual(['created', 'snoozed', 'completed'])
+})
+
 test.describe('sales CRM default-deny and enquiry lifecycle', () => {
   test.describe.configure({ mode: 'serial' })
   const scenario = {}
@@ -102,6 +161,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
     await expect(page.getByRole('alert')).toContainText('Nie masz uprawnień')
     expect((await page.request.get('/api/v1/sales/leads')).status()).toBe(403)
     expect((await page.request.get('/api/v1/sales/report')).status()).toBe(403)
+    expect((await page.request.get('/api/v1/sales/office-tasks')).status()).toBe(403)
     expect((await page.request.get('/api/v1/sales/privacy-policy')).status()).toBe(403)
     expect((await page.request.get('/api/v1/sales/archived-leads')).status()).toBe(403)
     expect((await page.request.get('/api/v1/crm/communication-templates')).status()).toBe(404)

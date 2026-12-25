@@ -22,7 +22,7 @@ final class Stage5SalesCrmLeadsMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-sales-crm-leads-implementations.json';
 
-    private const REGISTRY_BLOB = '0605ae81e764cd53842d6932497cc810458c833c';
+    private const REGISTRY_BLOB = '50f506f9f793474517f6e34c5f2f35d788944757';
 
     private const AUTHORITY_FILE = 'specs/database/sales-crm-leads.yml';
 

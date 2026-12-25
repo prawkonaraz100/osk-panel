@@ -118,6 +118,10 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
         Route::post('/sales/leads/{leadId}/privacy-holds', [SalesLeadPrivacyController::class, 'addHold'])->whereUuid('leadId');
         Route::post('/sales/leads/{leadId}/privacy-holds/{holdId}/release', [SalesLeadPrivacyController::class, 'releaseHold'])->whereUuid('leadId')->whereUuid('holdId');
         Route::post('/sales/leads/{leadId}/anonymize', [SalesLeadPrivacyController::class, 'anonymize'])->whereUuid('leadId');
+        Route::get('/sales/office-tasks', [SalesLeadController::class, 'officeTasksIndex']);
+        Route::post('/sales/office-tasks', [SalesLeadController::class, 'officeTasksStore']);
+        Route::post('/sales/office-tasks/{taskId}/actions', [SalesLeadController::class, 'officeTaskAction'])->whereUuid('taskId');
+        Route::get('/sales/office-tasks/{taskId}/history', [SalesLeadController::class, 'officeTaskHistory'])->whereUuid('taskId');
         Route::get('/sales/report', [SalesLeadController::class, 'report']);
         Route::get('/sales/student-attention-queue', [SalesStudentAttentionQueueController::class, 'index']);
         Route::get('/sales/segments', [SalesCrmSegmentsController::class, 'index']);

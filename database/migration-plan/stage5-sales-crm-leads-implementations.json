@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "plan_git_blob": "f7f08877c2509d131f4d810c6b5e3a7c904a4283",
-  "helper_git_blob": "937a65319cc07a17a48c81401c6776ba2fbe9fb4",
+  "helper_git_blob": "59805c853412a39d78f74055559730c4d2c65705",
   "stage5_root": "database/migrations/stage5/sales-crm-leads",
   "implemented_steps": [
     {

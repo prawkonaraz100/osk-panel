@@ -337,6 +337,82 @@ final class SalesLeadController
         return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
     }
 
+    public function officeTasksIndex(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'period' => ['sometimes', 'in:overdue,today,upcoming,all'],
+            'scope' => ['sometimes', 'in:team,mine,unassigned'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+        $data = $this->leads->officeTasks(
+            $this->sessionId($request), $input['period'] ?? 'all', $input['scope'] ?? 'team',
+            (int) ($input['page'] ?? 1), (int) ($input['per_page'] ?? 20),
+        );
+
+        return response()->json($data)->header('Cache-Control', 'no-store');
+    }
+
+    public function officeTasksStore(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'sales_lead_id' => ['nullable', 'uuid', 'required_without:student_id'],
+            'student_id' => ['nullable', 'uuid', 'required_without:sales_lead_id'],
+            'title' => ['required', 'string', 'min:1', 'max:160'],
+            'due_at' => ['required', 'date'],
+            'priority' => ['sometimes', 'integer', 'between:1,3'],
+            'assigned_membership_id' => ['nullable', 'uuid'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $input = $this->normalizeOrganizationDateTimes($input, $organizationId, ['due_at']);
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
+        $result = $this->idempotency->execute(
+            $organizationId, 'sales_lead_tasks.create', $this->idempotencyKey($request), $input,
+            function () use ($sessionId, $input, $request): array {
+                $body = $this->leads->createOfficeTask($sessionId, $input, $this->requestId($request));
+
+                return ['status' => 201, 'resource_type' => 'sales_lead_task', 'resource_id' => (string) $body['id'], 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'], $result['status'])->header('ETag', $this->leads->etag($result['body']));
+    }
+
+    public function officeTaskAction(Request $request, string $taskId): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'action' => ['required', 'in:complete,snooze,cancel'],
+            'expected_version' => ['required', 'integer', 'min:1'],
+            'due_at' => ['required_if:action,snooze', 'nullable', 'date'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:240'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        if (($input['action'] ?? null) === 'snooze') {
+            $input = $this->normalizeOrganizationDateTimes($input, $organizationId, ['due_at']);
+        }
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
+        $result = $this->idempotency->execute(
+            $organizationId, 'sales_lead_tasks.'.$input['action'], $this->idempotencyKey($request),
+            ['task_id' => $taskId, ...$input],
+            function () use ($sessionId, $taskId, $input, $request): array {
+                $body = $this->leads->mutateOfficeTask($sessionId, $taskId, $input, $this->requestId($request));
+
+                return ['status' => 200, 'resource_type' => 'sales_lead_task', 'resource_id' => $taskId, 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
+    }
+
+    public function officeTaskHistory(Request $request, string $taskId): JsonResponse
+    {
+        return response()->json(['data' => $this->leads->officeTaskHistory($this->sessionId($request), $taskId)]);
+    }
+
     public function tasksIndex(Request $request, string $leadId): JsonResponse
     {
         return response()->json(['data' => $this->leads->listTasks($this->sessionId($request), $leadId)]);
@@ -353,6 +429,7 @@ final class SalesLeadController
             'title' => ['required', 'string', 'min:1', 'max:160'],
             'due_at' => ['required', 'date'],
             'assigned_membership_id' => ['required', 'uuid'],
+            'priority' => ['sometimes', 'integer', 'between:1,3'],
         ]);
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
