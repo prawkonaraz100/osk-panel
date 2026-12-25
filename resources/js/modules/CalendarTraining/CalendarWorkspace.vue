@@ -1712,6 +1712,11 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
   }
 }
 
+function weeklyPlanStart(): string {
+  const localDate = dateKeyInTimeZone(cursor.value, organizationTimezone.value)
+  return dateKey(startOfWeek(dateFromCalendarKey(localDate)))
+}
+
 function openDailyPlan(): void {
   if (loading.value) return
   dailyPlanDate.value = dateKey(cursor.value)
@@ -2896,6 +2901,14 @@ function handleError(caught: unknown): void {
         >
           Plan dnia do druku
         </button>
+        <a
+          class="button ghost"
+          data-testid="download-weekly-dispatch-pdf"
+          :href="`/api/v1/calendar/weekly-dispatch-plan.pdf?week_start=${encodeURIComponent(weeklyPlanStart())}`"
+          :download="`plan-tygodnia-${weeklyPlanStart()}.pdf`"
+        >
+          Plan tygodnia PDF
+        </a>
         <button
           class="button ghost"
           type="button"
