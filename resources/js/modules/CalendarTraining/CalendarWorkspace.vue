@@ -5025,18 +5025,23 @@ function handleError(caught: unknown): void {
                         >
                         <span>Wybierz do operacji zbiorczej</span>
                       </label>
-                      <button
-                        type="button"
+                      <article
                         class="weekly-dispatch-lesson"
-                        :aria-label="eventAccessibleLabel(item)"
+                        :data-lesson-id="item.source_id"
                         :draggable="isFormalLesson(item) && item.status === 'planned'"
                         @dragstart="startLessonDrag($event, item)"
                         @dragend="finishLessonDrag($event)"
-                        @click="openLesson(item)"
                       >
-                        <strong>{{ eventMeta(item) }}</strong>
-                        <span>{{ eventLabel(item) }}</span>
-                      </button>
+                        <button
+                          type="button"
+                          class="weekly-dispatch-lesson-open"
+                          :aria-label="eventAccessibleLabel(item)"
+                          @click="openLesson(item)"
+                        >
+                          <strong>{{ eventMeta(item) }}</strong>
+                          <span>{{ eventLabel(item) }}</span>
+                        </button>
+                      </article>
                       <button
                         v-if="item.status === 'planned'"
                         type="button"
@@ -5216,18 +5221,23 @@ function handleError(caught: unknown): void {
                         >
                         <span>Wybierz do operacji zbiorczej</span>
                       </label>
-                      <button
-                        type="button"
+                      <article
                         class="weekly-dispatch-lesson"
-                        :aria-label="eventAccessibleLabel(item)"
+                        :data-lesson-id="item.source_id"
                         :draggable="isFormalLesson(item) && item.status === 'planned'"
                         @dragstart="startLessonDrag($event, item)"
                         @dragend="finishLessonDrag($event)"
-                        @click="openLesson(item)"
                       >
-                        <strong>{{ eventMeta(item) }}</strong>
-                        <span>{{ eventLabel(item) }}</span>
-                      </button>
+                        <button
+                          type="button"
+                          class="weekly-dispatch-lesson-open"
+                          :aria-label="eventAccessibleLabel(item)"
+                          @click="openLesson(item)"
+                        >
+                          <strong>{{ eventMeta(item) }}</strong>
+                          <span>{{ eventLabel(item) }}</span>
+                        </button>
+                      </article>
                       <button
                         v-if="item.status === 'planned'"
                         type="button"
@@ -7431,6 +7441,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-day p { margin:8px 0; color:#64748b; font-size:11px; }
 .weekly-dispatch-lesson { display:grid; gap:3px; width:100%; margin:4px 0; padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; text-align:left; font:inherit; font-size:11px; cursor:pointer; }
 .weekly-dispatch-lesson[draggable='true'] { -webkit-user-drag: element; user-select: none; }
+.weekly-dispatch-lesson-open { display:grid; gap:3px; width:100%; padding:0; border:0; background:transparent; color:inherit; text-align:left; font:inherit; cursor:pointer; }
 .weekly-dispatch-lesson span { overflow-wrap:anywhere; }
 .weekly-dispatch-quick-create { min-height:36px; width:100%; margin-top:5px; padding:6px 8px; border:1px dashed #b78d19; border-radius:7px; background:#fffdf5; color:#6c550b; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
 .weekly-dispatch-quick-create:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
