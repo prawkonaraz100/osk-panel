@@ -62,10 +62,9 @@ async function seedExamCourse(page, email) {
     },
     encoding: 'utf8',
   })
-  // Laravel's CLI bootstrap may emit styled informational output before the
-  // fixture's machine-readable record. Parse the final protocol line only.
-  const payload = output.trim().split(/\r?\n/).at(-1)
-  const fixture = JSON.parse(payload)
+  // The PHP fixture owns the subprocess protocol: stdout is exactly one
+  // JSON document; framework diagnostics are redirected to stderr.
+  const fixture = JSON.parse(output)
   expect(fixture).toMatchObject({
     student_id: expect.any(String),
     course_id: expect.any(String),
