@@ -19,6 +19,34 @@ const date = ref('')
 const time = ref('10:00')
 const duration = ref(60)
 const weeks = ref(4)
+const weekdays = ref<number[]>([])
+const weekdaysTouched = ref(false)
+const weekdayOptions = [
+  { value: 1, label: 'Pon' },
+  { value: 2, label: 'Wt' },
+  { value: 3, label: 'Śr' },
+  { value: 4, label: 'Czw' },
+  { value: 5, label: 'Pt' },
+  { value: 6, label: 'Sob' },
+  { value: 7, label: 'Niedz' },
+]
+const occurrenceDates = computed(() => {
+  if (!date.value || weekdays.value.length === 0) return []
+  const [year, month, day] = date.value.split('-').map(Number)
+  const first = new Date(Date.UTC(year, month - 1, day))
+  const firstWeekday = first.getUTCDay() || 7
+  const monday = new Date(Date.UTC(year, month - 1, day - firstWeekday + 1))
+  const selected = [...weekdays.value].sort((a, b) => a - b)
+  const dates: string[] = []
+  for (let week = 0; week < weeks.value; week++) {
+    for (const weekday of selected) {
+      const occurrence = new Date(monday.getTime() + (week * 7 + weekday - 1) * 86_400_000)
+      const localDate = [occurrence.getUTCFullYear(), String(occurrence.getUTCMonth() + 1).padStart(2, '0'), String(occurrence.getUTCDate()).padStart(2, '0')].join('-')
+      if (localDate >= date.value) dates.push(localDate)
+    }
+  }
+  return dates
+})
 const instructorId = ref('')
 const vehicleId = ref('')
 const locationId = ref('')
@@ -35,6 +63,9 @@ const activeCourses = computed(() => courses.value.filter(course => !course.canc
 watch(() => props.organizationTimezone, timezone => {
   date.value = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(new Date())
 }, { immediate: true })
+watch(date, value => {
+  if (!weekdaysTouched.value && value) weekdays.value = [new Date(value + 'T00:00:00Z').getUTCDay() || 7]
+})
 
 function reset(): void {
   studentId.value = ''
@@ -43,6 +74,8 @@ function reset(): void {
   time.value = '10:00'
   duration.value = 60
   weeks.value = 4
+  weekdaysTouched.value = false
+  weekdays.value = date.value ? [new Date(date.value + 'T00:00:00Z').getUTCDay() || 7] : []
   instructorId.value = ''
   vehicleId.value = ''
   locationId.value = ''
@@ -87,9 +120,9 @@ function localEnd(): string | null {
     + 'T' + String(end.getUTCHours()).padStart(2, '0') + ':' + String(end.getUTCMinutes()).padStart(2, '0')
 }
 function currentSignature(): string {
-  return JSON.stringify([studentId.value, courseId.value, date.value, time.value, duration.value, weeks.value, instructorId.value, vehicleId.value, locationId.value])
+  return JSON.stringify([studentId.value, courseId.value, date.value, time.value, duration.value, weeks.value, [...weekdays.value].sort((a, b) => a - b), instructorId.value, vehicleId.value, locationId.value])
 }
-watch([studentId, courseId, date, time, duration, weeks, instructorId, vehicleId, locationId], () => {
+watch([studentId, courseId, date, time, duration, weeks, weekdays, instructorId, vehicleId, locationId], () => {
   previewRows.value = []
   previewSignature.value = ''
 })
@@ -111,17 +144,15 @@ async function previewSeries(): Promise<void> {
   previewRows.value = []
   previewSignature.value = ''
   if (!localEndForDate(date.value) || duration.value < 15 || duration.value > 240
-    || !Number.isInteger(duration.value) || weeks.value < 2 || weeks.value > 12 || !Number.isInteger(weeks.value)) {
+    || !Number.isInteger(duration.value) || weeks.value < 2 || weeks.value > 12 || !Number.isInteger(weeks.value)
+    || weekdays.value.length === 0 || !weekdays.value.includes(new Date(date.value + 'T00:00:00Z').getUTCDay() || 7)) {
     error.value = 'Sprawdź datę, godzinę, długość 15–240 minut i liczbę 2–12 tygodni.'
     return
   }
   previewBusy.value = true
   const rows: SeriesPreflightRow[] = []
   try {
-    for (let week = 0; week < weeks.value; week++) {
-      const [year, month, day] = date.value.split('-').map(Number)
-      const occurrence = new Date(Date.UTC(year, month - 1, day + week * 7))
-      const occurrenceDate = [occurrence.getUTCFullYear(), String(occurrence.getUTCMonth() + 1).padStart(2, '0'), String(occurrence.getUTCDate()).padStart(2, '0')].join('-')
+    for (const occurrenceDate of occurrenceDates.value) {
       const endCivil = localEndForDate(occurrenceDate)
       const startsAt = zonedInstant(occurrenceDate + 'T' + time.value, props.organizationTimezone)
       const endsAt = endCivil ? zonedInstant(endCivil, props.organizationTimezone) : null
@@ -170,7 +201,8 @@ async function submit(): Promise<void> {
   const endCivil = localEnd()
   const endsAt = endCivil ? zonedInstant(endCivil, props.organizationTimezone) : null
   if (!startsAt || !endsAt || duration.value < 15 || duration.value > 240
-    || !Number.isInteger(duration.value) || weeks.value < 2 || weeks.value > 12 || !Number.isInteger(weeks.value)) {
+    || !Number.isInteger(duration.value) || weeks.value < 2 || weeks.value > 12 || !Number.isInteger(weeks.value)
+    || weekdays.value.length === 0 || !weekdays.value.includes(new Date(date.value + 'T00:00:00Z').getUTCDay() || 7)) {
     error.value = 'Sprawdź datę, godzinę, długość 15–240 minut i liczbę 2–12 tygodni. Godzina nie może być niejednoznaczna ani nieistniejąca.'
     return
   }
@@ -184,6 +216,7 @@ async function submit(): Promise<void> {
         starts_at: startsAt,
         ends_at: endsAt,
         weeks: weeks.value,
+        weekdays: [...weekdays.value].sort((a, b) => a - b),
         instructor_id: instructorId.value,
         vehicle_id: vehicleId.value || null,
         location_id: locationId.value || null,
@@ -314,6 +347,24 @@ async function submit(): Promise<void> {
               :disabled="busy || previewBusy"
             >
           </label>
+          <fieldset class="weekday-picker" :disabled="busy || previewBusy">
+            <legend>Dni tygodnia (data pierwszej jazdy musi być zaznaczona)</legend>
+            <label v-for="option in weekdayOptions" :key="option.value">
+              <input
+                type="checkbox"
+                :value="option.value"
+                :checked="weekdays.includes(option.value)"
+                @change="event => {
+                  weekdaysTouched = true
+                  const checked = (event.target as HTMLInputElement).checked
+                  weekdays = checked
+                    ? [...weekdays, option.value].sort((a, b) => a - b)
+                    : weekdays.filter(day => day !== option.value)
+                }"
+              >
+              {{ option.label }}
+            </label>
+          </fieldset>
           <label>
             Godzina rozpoczęcia
             <input
@@ -401,7 +452,7 @@ async function submit(): Promise<void> {
             aria-live="polite"
           >
             <h3>
-              Kontrola terminów ({{ previewRows.filter(row => row.available && !row.blocked && !row.document_checks.blocked).length }}/{{ weeks }} dostępnych)
+              Kontrola terminów ({{ previewRows.filter(row => row.available && !row.blocked && !row.document_checks.blocked).length }}/{{ occurrenceDates.length }} dostępnych)
             </h3>
             <ul>
               <li
@@ -449,7 +500,7 @@ async function submit(): Promise<void> {
             <button
               class="button primary"
               type="submit"
-              :disabled="busy || previewBusy || loadingCourses || previewSignature !== currentSignature() || previewRows.length !== weeks || !previewRows.every(row => row.available && !row.blocked && !row.document_checks.blocked)"
+              :disabled="busy || previewBusy || loadingCourses || previewSignature !== currentSignature() || previewRows.length !== occurrenceDates.length || !previewRows.every(row => row.available && !row.blocked && !row.document_checks.blocked)"
             >
               {{ busy ? 'Zapisywanie…' : 'Utwórz całą serię' }}
             </button>
@@ -467,6 +518,9 @@ async function submit(): Promise<void> {
 .series-dialog header, .series-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .series-dialog form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .series-dialog label { display: grid; gap: 5px; }
+.weekday-picker { display: flex; flex-wrap: wrap; gap: 10px; border: 1px solid #ccd3da; border-radius: 8px; padding: 10px; }
+.weekday-picker label { display: flex; align-items: center; gap: 5px; }
+.weekday-picker input { width: auto; }
 .series-dialog input, .series-dialog select { min-width: 0; width: 100%; }
 .series-dialog form > p, .series-dialog form > section, .series-dialog footer { grid-column: 1 / -1; }
 @media (max-width: 560px) { .series-dialog form { grid-template-columns: 1fr; } }
