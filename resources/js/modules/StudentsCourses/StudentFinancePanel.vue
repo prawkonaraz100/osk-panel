@@ -20,6 +20,7 @@ type Charge = {
   paid_amount: Money
   remaining_amount: Money
   status: 'open' | 'partially_paid' | 'paid' | 'cancelled'
+  due_state: 'no_due_date' | 'upcoming' | 'due_today' | 'overdue' | 'settled' | 'cancelled'
   due_at: string | null
   cancelled_at: string | null
   created_at: string
@@ -38,10 +39,22 @@ type Payment = {
   created_at: string
 }
 
+type CourseFinanceSummary = {
+  course_enrollment_id: string | null
+  total_charged: Money
+  total_paid: Money
+  balance: Money
+  overdue: Money
+  open_charges: number
+  overdue_charges: number
+}
+
 type FinanceSummary = {
   total_charged: Money
   total_paid: Money
   balance: Money
+  overdue: Money
+  by_course: CourseFinanceSummary[]
 }
 
 const props = defineProps<{
@@ -60,6 +73,8 @@ const summary = ref<FinanceSummary>({
   total_charged: { amount_minor: 0, currency: 'PLN' },
   total_paid: { amount_minor: 0, currency: 'PLN' },
   balance: { amount_minor: 0, currency: 'PLN' },
+  overdue: { amount_minor: 0, currency: 'PLN' },
+  by_course: [],
 })
 const drawer = ref<'charge' | 'payment' | 'history' | 'installments' | null>(null)
 
@@ -341,6 +356,17 @@ function statusLabel(status: Charge['status']): string {
   }[status]
 }
 
+function dueStateLabel(state: Charge['due_state']): string {
+  return {
+    no_due_date: 'Bez terminu',
+    upcoming: 'W terminie',
+    due_today: 'Termin dziś',
+    overdue: 'Zaległa',
+    settled: 'Opłacona',
+    cancelled: 'Anulowana',
+  }[state]
+}
+
 function paymentMethodLabel(method: string | null): string {
   return {
     cash: 'Gotówka',
@@ -473,7 +499,7 @@ function handleError(caught: unknown): void {
     <template v-else>
       <div class="finance-summary-grid">
         <div>
-          <span>Do zapłaty</span>
+          <span>Należności</span>
           <strong>{{ money(summary.total_charged) }}</strong>
         </div>
         <div>
@@ -484,6 +510,32 @@ function handleError(caught: unknown): void {
           <span>Pozostało</span>
           <strong>{{ money(summary.balance) }}</strong>
         </div>
+      </div>
+
+      <div v-if="summary.overdue.amount_minor > 0" class="notice error" data-testid="finance-overdue-summary">
+        Zaległości kursanta: <strong>{{ money(summary.overdue) }}</strong>.
+        Sprawdź terminy i status poszczególnych rat.
+      </div>
+
+      <div v-if="summary.by_course.length > 0" class="finance-table-wrap" data-testid="finance-course-summary">
+        <table class="finance-table">
+          <thead>
+            <tr>
+              <th>Rozliczenie kursu</th><th>Należności</th><th>Wpłacono</th>
+              <th>Pozostało</th><th>Zaległości</th><th>Otwarte raty</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="courseSummary in summary.by_course" :key="courseSummary.course_enrollment_id ?? 'unassigned'">
+              <td>{{ courseLabel(courseSummary.course_enrollment_id) }}</td>
+              <td>{{ money(courseSummary.total_charged) }}</td>
+              <td>{{ money(courseSummary.total_paid) }}</td>
+              <td><strong>{{ money(courseSummary.balance) }}</strong></td>
+              <td>{{ money(courseSummary.overdue) }}</td>
+              <td>{{ courseSummary.open_charges }} · {{ courseSummary.overdue_charges }} zaległe</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <div
@@ -525,7 +577,13 @@ function handleError(caught: unknown): void {
               <td><strong>{{ money(charge.remaining_amount) }}</strong></td>
               <td>{{ paymentsForCharge(charge.id) }} · {{ money(charge.paid_amount) }}</td>
               <td>{{ formatDate(charge.created_at) }}</td>
-              <td>{{ charge.due_at ?? '—' }}</td>
+              <td>
+                {{ charge.due_at ?? '—' }}
+                <small v-if="charge.due_state === 'overdue' || charge.due_state === 'due_today'"
+                  class="table-subline" :class="{ 'text-danger': charge.due_state === 'overdue' }">
+                  {{ dueStateLabel(charge.due_state) }}
+                </small>
+              </td>
               <td>
                 <span
                   class="status-pill"
