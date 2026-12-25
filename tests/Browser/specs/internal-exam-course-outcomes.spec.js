@@ -161,8 +161,7 @@ test('Chromium records theory and practical exam outcomes, retries, course block
     if (url.pathname.startsWith('/api/v1/pkk') || /pwpw/i.test(url.hostname)) providerCalls.push(url.pathname)
   })
 
-  // Exam management is default-deny before the isolated fixture grants its
-  // exact organization permissions.
+  // The isolated fixture has now granted the exact organization permissions.
   const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   await page.goto('/egzamin-wewnetrzny/panel')
   await expect(page.getByRole('heading', { name: 'Zarządzaj egzaminami' })).toBeVisible()
