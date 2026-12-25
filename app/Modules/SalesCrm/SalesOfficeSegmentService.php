@@ -67,21 +67,26 @@ final class SalesOfficeSegmentService
             ->when(isset($filters['stage']), fn ($q) => $q->where('c.training_stage', $filters['stage']));
 
         if (isset($filters['overdue'])) {
-            $balance = DB::table('student_charges as ch')
-                ->leftJoin('student_payments as p', function ($join): void {
-                    $join->on('p.organization_id', '=', 'ch.organization_id')
-                        ->on('p.charge_id', '=', 'ch.id')
-                        ->whereNull('p.reversed_at');
-                })
+            // Test each overdue charge against its own non-reversed payments.
+            // Joining all charges to all payments before aggregating multiplies
+            // charge amounts when a student has multiple charges and payments.
+            $hasOverdueBalance = DB::table('student_charges as ch')
                 ->whereColumn('ch.organization_id', 's.organization_id')
                 ->whereColumn('ch.student_id', 's.id')
                 ->whereNull('ch.cancelled_at')
                 ->whereNotNull('ch.due_at')
                 ->where('ch.due_at', '<', now()->toIso8601String())
-                ->groupBy('ch.student_id')
-                ->selectRaw('COALESCE(SUM(ch.amount_minor),0) - COALESCE(SUM(p.amount_minor),0)');
-            $query->whereRaw('('.$balance->toSql().') '.($filters['overdue'] ? '>' : '<=').' 0');
-            $query->addBinding($balance->getBindings(), 'where');
+                ->whereRaw(
+                    'ch.amount_minor > COALESCE(('
+                    .DB::table('student_payments as p')
+                        ->whereColumn('p.organization_id', 'ch.organization_id')
+                        ->whereColumn('p.charge_id', 'ch.id')
+                        ->whereNull('p.reversed_at')
+                        ->selectRaw('SUM(p.amount_minor)')
+                        ->toSql()
+                    .'), 0)'
+                );
+            $query->whereExists($hasOverdueBalance);
         }
 
         if (isset($filters['no_progress'])) {
