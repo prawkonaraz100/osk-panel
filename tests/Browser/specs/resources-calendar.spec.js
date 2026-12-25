@@ -4651,13 +4651,32 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // the second call can scroll the first endpoint back out of the clipped
     // viewport, so the subsequent native mouse gesture starts outside the grid.
     await day.evaluate((dayElement, times) => {
+      const board = dayElement.closest<HTMLElement>('.week-timeline-board')
       const scrollport = dayElement.querySelector('.week-timeline-scroll')
       const startSlot = dayElement.querySelector(`.day-timeline-slot[data-time="${times.from}"]`)
       const endSlot = dayElement.querySelector(`.day-timeline-slot[data-time="${times.to}"]`)
-      if (!(scrollport instanceof HTMLElement)
+      if (!(board instanceof HTMLElement)
+        || !(scrollport instanceof HTMLElement)
         || !(startSlot instanceof HTMLElement)
         || !(endSlot instanceof HTMLElement)) {
-        throw new Error('Timeline range endpoints or scrollport are unavailable')
+        throw new Error('Timeline board, range endpoints or scrollport are unavailable')
+      }
+
+      // The seven-day board is its own horizontal scroll container. A day
+      // can exist in the DOM while being completely outside that viewport;
+      // vertical scrolling its inner timeline cannot make its slots hittable.
+      const boardRect = board.getBoundingClientRect()
+      const dayRect = dayElement.getBoundingClientRect()
+      const dayLeft = dayRect.left - boardRect.left + board.scrollLeft
+      const dayRight = dayLeft + dayRect.width
+      const horizontalMargin = 8
+      if (dayLeft < board.scrollLeft + horizontalMargin) {
+        board.scrollLeft = Math.max(0, dayLeft - horizontalMargin)
+      } else if (dayRight > board.scrollLeft + board.clientWidth - horizontalMargin) {
+        board.scrollLeft = Math.min(
+          board.scrollWidth - board.clientWidth,
+          dayRight - board.clientWidth + horizontalMargin,
+        )
       }
 
       const scrollRect = scrollport.getBoundingClientRect()
