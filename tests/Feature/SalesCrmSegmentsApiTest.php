@@ -179,6 +179,24 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('granted', true)->count());
     }
 
+    public function test_office_student_segments_are_default_deny_while_authorized_lead_projection_remains_available(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', ['organization']);
+        $session = ['auth_session_id' => $actor['session_id']];
+
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student')->assertForbidden();
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=lead')
+            ->assertOk()
+            ->assertJsonPath('subject_type', 'lead')
+            ->assertJsonPath('data', []);
+
+        $this->assertSame(0, DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->whereIn('permission_code', ['crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'])
+            ->where('granted', true)->count());
+    }
+
     public function test_team_saved_views_are_separate_and_require_explicit_view_and_manage_grants(): void
     {
         $owner = FoundationSchema::actorWithSalesCrm();
