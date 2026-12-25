@@ -4646,11 +4646,33 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
   const dragRange = async (from, to) => {
     const start = day.getByRole('button', { name: 'Dodaj wpis od ' + from })
     const end = day.getByRole('button', { name: 'Dodaj wpis od ' + to })
-    // Bring both endpoints into the scrollport before measuring. Scrolling
-    // only the destination can leave an early start slot above the visible
-    // timeline (the old 09:00→14:00 gesture began in the page header).
-    await start.scrollIntoViewIfNeeded()
-    await end.scrollIntoViewIfNeeded()
+    // Align the shared timeline scrollport once for the complete range.
+    // Calling scrollIntoViewIfNeeded() on each endpoint in sequence is unsafe:
+    // the second call can scroll the first endpoint back out of the clipped
+    // viewport, so the subsequent native mouse gesture starts outside the grid.
+    await day.evaluate((dayElement, times) => {
+      const scrollport = dayElement.querySelector('.week-timeline-scroll')
+      const startSlot = dayElement.querySelector(`.day-timeline-slot[data-time="${times.from}"]`)
+      const endSlot = dayElement.querySelector(`.day-timeline-slot[data-time="${times.to}"]`)
+      if (!(scrollport instanceof HTMLElement)
+        || !(startSlot instanceof HTMLElement)
+        || !(endSlot instanceof HTMLElement)) {
+        throw new Error('Timeline range endpoints or scrollport are unavailable')
+      }
+
+      const scrollRect = scrollport.getBoundingClientRect()
+      const startRect = startSlot.getBoundingClientRect()
+      const endRect = endSlot.getBoundingClientRect()
+      const rangeTop = Math.min(startRect.top, endRect.top) + scrollport.scrollTop - scrollRect.top
+      const rangeBottom = Math.max(startRect.bottom, endRect.bottom) + scrollport.scrollTop - scrollRect.top
+      const margin = 12
+      if (rangeBottom - rangeTop > scrollport.clientHeight - margin * 2) {
+        throw new Error('Timeline range does not fit in the visible scrollport')
+      }
+
+      const maxScrollTop = scrollport.scrollHeight - scrollport.clientHeight
+      scrollport.scrollTop = Math.max(0, Math.min(maxScrollTop, rangeTop - margin))
+    }, { from, to })
     const startBox = await start.boundingBox()
     const endBox = await end.boundingBox()
     if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
