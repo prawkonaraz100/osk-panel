@@ -4672,7 +4672,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // expect.poll() repeatedly querying a board while Vue updates its subtree:
     // the previous readiness poll could stay false even though the scoped
     // start/end locators were already attached and visible.
-    const { startPoint, endPoint } = await page.evaluate(range => {
+    const { startPoint: measuredStartPoint, endPoint: measuredEndPoint } = await page.evaluate(range => {
       // Resolve the complete active calendar subtree from the document in one
       // synchronous task. Locator.evaluate can retain a Vue transition node
       // between locator resolution and callback execution even after the
@@ -4750,13 +4750,35 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
         endPoint: { x: endBounds.left + endBounds.width / 2, y: endBounds.top + endBounds.height / 2 },
       }
     }, { from, to, dayKey: '2026-09-15' })
-    for (const [locator, point] of [[start, startPoint], [end, endPoint]]) {
-      const receivesPointer = await locator.evaluate((element, coordinates) => {
-        const hit = document.elementFromPoint(coordinates.x, coordinates.y)
-        return hit === element || (hit instanceof Element && element.contains(hit))
-      }, point)
-      expect(receivesPointer, 'range drag endpoints must be actual visible slot hit targets').toBe(true)
+    const resolveVisibleHitPoint = async (locator, measuredPoint, endpoint) => {
+      const point = await locator.evaluate((element, center) => {
+        const rect = element.getBoundingClientRect()
+        const candidates = [
+          center,
+          { x: center.x, y: rect.top + rect.height * 0.25 },
+          { x: center.x, y: rect.top + rect.height * 0.75 },
+          { x: rect.left + rect.width * 0.25, y: center.y },
+          { x: rect.left + rect.width * 0.75, y: center.y },
+          { x: rect.left + rect.width * 0.25, y: rect.top + rect.height * 0.25 },
+          { x: rect.left + rect.width * 0.75, y: rect.top + rect.height * 0.25 },
+          { x: rect.left + rect.width * 0.25, y: rect.top + rect.height * 0.75 },
+          { x: rect.left + rect.width * 0.75, y: rect.top + rect.height * 0.75 },
+        ]
+        return candidates.find(candidate => {
+          if (candidate.x < rect.left || candidate.x > rect.right
+            || candidate.y < rect.top || candidate.y > rect.bottom
+            || candidate.x < 0 || candidate.y < 0
+            || candidate.x >= window.innerWidth || candidate.y >= window.innerHeight) return false
+          const hit = document.elementFromPoint(candidate.x, candidate.y)
+          return hit === element || (hit instanceof Element && element.contains(hit))
+        }) ?? null
+      }, measuredPoint)
+      expect(point, endpoint + ' range endpoint must expose a real visible slot hit target')
+        .not.toBeNull()
+      return point
     }
+    const startPoint = await resolveVisibleHitPoint(start, measuredStartPoint, from)
+    const endPoint = await resolveVisibleHitPoint(end, measuredEndPoint, to)
     await page.mouse.move(startPoint.x, startPoint.y)
     await page.mouse.down()
     await page.mouse.move(endPoint.x, endPoint.y, { steps: 6 })
