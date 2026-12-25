@@ -3668,7 +3668,11 @@ test('team saved views are separate from personal views in the real CRM panel', 
   const saved = responseFor(page, '/api/v1/private-views/leads/team', 'PUT')
   await page.getByRole('button', { name: 'Zapisz jako nowy' }).click()
   expect((await saved).status()).toBe(200)
-  await expect(page.getByRole('option', { name: 'Chromium — wspólny widok' })).toBeVisible()
+  const teamViewSelect = page.getByRole('combobox', { name: 'Widok' })
+  await expect(teamViewSelect.locator('option', { hasText: 'Chromium — wspólny widok' })).toHaveCount(1)
+  await teamViewSelect.selectOption({ label: 'Chromium — wspólny widok' })
+  await expect(teamViewSelect).toHaveValue('0')
+  await expect(page.getByRole('button', { name: 'Zastosuj widok' })).toBeEnabled()
 
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
