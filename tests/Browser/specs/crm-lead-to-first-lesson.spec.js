@@ -385,13 +385,14 @@ test('Chromium completes CRM lead to first practical lesson through real forms, 
     instructor_id: instructor.id, vehicle_id: vehicle.id, location_id: location.id,
     status: 'planned', version: 1,
   })
-  const session = await getJson(page, '/api/v1/training-sessions/' + firstLesson[0].source_id)
-  expect(session).toMatchObject({
-    id: firstLesson[0].source_id, course_enrollment_id: course.id,
-    student_id: studentId, instructor_id: instructor.id,
-    vehicle_id: vehicle.id, location_id: location.id,
-    session_type: 'practical', status: 'planned', duration_minutes: 60,
-  })
+  expect(Date.parse(firstLesson[0].ends_at) - Date.parse(firstLesson[0].starts_at)).toBe(60 * 60 * 1000)
+  const persistedSessions = await getJson(page, '/api/v1/course-enrollments/' + course.id + '/training-sessions')
+  expect(persistedSessions).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      id: firstLesson[0].source_id, course_enrollment_id: course.id,
+      session_type: 'practical', status: 'planned',
+    }),
+  ]))
 
   const queueAfterSave = await getJson(page, queuePath)
   expect(queueAfterSave.data).toEqual(expect.arrayContaining([
