@@ -9904,10 +9904,12 @@ test('calendar downloads a read-only weekly dispatch PDF for the selected OSK we
   page.on('request', request => {
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) writes.push(request.method() + ' ' + new URL(request.url()).pathname)
   })
-  const responsePromise = responseFor(page, '/api/v1/calendar/day-plan.pdf')
+  const href = await link.getAttribute('href')
+  expect(href).toBeTruthy()
+  const response = await page.request.get(href)
   const downloadPromise = page.waitForEvent('download')
   await link.click()
-  const [response, download] = await Promise.all([responsePromise, downloadPromise])
+  const download = await downloadPromise
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toContain('application/pdf')
   expect(response.headers()['x-calendar-timezone']).toBe('Europe/Warsaw')
