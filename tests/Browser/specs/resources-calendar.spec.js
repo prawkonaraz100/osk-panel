@@ -285,23 +285,40 @@ async function dragLessonToTarget(source, targetDay) {
     // leave narrow lesson buttons before Chromium dispatches dragstart.
     const centerX = bounds.left + bounds.width / 2
     const centerY = bounds.top + bounds.height / 2
-    // Cross the native drag threshold with the smallest practical movement.
-    // Traversing the full card before leaving its source can trigger browser
-    // auto-scroll; the previously measured drop point then no longer describes
-    // the visible target and Chromium may deliver drop to an adjacent control.
-    const threshold = 20
-    const candidates = [
-      { start: [centerX - threshold / 2, centerY], move: [centerX + threshold / 2, centerY] },
-      { start: [centerX + threshold / 2, centerY], move: [centerX - threshold / 2, centerY] },
-      { start: [centerX, centerY - threshold / 2], move: [centerX, centerY + threshold / 2] },
-      { start: [centerX, centerY + threshold / 2], move: [centerX, centerY - threshold / 2] },
+    // Prefer the draggable element's own padding/border surface, not nested
+    // text descendants. Chromium can treat a press on nested button text as a
+    // text-selection gesture instead of initiating the draggable ancestor.
+    // The top/bottom padding gives a stable, hit-tested path wholly on the
+    // native handle while crossing the drag threshold without leaving it.
+    const edgeInset = 2
+    const edgeStart = Math.max(8, Math.min(16, bounds.width * 0.1))
+    const edgeTravel = 24
+    const edgeCandidates = [
+      { start: [bounds.left + edgeStart, bounds.top + edgeInset], move: [bounds.left + edgeStart + edgeTravel, bounds.top + edgeInset] },
+      { start: [bounds.right - edgeStart, bounds.top + edgeInset], move: [bounds.right - edgeStart - edgeTravel, bounds.top + edgeInset] },
+      { start: [bounds.left + edgeStart, bounds.bottom - edgeInset], move: [bounds.left + edgeStart + edgeTravel, bounds.bottom - edgeInset] },
+      { start: [bounds.right - edgeStart, bounds.bottom - edgeInset], move: [bounds.right - edgeStart - edgeTravel, bounds.bottom - edgeInset] },
     ]
-    for (const candidate of candidates) {
-      // Candidate coordinates are already viewport coordinates derived from
-      // getBoundingClientRect(); do not scale them by the card dimensions again.
+    const interiorCandidates = [
+      { start: [centerX - 10, centerY], move: [centerX + 10, centerY] },
+      { start: [centerX + 10, centerY], move: [centerX - 10, centerY] },
+      { start: [centerX, centerY - 10], move: [centerX, centerY + 10] },
+      { start: [centerX, centerY + 10], move: [centerX, centerY - 10] },
+    ]
+    for (const candidate of edgeCandidates) {
       const point = { x: candidate.start[0], y: candidate.start[1] }
       const dragPoint = { x: candidate.move[0], y: candidate.move[1] }
       if (Math.hypot(dragPoint.x - point.x, dragPoint.y - point.y) < 8) continue
+      const hit = document.elementFromPoint(point.x, point.y)
+      const destinationHit = document.elementFromPoint(dragPoint.x, dragPoint.y)
+      if (hit !== element || destinationHit !== element) continue
+      return { point, dragPoint, containsHit: true }
+    }
+    // Retain a contained interior path for draggable surfaces without exposed
+    // padding, but never start on a different nested interactive control.
+    for (const candidate of interiorCandidates) {
+      const point = { x: candidate.start[0], y: candidate.start[1] }
+      const dragPoint = { x: candidate.move[0], y: candidate.move[1] }
       const hit = document.elementFromPoint(point.x, point.y)
       const destinationHit = document.elementFromPoint(dragPoint.x, dragPoint.y)
       if (!hit || !element.contains(hit) || !destinationHit || !element.contains(destinationHit)) continue
