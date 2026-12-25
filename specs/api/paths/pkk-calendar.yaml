@@ -788,6 +788,36 @@ paths:
               schema: { type: string, format: binary }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /calendar/weekly-dispatch-plan.pdf:
+    get:
+      tags: [Calendar]
+      description: Downloads a read-only weekly practical driving lesson dispatch PDF for Monday through Sunday in the active organization's IANA timezone. The server applies existing calendar visibility scopes and local week DST boundaries.
+      operationId: calendarWeeklyDispatchPdfDownload
+      x-requirement-id: calendar.weekly_dispatch_pdf.download
+      x-permission: calendar.view
+      parameters:
+        - name: week_start
+          in: query
+          required: true
+          description: Organization-local Monday in YYYY-MM-DD format; other weekdays are rejected.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Complete paginated PDF for the selected organization-local week
+          headers:
+            Cache-Control:
+              schema: { type: string, const: "no-store, private" }
+            Content-Disposition:
+              schema: { type: string }
+            X-Calendar-Timezone:
+              schema: { type: string }
+            X-Calendar-Row-Count:
+              schema: { type: string }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /calendar/context:
     get:
       tags: [Calendar]
