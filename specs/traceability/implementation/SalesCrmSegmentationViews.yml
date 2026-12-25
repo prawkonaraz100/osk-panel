@@ -14,3 +14,10 @@ changed_scope:
     safety: only in-app owner assignment, follow-up task creation and allowed lifecycle transition; no bulk delete, messaging, delivery providers, payment actions, automatic activation, production or demo
     acceptance_test: PostgreSQL feature/policy tests cover default-deny, tenant isolation, source permission intersection, stale versions, idempotency, per-record audit and partial failure; Chromium verifies real panel flows for private/team view and mixed bulk outcomes
     status: IN_PROGRESS
+    completed_runtime:
+      - app/Modules/StudentsCourses/TeamPrivateViewController.php
+      - routes/web.php
+      - resources/js/modules/ResourcesCore/PrivateViews.vue
+    acceptance_evidence_in_progress:
+      - tests/Feature/SalesCrmSegmentsApiTest.php
+      - tests/Browser/specs/sales-crm.spec.js

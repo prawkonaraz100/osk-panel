@@ -219,7 +219,7 @@ paths:
       operationId: salesCrmTeamSavedViewsList
       x-requirement-id: sales.saved_views.team.list
       x-permission: crm_saved_views.view_team
-      x-runtime-status: planned
+      x-runtime-status: implemented
       description: Lists same-organization shared saved views for the requested supported CRM area. Private member views remain separate. The active membership authorization version is part of the revision context.
       parameters:
         - { name: area, in: path, required: true, schema: { type: string, enum: [leads, students, queue, progress] } }
@@ -231,7 +231,7 @@ paths:
       operationId: salesCrmTeamSavedViewsReplace
       x-requirement-id: sales.saved_views.team.replace
       x-permission: [crm_saved_views.view_team, crm_saved_views.manage_team]
-      x-runtime-status: planned
+      x-runtime-status: implemented
       description: Replaces the team-view collection using an optimistic revision. Each view is creator-attributed and audited. No private view is exposed or modified.
       parameters:
         - { name: area, in: path, required: true, schema: { type: string, enum: [leads, students, queue, progress] } }
