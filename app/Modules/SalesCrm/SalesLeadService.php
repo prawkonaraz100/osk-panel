@@ -816,9 +816,8 @@ final class SalesLeadService
         });
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
     public function mutateOfficeTask(string $sessionId, string $taskId, array $input, string $requestId): array
