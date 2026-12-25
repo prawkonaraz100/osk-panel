@@ -424,6 +424,7 @@ final class SalesLeadController
             'title' => ['required', 'string', 'min:1', 'max:160'],
             'due_at' => ['required', 'date'],
             'assigned_membership_id' => ['required', 'uuid'],
+            'priority' => ['sometimes', 'integer', 'between:1,3'],
         ]);
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
