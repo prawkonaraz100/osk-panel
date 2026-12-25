@@ -67,7 +67,7 @@ if (! is_string($sessionId) || $sessionId === '') {
 
 $suffix = bin2hex(random_bytes(6));
 // Keep this isolated acceptance definition distinct from the shared sample catalog.
-$languageCode = 'pl-x-'.$suffix;
+$languageCode = 'pl-x-'.substr($suffix, 0, 8);
 $student = app(StudentService::class)->create($sessionId, [
     'first_name' => 'Maria',
     'last_name' => 'Egzaminy '.$suffix,
