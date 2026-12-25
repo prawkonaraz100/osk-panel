@@ -233,13 +233,17 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
-  // Queue cards are semantic containers; the nested dedicated handle owns native draggable.
-  // Weekly resource cards are containers; the nested action button is the
-  // only native drag source. Resolve that handle explicitly so callers may
-  // keep locating the semantic card without asserting its parent.
-  const draggableSource = source.locator('button.weekly-dispatch-lesson-open')
+  // Resource-week cards are semantic containers; their nested action button
+  // owns native dragging. Other calendar surfaces expose the draggable
+  // element directly (or through their existing dedicated handle).
+  const weeklyActionHandle = source.locator('button.weekly-dispatch-lesson-open')
+  const draggableSource = await weeklyActionHandle.count() > 0
+    ? weeklyActionHandle
+    : await source.getAttribute('draggable') === 'true'
+      ? source
+      : source.locator('[draggable="true"]')
   await expect(draggableSource).toHaveAttribute('draggable', 'true')
-  await expect(source).toContainElement(draggableSource)
+  if (await weeklyActionHandle.count() > 0) await expect(source).toContainElement(draggableSource)
 
   // Keep both endpoints visible before mouse-down. Scrolling during a native
   // HTML drag can cancel Chromium's drag session or move the drop surface.
