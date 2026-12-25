@@ -179,6 +179,27 @@ onMounted(() => { void load() })
             Anuluj
           </button>
         </template>
+        <button
+          type="button"
+          @click="showHistory(task)"
+        >
+          Historia
+        </button>
+        <ol v-if="historyTask === task.id">
+          <li
+            v-for="(event, index) in history"
+            :key="task.id + '-' + index"
+          >
+            {{ labels[event.event_type] ?? event.event_type }} · {{ event.from_status ?? '—' }} → {{ event.to_status }}
+            · {{ event.due_at ? new Date(event.due_at).toLocaleString('pl-PL') : 'bez terminu' }}
+            · wersja {{ event.task_version }}
+            <span v-if="event.reason">· {{ event.reason }}</span>
+          </li>
+        </ol>
+      </li>
+    </ul>
+  </section>
+</template>
 
 <style scoped>
 .office-tasks { display: grid; gap: 10px; }
