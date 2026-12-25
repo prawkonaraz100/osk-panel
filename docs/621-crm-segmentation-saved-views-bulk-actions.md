@@ -1,6 +1,6 @@
 # CRM — segmentacja leadów i kursantów oraz zapisane widoki zespołowe
 
-Status: kontrakt implementacyjny; PR #621. CRM pozostaje **NIE WYDAWAĆ**. A17 pozostaje **OPEN**, A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`.
+Status: kontrakt implementacyjny; PR #600. CRM pozostaje **NIE WYDAWAĆ**. A17 pozostaje **OPEN**, A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`.
 
 ## Audyt bazowego main
 
