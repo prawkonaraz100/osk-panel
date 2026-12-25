@@ -288,14 +288,10 @@ async function dragLessonToTarget(source, targetDay) {
       { start: [centerX, bounds.bottom - inset], move: [centerX, bounds.top + inset] },
     ]
     for (const candidate of candidates) {
-      const point = {
-        x: bounds.left + bounds.width * candidate.start[0],
-        y: bounds.top + bounds.height * candidate.start[1],
-      }
-      const dragPoint = {
-        x: bounds.left + bounds.width * candidate.move[0],
-        y: bounds.top + bounds.height * candidate.move[1],
-      }
+      // Candidate coordinates are already viewport coordinates derived from
+      // getBoundingClientRect(); do not scale them by the card dimensions again.
+      const point = { x: candidate.start[0], y: candidate.start[1] }
+      const dragPoint = { x: candidate.move[0], y: candidate.move[1] }
       if (Math.hypot(dragPoint.x - point.x, dragPoint.y - point.y) < 8) continue
       const hit = document.elementFromPoint(point.x, point.y)
       const destinationHit = document.elementFromPoint(dragPoint.x, dragPoint.y)
