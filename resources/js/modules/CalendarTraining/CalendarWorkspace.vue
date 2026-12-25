@@ -2284,12 +2284,14 @@ function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey
 
 function startWeekTimelineRangeFromDocument(event: MouseEvent | PointerEvent): void {
   if (event.button !== 0 || weekTimelineRangeAnchor.value) return
-  const target = event.target instanceof Element ? event.target : null
-  const slot = target?.closest<HTMLButtonElement>('.day-timeline-slot')
-  const day = slot?.closest<HTMLElement>('.week-timeline-day')
-  const canvas = slot?.closest<HTMLElement>('.week-timeline-canvas')
+  const eventTarget = event.target instanceof Element ? event.target : null
+  const physicalTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const day = eventTarget?.closest<HTMLElement>('.week-timeline-day')
+    ?? (physicalTarget instanceof Element ? physicalTarget.closest<HTMLElement>('.week-timeline-day') : null)
   const dayKey = day?.dataset.dayKey
-  if (!slot || !canvas || !dayKey) return
+  if (!day || !dayKey) return
+  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
+  if (!slot || !day.contains(slot)) return
   startWeekTimelineRangeAtSlot(event, dayKey, slot, event instanceof PointerEvent ? event.pointerId : -1)
 }
 
