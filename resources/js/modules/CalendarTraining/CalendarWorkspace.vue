@@ -2017,12 +2017,21 @@ function dropWeeklyDispatchResourceAtPosition(
     return
   }
 
-  const targetDay = Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
-    .find(day => {
-      const rect = day.getBoundingClientRect()
-      return event.clientX >= rect.left && event.clientX <= rect.right
-        && event.clientY >= rect.top && event.clientY <= rect.bottom
-    })
+  // Chromium can dispatch the native drop to the resource wrapper even
+  // when the pointer is physically over a nested day cell. Resolve that
+  // physical child first; retain the rectangle fallback for retargeted events
+  // whose hit-test resolves to a non-day wrapper.
+  const physicalDay = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLElement>('.weekly-dispatch-day')
+    : null
+  const targetDay = physicalDay && resource.contains(physicalDay)
+    ? physicalDay
+    : Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+      .find(day => {
+        const rect = day.getBoundingClientRect()
+        return event.clientX >= rect.left && event.clientX <= rect.right
+          && event.clientY >= rect.top && event.clientY <= rect.bottom
+      })
   const date = targetDay?.dataset.date
   if (!date) return
   event.preventDefault()
