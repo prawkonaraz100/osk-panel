@@ -39,6 +39,7 @@ use App\Modules\SalesCrm\PublicInquiryController;
 use App\Modules\SalesCrm\SalesCrmAccessController;
 use App\Modules\SalesCrm\SalesCrmOrganizationAccess;
 use App\Modules\SalesCrm\SalesCrmSegmentsController;
+use App\Modules\SalesCrm\SalesOfficeSegmentController;
 use App\Modules\SalesCrm\SalesLeadController;
 use App\Modules\SalesCrm\SalesLeadPrivacyController;
 use App\Modules\SalesCrm\SalesStudentAttentionQueueController;
@@ -127,7 +128,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
         Route::get('/sales/office-tasks/{taskId}/history', [SalesLeadController::class, 'officeTaskHistory'])->whereUuid('taskId');
         Route::get('/sales/report', [SalesLeadController::class, 'report']);
         Route::get('/sales/student-attention-queue', [SalesStudentAttentionQueueController::class, 'index']);
-        Route::get('/sales/office-segments', [SalesOfficeSegmentController::class, 'index']);\n        Route::get('/sales/segments', [SalesCrmSegmentsController::class, 'index']);
+        Route::get('/sales/office-segments', [SalesOfficeSegmentController::class, 'index']);
+        Route::get('/sales/segments', [SalesCrmSegmentsController::class, 'index']);
         Route::post('/sales/segments', [SalesCrmSegmentsController::class, 'store']);
         Route::post('/sales/segments/{segmentId}/snapshots', [SalesCrmSegmentsController::class, 'snapshot'])->whereUuid('segmentId');
         Route::get('/sales/segments/{segmentId}/leads', [SalesCrmSegmentsController::class, 'leads'])->whereUuid('segmentId');
