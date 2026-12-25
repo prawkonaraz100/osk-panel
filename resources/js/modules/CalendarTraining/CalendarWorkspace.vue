@@ -2159,10 +2159,15 @@ function weekTimelineSlotAtPoint(
   const day = Array.from(document.querySelectorAll<HTMLElement>('.week-timeline-day'))
     .find((candidate) => candidate.dataset.dayKey === dayKey)
   const canvas = day?.querySelector<HTMLElement>('.week-timeline-canvas')
-  const canvasRect = canvas?.getBoundingClientRect()
-  if (!day || !canvasRect
-    || clientX < canvasRect.left || clientX > canvasRect.right
-    || clientY < canvasRect.top || clientY > canvasRect.bottom) return null
+  const scrollport = day?.querySelector<HTMLElement>('.week-timeline-scroll')
+  const scrollRect = scrollport?.getBoundingClientRect()
+  // The canvas is taller than its scrollport. A point can be visible inside
+  // the clipped scrollport while browser layout reports a canvas rect spanning
+  // the entire scrolled content; validate the visible viewport, then hit-test
+  // the actual slot button rectangles below.
+  if (!day || !canvas || !scrollRect
+    || clientX < scrollRect.left || clientX > scrollRect.right
+    || clientY < scrollRect.top || clientY > scrollRect.bottom) return null
 
   // Without pointer capture, pointerup's target is the physical release target.
   // Prefer it to geometric reconstruction, which is ambiguous because timeline
