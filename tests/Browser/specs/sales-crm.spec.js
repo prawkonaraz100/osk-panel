@@ -3649,3 +3649,27 @@ test('sales CRM bulk task completion rejects a stale selected task without parti
   await expect(queue).not.toContainText('Zakończono 2 zadań')
   await expect(queue.getByRole('checkbox', { name: /Zaznacz zadanie:/ })).toHaveCount(2)
 })
+
+
+test('team saved views are separate from personal views in the real CRM panel', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-team-views'], { cwd: root, env: process.env })
+  await page.context().clearCookies()
+  await loginCrmOwner(page, owner)
+
+  const teamButton = page.getByRole('button', { name: 'Widoki zespołowe', exact: true })
+  await expect(teamButton).toBeVisible()
+  const opened = responseFor(page, '/api/v1/private-views/leads/team', 'GET')
+  await teamButton.click()
+  expect((await opened).status()).toBe(200)
+  await expect(page.getByText('Współdzielone w tej szkole')).toBeVisible()
+
+  await page.getByLabel('Nazwa widoku').fill('Chromium — wspólny widok')
+  const saved = responseFor(page, '/api/v1/private-views/leads/team', 'PUT')
+  await page.getByRole('button', { name: 'Zapisz jako nowy' }).click()
+  expect((await saved).status()).toBe(200)
+  await expect(page.getByRole('option', { name: 'Chromium — wspólny widok' })).toBeVisible()
+
+  const privateResponse = await page.request.get('/api/v1/private-views/leads')
+  expect(privateResponse.status()).toBe(403)
+})
