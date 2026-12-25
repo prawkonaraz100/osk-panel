@@ -681,7 +681,12 @@ final class SalesLeadService
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.view');
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_leads.view');
-        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'students.view');
+        $canViewStudents = true;
+        try {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'students.view');
+        } catch (\\Illuminate\\Auth\\Access\\AuthorizationException) {
+            $canViewStudents = false;
+        }
         $organizationId = $actor['organization_id'];
         $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
         $nowUtc = CarbonImmutable::now('UTC');
@@ -694,6 +699,7 @@ final class SalesLeadService
                 $join->on('s.id', '=', 't.student_id')->on('s.organization_id', '=', 't.organization_id');
             })
             ->where('t.organization_id', $organizationId)
+            ->when(! $canViewStudents, static fn ($query) => $query->whereNull('t.student_id'))
             ->whereIn('t.status', ['open', 'snoozed'])
             ->where(function (Builder $q): void {
                 $q->whereNull('l.id')->orWhereNull('l.archived_at');
