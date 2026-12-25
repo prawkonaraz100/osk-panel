@@ -25,7 +25,7 @@ final class CalendarWeeklyDispatchPdfService
         }
 
         if ($localStart->isoWeekday() !== 1) {
-            throw new \\InvalidArgumentException('Weekly plan start must be a Monday.');
+            throw new \InvalidArgumentException('Weekly plan start must be a Monday.');
         }
         $localEnd = $localStart->addWeek()->startOfDay();
         $from = $localStart->startOfDay()->utc()->toIso8601String();
