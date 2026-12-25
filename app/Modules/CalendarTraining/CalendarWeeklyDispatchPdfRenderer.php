@@ -3,7 +3,7 @@
 namespace App\Modules\CalendarTraining;
 
 /**
- * @phpstan-type WeeklyPlanMetadata array{organization_name:string,date:string,timezone:string,generated_at:string}
+ * @phpstan-type WeeklyPlanMetadata array{organization_name:string,date:string,timezone:string,generated_at:string,summary:string}
  * @phpstan-type WeeklyPlanRow array{time:string,type:string,status:string,title:string,student:string,instructor:string,vehicle:string,location:string}
  */
 final class CalendarWeeklyDispatchPdfRenderer
@@ -112,7 +112,8 @@ final class CalendarWeeklyDispatchPdfRenderer
         $this->text($commands, 24, 570, 15, $continued ? 'Plan tygodnia — ciąg dalszy' : 'Tygodniowy plan dyspozytorni OSK', true);
         $this->text($commands, 24, 550, 9, $metadata['organization_name'].' · '.$metadata['date'].' · '.$metadata['timezone']);
         $this->text($commands, 24, 536, 8, 'Wygenerowano: '.$metadata['generated_at'].' · Wpisów: '.$count);
-        $y = (float) self::TOP - 16.0;
+        $this->text($commands, 24, 522, 8, $metadata['summary']);
+        $y = (float) self::TOP - 28.0;
         $x = (float) self::LEFT;
         $height = 20.0;
         $totalWidth = array_sum(array_column(self::COLUMNS, 'width'));
