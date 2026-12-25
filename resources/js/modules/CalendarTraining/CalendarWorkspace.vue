@@ -1969,6 +1969,55 @@ function allowLessonDrop(event: DragEvent): void {
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
+function dropWeeklyDispatchResourceAtPosition(
+  event: DragEvent,
+  resourceId: string,
+  resourceKind: 'instructor' | 'vehicle',
+): void {
+  const resource = event.currentTarget
+  if (!(resource instanceof HTMLElement)) return
+  const daysContainer = resource.querySelector<HTMLElement>('.weekly-dispatch-days')
+  const bounds = daysContainer?.getBoundingClientRect()
+  if (!bounds || event.clientX < bounds.left || event.clientX > bounds.right
+    || event.clientY < bounds.top || event.clientY > bounds.bottom) return
+
+  // Native HTML drag may retarget drop to the resource wrapper. This bubble
+  // fallback resolves the physical day/availability target without preempting
+  // a more specific day or availability handler during capture.
+  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const availabilityTarget = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+    : null
+  const slotId = availabilityTarget?.dataset.slotId
+  if (slotId) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (resourceKind === 'instructor') {
+      const slot = instructorAvailabilitySlots.value.find(candidate =>
+        candidate.id === slotId && candidate.instructor_id === resourceId)
+      if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: resourceId })
+    } else {
+      const slot = vehicleAvailabilitySlots.value.find(candidate =>
+        candidate.id === slotId && candidate.vehicle_id === resourceId)
+      if (slot) dropLessonAtAvailability(event, slot, { kind: 'vehicle', id: resourceId })
+    }
+    return
+  }
+
+  const targetDay = Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+    .find(day => {
+      const rect = day.getBoundingClientRect()
+      return event.clientX >= rect.left && event.clientX <= rect.right
+        && event.clientY >= rect.top && event.clientY <= rect.bottom
+    })
+  const date = targetDay?.dataset.date
+  if (!date) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (resourceKind === 'instructor') dropLesson(event, date, resourceId)
+  else dropVehicleLesson(event, date, resourceId)
+}
+
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
   const availabilityTarget = event.target instanceof Element
     ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
@@ -1987,6 +2036,7 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
     return
   }
   event.preventDefault()
+  event.stopPropagation()
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
@@ -1995,6 +2045,7 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
 
 function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): void {
   event.preventDefault()
+  event.stopPropagation()
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
@@ -2166,11 +2217,10 @@ function startWeekTimelineRangeAtSlot(
 }
 
 function startWeekTimelineRangeFromPoint(event: MouseEvent | PointerEvent, dayKey: string): void {
-  const target = event.target instanceof Element
-    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
-    : null
   const canvas = event.currentTarget
-  if (!(canvas instanceof HTMLElement) || !target || !canvas.contains(target)) return
+  if (!(canvas instanceof HTMLElement)) return
+  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target)
+  if (!target || !canvas.contains(target)) return
   startWeekTimelineRangeAtSlot(event, dayKey, target, event instanceof PointerEvent ? event.pointerId : -1)
 }
 
@@ -4743,6 +4793,7 @@ function handleError(caught: unknown): void {
                 :aria-label="`Instruktor ${person.first_name} ${person.last_name}, ${person.workload.total} jazd, ${formatResourceWorkloadMinutes(person.workload.minutes)}`"
                 @dragenter.capture.prevent="allowLessonDrop"
                 @dragover.capture.prevent="allowLessonDrop"
+                @drop.prevent="dropWeeklyDispatchResourceAtPosition($event, person.id, 'instructor')"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -4940,6 +4991,7 @@ function handleError(caught: unknown): void {
                 :aria-label="`Pojazd ${vehicle.make} ${vehicle.model}, ${vehicle.registration_number}, ${vehicle.workload.total} jazd, ${formatResourceWorkloadMinutes(vehicle.workload.minutes)}`"
                 @dragenter.capture.prevent="allowLessonDrop"
                 @dragover.capture.prevent="allowLessonDrop"
+                @drop.prevent="dropWeeklyDispatchResourceAtPosition($event, vehicle.id, 'vehicle')"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
