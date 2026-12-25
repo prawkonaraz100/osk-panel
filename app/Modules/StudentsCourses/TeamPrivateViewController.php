@@ -104,7 +104,7 @@ final class TeamPrivateViewController
                     'organization.settings.updated', 'organization', $org,
                     (string) $request->attributes->get('request_id'),
                     ['fields' => ['team_views'], 'version' => (int) $settings->version],
-                    ['fields' => ['team_views'], 'version' => $version, 'area' => $area, 'view_count' => count($items)],
+                    ['fields' => ['team_views'], 'version' => $version],
                 );
                 $revision = hash('sha256', $context.':'.$token);
             }
