@@ -380,6 +380,8 @@ final class OwnerCockpitTest extends TestCase
         $expenses = app(\\App\\Modules\\OrganizationExpenses\\OrganizationExpenseService::class);
         $expenses->create($actor['session_id'], ['category' => 'fuel', 'description' => 'Bezpośredni koszt kursu', 'amount_minor' => 2500, 'incurred_on' => '2027-03-28', 'course_enrollment_id' => $course['id']], (string) Str::uuid7());
         $expenses->create($actor['session_id'], ['category' => 'rent', 'description' => 'Koszt wspólny', 'amount_minor' => 3000, 'incurred_on' => '2027-03-28', 'course_enrollment_id' => null], (string) Str::uuid7());
+        $cancelled = $expenses->create($actor['session_id'], ['category' => 'fuel', 'description' => 'Anulowany koszt', 'amount_minor' => 9000, 'incurred_on' => '2027-03-28', 'course_enrollment_id' => $course['id']], (string) Str::uuid7());
+        $expenses->cancel($actor['session_id'], $cancelled['id'], 'Błędny wpis', (string) Str::uuid7());
         $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
         self::assertTrue($report['course_costs']['available']);
         self::assertSame(2500, $report['course_costs']['current']['direct']['amount_minor']);

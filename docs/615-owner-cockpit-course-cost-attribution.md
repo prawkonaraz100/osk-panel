@@ -9,8 +9,7 @@ Pulpit właściciela pokazuje łączne zarejestrowane wydatki oraz należności,
 - Koszt bezpośrednio przypisany: aktywny wpis `organization_expenses` z niepustym `course_enrollment_id`, należący do tej samej organizacji.
 - Koszt wspólny: aktywny wpis bez `course_enrollment_id`; pozostaje osobną pulą i nigdy nie jest dzielony pomiędzy kursy.
 - Okres: inclusive OSK-local civil dates, identyczne dla raportu A22.1; filtrowanie według `incurred_on`.
-- Kategorie szkolenia: kod z powiązanego aktywnego/nieanulowanego `course_enrollments.driving_category_id`. Brak kategorii lub brak poprawnego powiązania oznacza stan unavailable/integrity error, a nie zgadywanie.
-- Kwoty: integer grosze, PLN only. Anulowane wydatki są wykluczone.
+- - Kwoty: integer grosze, PLN only. Anulowane wydatki są wykluczone.
 - Porównanie: poprzedni, bezpośrednio sąsiadujący okres o tej samej liczbie lokalnych dni. Zmiana kwoty jest pokazywana w groszach; procent tylko przy niezerowej podstawie porównania.
 
 Raport pokazuje agregaty według kategorii wydatku oraz osobną sumę kosztów wspólnych. Nie zwraca nazwisk, nazw kursów, identyfikatorów kursantów/kursów ani opisów wydatków.
@@ -26,7 +25,7 @@ Raport pokazuje agregaty według kategorii wydatku oraz osobną sumę kosztów w
 ## Zachowanie UI
 
 - Osobna sekcja „Koszty przypisane do kursów”.
-- Bieżący i porównawczy okres, suma kosztów bezpośrednich, suma kosztów wspólnych oraz agregaty według kategorii szkolenia/wydatku.
+- Bieżący i porównawczy okres, suma kosztów bezpośrednich, suma kosztów wspólnych oraz agregaty według kategorii wydatku.
 - Widoczny opis: koszty wspólne nie są alokowane; zestawienie nie jest marżą, zyskiem ani sprawozdaniem księgowym.
 - Loading, unavailable, empty i retry są niezależne od pozostałych domen.
 - Odczyt tylko; nawigacja do istniejącej ewidencji wydatków, bez modyfikacji z pulpitu.

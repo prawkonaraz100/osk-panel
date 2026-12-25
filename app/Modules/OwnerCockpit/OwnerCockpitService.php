@@ -420,31 +420,71 @@ final class OwnerCockpitService
         if (! Schema::hasTable('organization_expenses') || ! Schema::hasTable('course_enrollments')) {
             return ['available' => false, 'reason' => 'source_unavailable'];
         }
+
         $orphaned = DB::table('organization_expenses as e')
             ->leftJoin('course_enrollments as c', function ($join): void {
-                $join->on('c.organization_id', '=', 'e.organization_id')->on('c.id', '=', 'e.course_enrollment_id');
-            })->where('e.organization_id', $organizationId)->whereNotNull('e.course_enrollment_id')->whereNull('c.id')->exists();
-        if ($orphaned) return ['available' => false, 'reason' => 'ledger_integrity_error'];
-        $expenses = DB::table('organization_expenses')->where('organization_id', $organizationId)
-            ->whereNull('cancelled_at')->whereBetween('incurred_on', [$from->toDateString(), $to->toDateString()]);
-        $currencies = (clone $expenses)->distinct()->pluck('currency')->map(static fn ($value): string => trim((string) $value))->all();
-        if (array_diff($currencies, ['PLN']) !== []) return ['available' => false, 'reason' => 'mixed_or_unsupported_currency'];
-        $rows = (clone $expenses)->selectRaw("CASE WHEN course_enrollment_id IS NULL THEN 'shared' ELSE 'direct' END AS attribution")
-            ->addSelect('category')->selectRaw('SUM(amount_minor) AS amount_minor, COUNT(*) AS entries')
-            ->groupBy('attribution', 'category')->orderBy('attribution')->orderBy('category')->get();
-        $direct = ['amount_minor' => 0, 'entries' => 0]; $shared = ['amount_minor' => 0, 'entries' => 0];
-        $directByCategory = []; $sharedByCategory = [];
+                $join->on('c.organization_id', '=', 'e.organization_id')
+                    ->on('c.id', '=', 'e.course_enrollment_id');
+            })
+            ->where('e.organization_id', $organizationId)
+            ->whereNotNull('e.course_enrollment_id')
+            ->whereNull('c.id')
+            ->exists();
+
+        if ($orphaned) {
+            return ['available' => false, 'reason' => 'ledger_integrity_error'];
+        }
+
+        $expenses = DB::table('organization_expenses')
+            ->where('organization_id', $organizationId)
+            ->whereNull('cancelled_at')
+            ->whereBetween('incurred_on', [$from->toDateString(), $to->toDateString()]);
+        $currencies = (clone $expenses)->distinct()->pluck('currency')
+            ->map(static fn ($value): string => trim((string) $value))->all();
+
+        if (array_diff($currencies, ['PLN']) !== []) {
+            return ['available' => false, 'reason' => 'mixed_or_unsupported_currency'];
+        }
+
+        $rows = (clone $expenses)
+            ->selectRaw("CASE WHEN course_enrollment_id IS NULL THEN 'shared' ELSE 'direct' END AS attribution")
+            ->addSelect('category')
+            ->selectRaw('SUM(amount_minor) AS amount_minor, COUNT(*) AS entries')
+            ->groupBy('attribution', 'category')
+            ->orderBy('attribution')
+            ->orderBy('category')
+            ->get();
+
+        $direct = ['amount_minor' => 0, 'entries' => 0];
+        $shared = ['amount_minor' => 0, 'entries' => 0];
+        $directByCategory = [];
+        $sharedByCategory = [];
+
         foreach ($rows as $row) {
-            $entry = ['category' => (string) $row->category, 'amount_minor' => (int) $row->amount_minor, 'entries' => (int) $row->entries];
+            $entry = [
+                'category' => (string) $row->category,
+                'amount_minor' => (int) $row->amount_minor,
+                'entries' => (int) $row->entries,
+            ];
+
             if ($row->attribution === 'direct') {
-                $direct['amount_minor'] += $entry['amount_minor']; $direct['entries'] += $entry['entries']; $directByCategory[] = $entry;
+                $direct['amount_minor'] += $entry['amount_minor'];
+                $direct['entries'] += $entry['entries'];
+                $directByCategory[] = $entry;
             } else {
-                $shared['amount_minor'] += $entry['amount_minor']; $shared['entries'] += $entry['entries']; $sharedByCategory[] = $entry;
+                $shared['amount_minor'] += $entry['amount_minor'];
+                $shared['entries'] += $entry['entries'];
+                $sharedByCategory[] = $entry;
             }
         }
+
         return [
-            'available' => true, 'currency' => 'PLN', 'direct' => $direct, 'shared_unallocated' => $shared,
-            'direct_by_expense_category' => $directByCategory, 'shared_by_expense_category' => $sharedByCategory,
+            'available' => true,
+            'currency' => 'PLN',
+            'direct' => $direct,
+            'shared_unallocated' => $shared,
+            'direct_by_expense_category' => $directByCategory,
+            'shared_by_expense_category' => $sharedByCategory,
             'definition' => 'Direct costs are active organization expense entries explicitly linked to a course by the operator. Shared costs remain unallocated. This is not course margin, profit or an accounting statement.',
         ];
     }
