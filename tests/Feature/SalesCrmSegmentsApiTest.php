@@ -178,4 +178,40 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->whereIn('permission_code', ['sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute'])
             ->where('granted', true)->count());
     }
+
+    public function test_team_saved_views_are_separate_and_require_explicit_view_and_manage_grants(): void
+    {
+        $owner = FoundationSchema::actorWithSalesCrm();
+        $ownerSession = ['auth_session_id' => $owner['session_id']];
+        $this->withSession($ownerSession)->getJson('/api/v1/private-views/leads/team')->assertForbidden();
+        $this->withSession($ownerSession)->putJson('/api/v1/private-views/leads/team', [
+            'revision' => str_repeat('0', 64), 'items' => [],
+        ])->assertForbidden();
+
+        FoundationSchema::grant($owner['membership_id'], 'crm_saved_views.view_team', ['organization']);
+        FoundationSchema::grant($owner['membership_id'], 'crm_saved_views.manage_team', ['organization']);
+        $empty = $this->withSession($ownerSession)->getJson('/api/v1/private-views/leads/team')->assertOk()->json();
+        $saved = $this->withSession($ownerSession)->putJson('/api/v1/private-views/leads/team', [
+            'revision' => $empty['revision'],
+            'items' => [['name' => 'Zaległe leady', 'filters' => ['followUpFilter' => 'overdue']]],
+        ])->assertOk()->assertJsonCount(1, 'items')->json();
+        $this->assertSame('Zaległe leady', $saved['items'][0]['name']);
+
+        $private = $this->withSession($ownerSession)->getJson('/api/v1/private-views/leads')->assertOk()->json();
+        $this->assertSame([], $private['items']);
+
+        $member = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($member['membership_id'], 'crm_saved_views.view_team', ['organization']);
+        $memberSession = ['auth_session_id' => $member['session_id']];
+        $this->withSession($memberSession)->getJson('/api/v1/private-views/leads/team')
+            ->assertOk()->assertJsonPath('items.0.name', 'Zaległe leady');
+        $this->withSession($memberSession)->putJson('/api/v1/private-views/leads/team', [
+            'revision' => $saved['revision'], 'items' => [],
+        ])->assertForbidden();
+        $this->assertSame(0, DB::table('membership_permissions')
+            ->where('membership_id', $member['membership_id'])
+            ->where('permission_code', 'crm_saved_views.manage_team')
+            ->where('granted', true)->count());
+    }
+
 }

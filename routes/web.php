@@ -45,6 +45,7 @@ use App\Modules\SalesCrm\SalesStudentAttentionQueueController;
 use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
 use App\Modules\StudentsCourses\PrivateViewController;
+use App\Modules\StudentsCourses\TeamPrivateViewController;
 use App\Modules\StudentsCourses\StudentCourseController;
 use App\Modules\UploadsAssets\UploadAssetController;
 use Illuminate\Http\Request;
@@ -82,6 +83,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);
+    Route::get('/private-views/{area}/team', TeamPrivateViewController::class);
+    Route::put('/private-views/{area}/team', TeamPrivateViewController::class);
 
     Route::post('/public/inquiries', [PublicInquiryController::class, 'submit'])->middleware('throttle:5,1');
     Route::get('/organization/settings/public-inquiries', [PublicInquiryController::class, 'settings']);
