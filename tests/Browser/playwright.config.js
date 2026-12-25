@@ -9,6 +9,9 @@ const baseURL = 'http://127.0.0.1:8123'
 // Never source a production credential or change the application's verifier configuration.
 if (process.env.OSK_BROWSER_E2E === '1') {
   process.env.INTERNAL_EXAM_STATION_VERIFIER_KEY_V1 ||= randomBytes(32).toString('hex')
+  // Station list and readiness calculations require a positive freshness window
+  // in both the HTTP server and standalone PHP fixtures.
+  process.env.INTERNAL_EXAM_STATION_HEARTBEAT_FRESH_SECONDS ||= '90'
 }
 
 export default defineConfig({
