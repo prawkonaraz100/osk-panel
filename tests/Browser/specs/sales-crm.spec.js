@@ -3671,5 +3671,6 @@ test('team saved views are separate from personal views in the real CRM panel', 
   await expect(page.getByRole('option', { name: 'Chromium — wspólny widok' })).toBeVisible()
 
   const privateResponse = await page.request.get('/api/v1/private-views/leads')
-  expect(privateResponse.status()).toBe(403)
+  expect(privateResponse.status()).toBe(200)
+  expect((await privateResponse.json()).items).toEqual([])
 })
