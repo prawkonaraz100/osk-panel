@@ -4642,9 +4642,11 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
   // ready. Wait for the authoritative calendar state before measuring slots;
   // otherwise Vue can replace the day subtree while the range geometry is read.
   await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
-  // View transitions may temporarily retain the outgoing board. Resolve
-  // the newest board/day pair so drag geometry never comes from the leaving tree.
-  const day = page.getByTestId('calendar-week-timeline').last().locator('[data-day-key="2026-09-15"]').last()
+  // Resolve the timeline through the settled calendar card, not a document-wide
+  // last() match. During the month-to-week transition Vue can retain an outgoing
+  // board briefly; that detached/leaving subtree must never supply drag geometry.
+  const activeBoard = page.locator('[data-testid="calendar-card"][aria-busy="false"] [data-testid="calendar-week-timeline"]')
+  const day = activeBoard.locator('.week-timeline-day[data-day-key="2026-09-15"]')
   // Exercise the real pointer lifecycle: production resolves document-level
   // release coordinates against the physical slot, without pointer capture.
   const dragRange = async (from, to) => {
@@ -4657,22 +4659,25 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
     // Resolve both endpoints and their geometry from the live day locator in
     // one browser task. A prior locator.evaluate(start) could retain a slot
     // while Vue replaces the day subtree after the calendar's busy flag clears.
+    await expect(activeBoard).toHaveCount(1)
     await expect(day).toHaveCount(1)
     await expect(start).toBeVisible()
     await expect(end).toBeVisible()
-    await expect.poll(() => day.evaluate((dayElement, range) => {
-      // The day locator is already scoped to the active board and has both
-      // visible endpoint buttons. Validate those same live nodes instead of
-      // independently selecting a possibly outgoing duplicate day by key.
+    await expect.poll(() => activeBoard.evaluate((boardElement, range) => {
+      // Resolve the card, board, day and endpoint slots in one live DOM read.
+      // Locator evaluation on a day selected globally can race Vue's leave/enter
+      // transition and repeatedly inspect a node that is no longer the active board.
+      const dayElement = Array.from(boardElement.querySelectorAll<HTMLElement>('.week-timeline-day'))
+        .find(candidate => candidate.dataset.dayKey === range.dayKey)
+      if (!dayElement?.isConnected) return false
       const slots = Array.from(dayElement.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
       const startSlot = slots.find(slot => slot.dataset.time === range.from)
       const endSlot = slots.find(slot => slot.dataset.time === range.to)
-      return dayElement.isConnected
-        && dayElement.classList.contains('week-timeline-day')
+      return dayElement.classList.contains('week-timeline-day')
         && dayElement.querySelector('.week-timeline-canvas') !== null
         && dayElement.querySelector('.week-timeline-scroll') !== null
         && startSlot?.isConnected === true && endSlot?.isConnected === true
-    }, { from, to })).toBe(true)
+    }, { from, to, dayKey: '2026-09-15' })).toBe(true)
     // Resolve the day and all geometry from the same active day locator in
     // one browser task so transitions cannot redirect geometry to another day.
     await day.evaluate((dayElement, range) => {
