@@ -512,21 +512,36 @@ function handleError(caught: unknown): void {
         </div>
       </div>
 
-      <div v-if="summary.overdue.amount_minor > 0" class="notice error" data-testid="finance-overdue-summary">
+      <div
+        v-if="summary.overdue.amount_minor > 0"
+        class="notice error"
+        data-testid="finance-overdue-summary"
+      >
         Zaległości kursanta: <strong>{{ money(summary.overdue) }}</strong>.
         Sprawdź terminy i status poszczególnych rat.
       </div>
 
-      <div v-if="summary.by_course.length > 0" class="finance-table-wrap" data-testid="finance-course-summary">
+      <div
+        v-if="summary.by_course.length > 0"
+        class="finance-table-wrap"
+        data-testid="finance-course-summary"
+      >
         <table class="finance-table">
           <thead>
             <tr>
-              <th>Rozliczenie kursu</th><th>Należności</th><th>Wpłacono</th>
-              <th>Pozostało</th><th>Zaległości</th><th>Otwarte raty</th>
+              <th>Rozliczenie kursu</th>
+              <th>Należności</th>
+              <th>Wpłacono</th>
+              <th>Pozostało</th>
+              <th>Zaległości</th>
+              <th>Otwarte raty</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="courseSummary in summary.by_course" :key="courseSummary.course_enrollment_id ?? 'unassigned'">
+            <tr
+              v-for="courseSummary in summary.by_course"
+              :key="courseSummary.course_enrollment_id ?? 'unassigned'"
+            >
               <td>{{ courseLabel(courseSummary.course_enrollment_id) }}</td>
               <td>{{ money(courseSummary.total_charged) }}</td>
               <td>{{ money(courseSummary.total_paid) }}</td>
@@ -579,8 +594,11 @@ function handleError(caught: unknown): void {
               <td>{{ formatDate(charge.created_at) }}</td>
               <td>
                 {{ charge.due_at ?? '—' }}
-                <small v-if="charge.due_state === 'overdue' || charge.due_state === 'due_today'"
-                  class="table-subline" :class="{ 'text-danger': charge.due_state === 'overdue' }">
+                <small
+                  v-if="charge.due_state === 'overdue' || charge.due_state === 'due_today'"
+                  class="table-subline"
+                  :class="{ 'text-danger': charge.due_state === 'overdue' }"
+                >
                   {{ dueStateLabel(charge.due_state) }}
                 </small>
               </td>
