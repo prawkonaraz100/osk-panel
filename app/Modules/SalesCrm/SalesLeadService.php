@@ -906,6 +906,7 @@ final class SalesLeadService
                 'sales_lead_id' => $leadId,
                 'title' => $title,
                 'due_at' => $input['due_at'],
+                'priority' => (int) ($input['priority'] ?? 2),
                 'status' => 'open',
                 'assigned_membership_id' => $input['assigned_membership_id'],
                 'created_by_membership_id' => $actor['id'],
