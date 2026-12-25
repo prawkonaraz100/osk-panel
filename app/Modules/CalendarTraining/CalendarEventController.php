@@ -91,12 +91,13 @@ final class CalendarEventController
         }
 
         if (isset($input['week_start'])) {
-            if (CarbonImmutable::createFromFormat('!Y-m-d', $input['week_start'])->isoWeekday() !== 1) {
+            if (CarbonImmutable::parse($input['week_start'])->isoWeekday() !== 1) {
                 throw ValidationException::withMessages(['week_start' => ['Choose a Monday in the organization calendar timezone.']]);
             }
             $result = $weeklyPdf->download($this->sessionId($request), $input['week_start']);
         } else {
-            $result = $pdf->download($this->sessionId($request), $input['date']);
+            $date = $input['date'] ?? throw ValidationException::withMessages(['date' => ['Choose a date or week_start.']]);
+            $result = $pdf->download($this->sessionId($request), $date);
         }
 
         return response()->streamDownload(
