@@ -686,7 +686,7 @@ final class SalesLeadService
         $canViewStudents = true;
         try {
             $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'students.view');
-        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+        } catch (AuthorizationException) {
             $canViewStudents = false;
         }
         $organizationId = $actor['organization_id'];
@@ -865,7 +865,10 @@ final class SalesLeadService
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_lead_tasks.view');
-        if (! DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->exists()) throw ResourceDomainException::notFound();
+        if (! DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->exists()) {
+            throw ResourceDomainException::notFound();
+        }
+
         return DB::table('sales_lead_task_history')->where('organization_id', $actor['organization_id'])->where('task_id', $taskId)
             ->orderBy('occurred_at')->orderBy('id')->get()->map(static fn ($event): array => [
                 'event_type' => (string) $event->event_type, 'from_status' => $event->from_status,
