@@ -755,9 +755,8 @@ final class SalesLeadService
         ]];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
     public function createOfficeTask(string $sessionId, array $input, string $requestId): array
