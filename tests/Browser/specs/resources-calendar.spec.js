@@ -233,11 +233,16 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
+  // Queue cards are semantic containers; the nested dedicated handle owns native draggable.
+  const draggableSource = await source.getAttribute('draggable') === 'true'
+    ? source
+    : source.locator('[draggable="true"]')
+  await expect(draggableSource).toHaveAttribute('draggable', 'true')
 
   // Keep both endpoints visible before mouse-down. Scrolling during a native
   // HTML drag can cancel Chromium's drag session or move the drop surface.
   await page.setViewportSize({ width: 2560, height: 2400 })
-  await source.evaluate(element => element.scrollIntoView({
+  await draggableSource.evaluate(element => element.scrollIntoView({
     block: 'center',
     inline: 'center',
     behavior: 'instant',
@@ -251,7 +256,7 @@ async function dragLessonToTarget(source, targetDay) {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   }))
 
-  const sourceBounds = await source.boundingBox()
+  const sourceBounds = await draggableSource.boundingBox()
   const targetBounds = await targetDay.boundingBox()
   expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
@@ -272,7 +277,7 @@ async function dragLessonToTarget(source, targetDay) {
   // Probe the visible interior of the draggable itself. A text descendant
   // can be covered by an overlapping card action or stacking context even
   // while another point on the draggable button is a valid native drag handle.
-  const sourceProbe = await source.evaluate(element => {
+  const sourceProbe = await draggableSource.evaluate(element => {
     if (!(element instanceof HTMLElement) || element.getAttribute('draggable') !== 'true') return null
     const bounds = element.getBoundingClientRect()
     // Pick both ends of a short threshold-crossing movement inside the
@@ -5574,8 +5579,9 @@ test('weekly dispatch unassigned queue drag assigns available resources through 
 
   const instructorLaneCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + missingVehicleForInstructorLane.id + '"]')
   const instructorTarget = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-resource-id="' + secondInstructor.id + '"][data-date="2026-09-16"]')
-  await expect(instructorLaneCard).toHaveAttribute('draggable', 'true')
-  await dragLessonToTarget(instructorLaneCard, instructorTarget)
+  const instructorLaneDragHandle = instructorLaneCard.getByTestId('weekly-dispatch-unassigned-drag-handle')
+  await expect(instructorLaneDragHandle).toHaveAttribute('draggable', 'true')
+  await dragLessonToTarget(instructorLaneDragHandle, instructorTarget)
   await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
@@ -5605,9 +5611,10 @@ test('weekly dispatch unassigned queue drag assigns available resources through 
 
   const vehicleLaneCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + missingVehicleForVehicleLane.id + '"]')
   const vehicleTarget = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-resource-id="' + fixture.vehicle.id + '"][data-date="2026-09-17"]')
-  await expect(vehicleLaneCard).toHaveAttribute('draggable', 'true')
+  const vehicleLaneDragHandle = vehicleLaneCard.getByTestId('weekly-dispatch-unassigned-drag-handle')
+  await expect(vehicleLaneDragHandle).toHaveAttribute('draggable', 'true')
   const vehicleEditorRead = responseFor(page, '/api/v1/calendar/driving-lessons/' + missingVehicleForVehicleLane.id)
-  await dragLessonToTarget(vehicleLaneCard, vehicleTarget)
+  await dragLessonToTarget(vehicleLaneDragHandle, vehicleTarget)
   expect((await vehicleEditorRead).status()).toBe(200)
   await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T12:00')
@@ -9852,13 +9859,15 @@ test('weekly dispatch assigns an unassigned vehicle from the queue through a con
     await expect(vehicleWindow).toHaveAttribute('aria-label', /12:00–13:30/)
 
     const queueCard = board.getByTestId('weekly-dispatch-unassigned').filter({ hasText: 'Jazda bez pojazdu do okna' })
+    const queueDragHandle = queueCard.getByTestId('weekly-dispatch-unassigned-drag-handle')
     await expect(queueCard).toBeVisible()
-    await dragLessonToTarget(queueCard, shortVehicleWindow)
+    await expect(queueDragHandle).toHaveAttribute('draggable', 'true')
+    await dragLessonToTarget(queueDragHandle, shortVehicleWindow)
     await expect(timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })).toHaveCount(0)
     expect(writes).toHaveLength(0)
     await expect(queueCard).toBeVisible()
 
-    await dragLessonToTarget(queueCard, vehicleWindow)
+    await dragLessonToTarget(queueDragHandle, vehicleWindow)
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
