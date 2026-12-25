@@ -452,6 +452,7 @@ test('calendar creates a complete weekly series of practical driving lessons fro
   await expect(courseSelect.locator('option').nth(1)).toHaveValue(fixture.courseId)
   await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
   await dialog.getByLabel('Data pierwszej jazdy').fill('2026-09-15')
+  await expect(dialog.getByRole('checkbox', { name: 'Wt' })).toBeChecked()
   await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
   await dialog.getByLabel('Czas trwania (min)').fill('60')
   await dialog.getByLabel('Liczba tygodni').fill('3')
