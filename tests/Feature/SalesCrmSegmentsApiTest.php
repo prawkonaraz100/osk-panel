@@ -224,5 +224,4 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('permission_code', 'crm_saved_views.manage_team')
             ->where('granted', true)->count());
     }
-
 }
