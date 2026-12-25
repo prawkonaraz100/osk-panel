@@ -1084,7 +1084,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             ->assertHeader('X-Calendar-Timezone', 'Europe/Warsaw')
             ->assertHeader('X-Calendar-Row-Count', '1')
             ->assertHeader('Cache-Control', 'no-store, private');
-        $this->assertStringStartsWith('%PDF-1.4', (string) $response->getContent());
+        $this->assertStringStartsWith('%PDF-1.4', (string) $response->streamedContent());
         $this->assertSame($beforeSessions, DB::table('training_sessions')->count());
         $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')->count());
 
