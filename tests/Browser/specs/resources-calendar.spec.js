@@ -278,11 +278,14 @@ async function dragLessonToTarget(source, targetDay) {
     // Pick both ends of a short threshold-crossing movement inside the
     // draggable surface. Starting on text and then moving a fixed 24px can
     // leave narrow lesson buttons before Chromium dispatches dragstart.
+    const inset = 4
+    const centerX = bounds.left + bounds.width / 2
+    const centerY = bounds.top + bounds.height / 2
     const candidates = [
-      { start: [0.35, 0.5], move: [0.65, 0.5] },
-      { start: [0.65, 0.5], move: [0.35, 0.5] },
-      { start: [0.5, 0.35], move: [0.5, 0.65] },
-      { start: [0.5, 0.65], move: [0.5, 0.35] },
+      { start: [bounds.left + inset, centerY], move: [bounds.right - inset, centerY] },
+      { start: [bounds.right - inset, centerY], move: [bounds.left + inset, centerY] },
+      { start: [centerX, bounds.top + inset], move: [centerX, bounds.bottom - inset] },
+      { start: [centerX, bounds.bottom - inset], move: [centerX, bounds.top + inset] },
     ]
     for (const candidate of candidates) {
       const point = {
@@ -293,6 +296,7 @@ async function dragLessonToTarget(source, targetDay) {
         x: bounds.left + bounds.width * candidate.move[0],
         y: bounds.top + bounds.height * candidate.move[1],
       }
+      if (Math.hypot(dragPoint.x - point.x, dragPoint.y - point.y) < 8) continue
       const hit = document.elementFromPoint(point.x, point.y)
       const destinationHit = document.elementFromPoint(dragPoint.x, dragPoint.y)
       if (!hit || !element.contains(hit) || !destinationHit || !element.contains(destinationHit)) continue
@@ -388,7 +392,6 @@ async function dragLessonToTarget(source, targetDay) {
     }
     return window.__oskDragLifecycle
   })
-  console.log('OSK_NATIVE_DRAG_LIFECYCLE=' + JSON.stringify(lifecycle))
   const eventTypes = lifecycle.map(event => event.type)
   let previousIndex = -1
   for (const requiredType of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
