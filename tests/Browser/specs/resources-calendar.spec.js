@@ -4643,7 +4643,9 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
   // ready. Wait for the authoritative calendar state before measuring slots;
   // otherwise Vue can replace the day subtree while the range geometry is read.
   await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
-  const day = page.getByTestId('calendar-week-timeline').locator('[data-day-key="2026-09-15"]')
+  // View transitions may temporarily retain the outgoing board. Resolve
+  // the newest board/day pair so drag geometry never comes from the leaving tree.
+  const day = page.getByTestId('calendar-week-timeline').last().locator('[data-day-key="2026-09-15"]').last()
   // Exercise the real pointer lifecycle: production resolves document-level
   // release coordinates against the physical slot, without pointer capture.
   const dragRange = async (from, to) => {
