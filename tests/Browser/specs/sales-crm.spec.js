@@ -97,7 +97,8 @@ test('office daily task workspace supports priority, snooze, history and complet
   await page.context().clearCookies()
   await loginCrmOwner(page, owner)
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
-  const headers = { 'X-Office-Context': officeContext, 'Idempotency-Key': randomUUID() }
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const headers = { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() }
   const membersResponse = await page.request.get('/api/v1/sales/members', { headers })
   expect(membersResponse.status()).toBe(200)
   const membersPayload = await membersResponse.json()
