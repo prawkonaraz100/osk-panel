@@ -188,6 +188,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'revision' => str_repeat('0', 64), 'items' => [],
         ])->assertForbidden();
 
+        FoundationSchema::grant($owner['membership_id'], 'sales_leads.view', ['organization']);
         FoundationSchema::grant($owner['membership_id'], 'crm_saved_views.view_team', ['organization']);
         FoundationSchema::grant($owner['membership_id'], 'crm_saved_views.manage_team', ['organization']);
         $empty = $this->withSession($ownerSession)->getJson('/api/v1/private-views/leads/team')->assertOk()->json();
@@ -200,16 +201,22 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $private = $this->withSession($ownerSession)->getJson('/api/v1/private-views/leads')->assertOk()->json();
         $this->assertSame([], $private['items']);
 
-        $member = FoundationSchema::actorWithSalesCrm();
-        FoundationSchema::grant($member['membership_id'], 'crm_saved_views.view_team', ['organization']);
-        $memberSession = ['auth_session_id' => $member['session_id']];
+        $memberMembership = FoundationSchema::member($owner['organization_id']);
+        $memberUserId = DB::table('organization_memberships')->where('id', $memberMembership)->value('user_id');
+        $memberSessionId = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $memberSessionId, 'user_id' => $memberUserId, 'organization_membership_id' => $memberMembership,
+            'token_or_framework_session_hash' => hash('sha256', $memberSessionId), 'created_at' => now(),
+        ]);
+        FoundationSchema::grant($memberMembership, 'crm_saved_views.view_team', ['organization']);
+        $memberSession = ['auth_session_id' => $memberSessionId];
         $this->withSession($memberSession)->getJson('/api/v1/private-views/leads/team')
             ->assertOk()->assertJsonPath('items.0.name', 'Zaległe leady');
         $this->withSession($memberSession)->putJson('/api/v1/private-views/leads/team', [
             'revision' => $saved['revision'], 'items' => [],
         ])->assertForbidden();
         $this->assertSame(0, DB::table('membership_permissions')
-            ->where('membership_id', $member['membership_id'])
+            ->where('membership_id', $memberMembership)
             ->where('permission_code', 'crm_saved_views.manage_team')
             ->where('granted', true)->count());
     }

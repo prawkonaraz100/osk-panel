@@ -85,7 +85,7 @@ final class TeamPrivateViewController
                     $items[] = [
                         'name' => $name,
                         'filters' => $filters,
-                        'created_by_membership_id' => $item['created_by_membership_id'] ?? $actor['id'],
+                        'created_by_membership_id' => $actor['id'],
                         'updated_by_membership_id' => $actor['id'],
                     ];
                 }
