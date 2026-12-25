@@ -54,8 +54,8 @@ final class RecurringDrivingLessonSeriesService
                     if ($occurrenceDate->toDateString() < $start->toDateString()) {
                         continue;
                     }
-                    $occurrenceStart = $occurrenceDate->setTimeFrom($start);
-                    $occurrenceEnd = $occurrenceDate->setTimeFrom($end);
+                    $occurrenceStart = $occurrenceDate->setTime($start->hour, $start->minute, $start->second);
+                    $occurrenceEnd = $occurrenceDate->setTime($end->hour, $end->minute, $end->second);
                     if (! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceStart->toDateTimeImmutable(), $zone)
                         || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceEnd->toDateTimeImmutable(), $zone)
                         || $occurrenceStart->diffInMinutes($occurrenceEnd) !== $duration) {
