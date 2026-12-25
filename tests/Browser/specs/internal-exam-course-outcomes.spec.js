@@ -83,7 +83,7 @@ async function runAttempt(page, fixture, csrf, part, passed) {
   const coursePath = '/api/v1/course-enrollments/' + fixture.course_id + '/internal-exam-attempts'
   const created = await page.request.post(coursePath, {
     headers: responseHeaders(csrf, randomUUID()),
-    data: { exam_part: part, language_code: 'pl' },
+    data: { exam_part: part, language_code: fixture.language_code },
   })
   expect(created.status()).toBe(201)
   const attempt = await created.json()
