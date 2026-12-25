@@ -13,6 +13,7 @@ import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEd
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import CalendarDayCopyPanel from './CalendarDayCopyPanel.vue'
 import CalendarInstructorWeekCopyPanel from './CalendarInstructorWeekCopyPanel.vue'
+import CalendarWeeklyDispatchCopyPanel from './CalendarWeeklyDispatchCopyPanel.vue'
 import CalendarInstructorMonthCopyPanel from './CalendarInstructorMonthCopyPanel.vue'
 import CalendarVehicleMonthCopyPanel from './CalendarVehicleMonthCopyPanel.vue'
 import CalendarVehicleWeekCopyPanel from './CalendarVehicleWeekCopyPanel.vue'
@@ -162,6 +163,7 @@ const bulkReassignOpen = ref(false)
 const bulkCancelOpen = ref(false)
 const dayCopyOpen = ref(false)
 const instructorWeekCopyOpen = ref(false)
+const weeklyDispatchCopyOpen = ref(false)
 const instructorMonthCopyOpen = ref(false)
 const vehicleMonthCopyOpen = ref(false)
 const vehicleDayCopyOpen = ref(false)
@@ -182,7 +184,7 @@ function rememberCalendarModalTrigger(event: MouseEvent): void {
   }
 }
 
-type WorkspacePanel = 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel' | 'day-copy' | 'instructor-week-copy' | 'instructor-month-copy' | 'vehicle-day-copy' | 'vehicle-week-copy' | 'vehicle-month-copy'
+type WorkspacePanel = 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel' | 'day-copy' | 'instructor-week-copy' | 'instructor-month-copy' | 'vehicle-day-copy' | 'vehicle-week-copy' | 'vehicle-month-copy' | 'weekly-dispatch-copy'
 
 function openDispatchBulkPanel(panel: 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel', event: MouseEvent): void {
   rememberCalendarModalTrigger(event)
@@ -213,6 +215,7 @@ function closeWorkspacePanel(panel: WorkspacePanel): void {
     case 'vehicle-day-copy': vehicleDayCopyOpen.value = false; break
     case 'vehicle-week-copy': vehicleWeekCopyOpen.value = false; break
     case 'vehicle-month-copy': vehicleMonthCopyOpen.value = false; break
+    case 'weekly-dispatch-copy': weeklyDispatchCopyOpen.value = false; break
   }
 
   if (panel === 'bulk-reschedule' || panel === 'bulk-reassign' || panel === 'bulk-cancel') dispatchBulkSelectionScope.value = null
@@ -234,6 +237,7 @@ function closeActiveWorkspacePanel(): boolean {
   else if (vehicleDayCopyOpen.value) closeWorkspacePanel('vehicle-day-copy')
   else if (vehicleWeekCopyOpen.value) closeWorkspacePanel('vehicle-week-copy')
   else if (vehicleMonthCopyOpen.value) closeWorkspacePanel('vehicle-month-copy')
+  else if (weeklyDispatchCopyOpen.value) closeWorkspacePanel('weekly-dispatch-copy')
   else return false
   return true
 }
@@ -350,7 +354,7 @@ function activeCalendarDialog(): HTMLElement | null {
 }
 
 watch(
-  () => bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || dayCopyOpen.value || instructorWeekCopyOpen.value || instructorMonthCopyOpen.value || vehicleDayCopyOpen.value || vehicleWeekCopyOpen.value || vehicleMonthCopyOpen.value,
+  () => bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || dayCopyOpen.value || instructorWeekCopyOpen.value || instructorMonthCopyOpen.value || vehicleDayCopyOpen.value || vehicleWeekCopyOpen.value || vehicleMonthCopyOpen.value || weeklyDispatchCopyOpen.value,
   async (isOpen) => {
     if (!isOpen) return
     await nextTick()
@@ -363,7 +367,8 @@ watch(
                 : vehicleDayCopyOpen.value ? 'calendar-vehicle-day-copy'
                   : vehicleWeekCopyOpen.value ? 'calendar-vehicle-week-copy'
                     : vehicleMonthCopyOpen.value ? 'calendar-vehicle-month-copy'
-                      : null
+                      : weeklyDispatchCopyOpen.value ? 'calendar-weekly-dispatch-copy'
+                        : null
     if (!panelTestId) return
     const panel = document.querySelector<HTMLElement>(`[data-testid="${panelTestId}"]`)
     const firstField = panel?.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled])')
@@ -3031,6 +3036,15 @@ function handleError(caught: unknown): void {
           Kopiuj dzień pojazdu
         </button>
         <button
+          class="button ghost"
+          type="button"
+          :disabled="weeklyDispatchCopyOpen || !referencesLoaded || loading"
+          data-testid="open-calendar-weekly-dispatch-copy"
+          @click="rememberCalendarModalTrigger($event); weeklyDispatchCopyOpen = true"
+        >
+          Kopiuj tydzień całego OSK
+        </button>
+        <button
           class="button primary"
           type="button"
           @click="openCreate()"
@@ -3115,6 +3129,15 @@ function handleError(caught: unknown): void {
       :students="students"
       :instructors="staff"
       @close="closeWorkspacePanel('vehicle-month-copy')"
+      @saved="loadEvents"
+    />
+    <CalendarWeeklyDispatchCopyPanel
+      v-if="weeklyDispatchCopyOpen"
+      :organization-timezone="organizationTimezone"
+      :instructors="staff"
+      :students="students"
+      :vehicles="vehicles"
+      @close="closeWorkspacePanel('weekly-dispatch-copy')"
       @saved="loadEvents"
     />
     <CalendarInstructorWeekCopyPanel

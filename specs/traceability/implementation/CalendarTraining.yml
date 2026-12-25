@@ -1259,3 +1259,13 @@ changed_scope:
     authority: use elapsed-minute coordinates from the organization-local day timeline rather than subtracting wall-clock labels; reject ambiguous starts and ranges outside 30-240 minutes; no POST/PATCH on selection
     acceptance_test: Chromium verifies forward 10:00-11:30 and reverse 11:00-10:00 selection, exact date/time/duration prefill and zero mutation before explicit confirmation
     status: IN_PROGRESS
+
+  - evidence: docs/614-calendar-weekly-dispatch-copy.md + specs/screens/calendar.yml#weekly_dispatch_whole_osk_week_copy + resources/js/modules/CalendarTraining/CalendarWeeklyDispatchCopyPanel.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office can copy all eligible planned practical lessons for the entire OSK source week to the corresponding next-week weekdays in one reviewed operation, preserving each lesson's student/course/instructor/vehicle/location and OSK-local clock
+    domain_data: existing tenant-scoped calendar event projection and canonical training sessions; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events + existing per-lesson POST /api/v1/calendar/driving-lessons/preflight + existing idempotent POST /api/v1/calendar/driving-lessons/bulk-copy
+    permission: existing calendar.view and training_sessions.create; no new permission or grant
+    ui: whole-week operator panel loads the OSK Monday-Sunday range without resource filter, displays instructor/vehicle for each lesson, and offers per-item conflict skip decisions before one explicit save
+    authority: source week must begin Monday; use organization IANA timezone for week boundaries and local target clocks; only planned formal practical lessons with active course and assigned instructor are eligible; maximum 50; no preview mutation; all conflicts/blocks require explicit skip; final bulk-copy remains atomic/idempotent and revalidates canonical tenant/course/resource/document claims; no source mutation
+    acceptance_test: Chromium verifies OSK week boundaries, multiple lessons, conflict preview, zero writes before confirmation, explicit skip, one bulk write, preserved resource/course assignment and source-week immutability; existing PostgreSQL bulk-copy tenant isolation/default-deny/atomic rollback remain mandatory
+    status: IN_PROGRESS
