@@ -349,6 +349,7 @@ final class SalesLeadController
             $this->sessionId($request), $input['period'] ?? 'all', $input['scope'] ?? 'team',
             (int) ($input['page'] ?? 1), (int) ($input['per_page'] ?? 20),
         );
+
         return response()->json($data)->header('Cache-Control', 'no-store');
     }
 
@@ -371,9 +372,11 @@ final class SalesLeadController
             $organizationId, 'sales_lead_tasks.create', $this->idempotencyKey($request), $input,
             function () use ($sessionId, $input, $request): array {
                 $body = $this->leads->createOfficeTask($sessionId, $input, $this->requestId($request));
+
                 return ['status' => 201, 'resource_type' => 'sales_lead_task', 'resource_id' => (string) $body['id'], 'body' => $body];
             },
         );
+
         return response()->json($result['body'], $result['status'])->header('ETag', $this->leads->etag($result['body']));
     }
 
@@ -397,9 +400,11 @@ final class SalesLeadController
             ['task_id' => $taskId, ...$input],
             function () use ($sessionId, $taskId, $input, $request): array {
                 $body = $this->leads->mutateOfficeTask($sessionId, $taskId, $input, $this->requestId($request));
+
                 return ['status' => 200, 'resource_type' => 'sales_lead_task', 'resource_id' => $taskId, 'body' => $body];
             },
         );
+
         return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
     }
 
