@@ -1005,6 +1005,7 @@ final class SalesLeadService
             $taskReferences = DB::table('sales_lead_tasks')
                 ->where('organization_id', $actor['organization_id'])
                 ->whereIn('id', $ids)
+                ->whereNotNull('sales_lead_id')
                 ->orderBy('sales_lead_id')
                 ->orderBy('id')
                 ->get(['id', 'sales_lead_id']);
