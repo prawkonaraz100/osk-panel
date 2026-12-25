@@ -1969,58 +1969,6 @@ function allowLessonDrop(event: DragEvent): void {
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
-function dropWeeklyDispatchResourceAtPosition(
-  event: DragEvent,
-  resourceId: string,
-  resourceKind: 'instructor' | 'vehicle',
-): void {
-  const resource = event.currentTarget
-  if (!(resource instanceof HTMLElement)) return
-  const daysContainer = resource.querySelector<HTMLElement>('.weekly-dispatch-days')
-  const bounds = daysContainer?.getBoundingClientRect()
-  if (!bounds || event.clientX < bounds.left || event.clientX > bounds.right
-    || event.clientY < bounds.top || event.clientY > bounds.bottom) return
-
-  // Resolve a published availability window from the actual pointer location
-  // before falling back to a day-level assignment. The resource article is a
-  // capture boundary, so Chromium may retarget drop away from the nested slot.
-  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
-  const availabilityTarget = pointTarget instanceof Element
-    ? pointTarget.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
-    : null
-  const slotId = availabilityTarget?.dataset.slotId
-  if (slotId) {
-    event.preventDefault()
-    event.stopPropagation()
-    if (resourceKind === 'instructor') {
-      const slot = instructorAvailabilitySlots.value.find(candidate =>
-        candidate.id === slotId && candidate.instructor_id === resourceId)
-      if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: resourceId })
-    } else {
-      const slot = vehicleAvailabilitySlots.value.find(candidate =>
-        candidate.id === slotId && candidate.vehicle_id === resourceId)
-      if (slot) dropLessonAtAvailability(event, slot, { kind: 'vehicle', id: resourceId })
-    }
-    return
-  }
-
-  const targetDay = Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
-    .find(day => {
-      const rect = day.getBoundingClientRect()
-      return event.clientX >= rect.left && event.clientX <= rect.right
-        && event.clientY >= rect.top && event.clientY <= rect.bottom
-    })
-  const date = targetDay?.dataset.date
-  if (!date) return
-
-  // The resource lane remains a valid drop boundary when Chromium retargets
-  // the final drag event from a day cell to the containing resource article.
-  event.preventDefault()
-  event.stopPropagation()
-  if (resourceKind === 'instructor') dropLesson(event, date, resourceId)
-  else dropVehicleLesson(event, date, resourceId)
-}
-
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
   const availabilityTarget = event.target instanceof Element
     ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
@@ -2215,17 +2163,6 @@ function startWeekTimelineRangeAtSlot(
   // Avoid re-hit-testing its coordinates: overlapping timeline layers and
   // scrolling can make elementFromPoint disagree with the event target.
   weekTimelineRangeAnchor.value = { dayKey, elapsedMinutes, time, pointerId }
-}
-
-function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLButtonElement): void {
-  startWeekTimelineRangeAtSlot(event, dayKey, slot, event.pointerId)
-}
-
-// Chromium normally emits pointerdown before mousedown. Keep the mouse path
-// as a native fallback for environments where only compatibility mouse events
-// reach the slot; the pointer path wins when both are delivered.
-function startWeekTimelineMouseRange(event: MouseEvent, dayKey: string, slot: HTMLButtonElement): void {
-  startWeekTimelineRangeAtSlot(event, dayKey, slot, -1)
 }
 
 function startWeekTimelineRangeFromPoint(event: MouseEvent | PointerEvent, dayKey: string): void {
