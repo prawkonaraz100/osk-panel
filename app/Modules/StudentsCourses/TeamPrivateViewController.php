@@ -43,8 +43,10 @@ final class TeamPrivateViewController
             $actor = $this->tenant->activeMembershipForSession($session);
             $org = $actor['organization_id'];
             $write = $request->isMethod('PUT');
-            $permission = $write ? 'crm_saved_views.manage_team' : 'crm_saved_views.view_team';
-            $this->tenant->requireOrganizationPermission($session, $org, $permission);
+            $this->tenant->requireOrganizationPermission($session, $org, 'crm_saved_views.view_team');
+            if ($write) {
+                $this->tenant->requireOrganizationPermission($session, $org, 'crm_saved_views.manage_team');
+            }
             $query = DB::table('organization_settings')->where('organization_id', $org);
             if ($write) {
                 DB::table('organizations')->where('id', $org)->lockForUpdate()->firstOrFail();
@@ -107,7 +109,12 @@ final class TeamPrivateViewController
                 $revision = hash('sha256', $context.':'.$token);
             }
 
-            return response()->json(['revision' => $revision, 'items' => $items])
+            $visibleItems = array_map(static fn (array $item): array => [
+                'name' => (string) $item['name'],
+                'filters' => (array) $item['filters'],
+            ], $items);
+
+            return response()->json(['revision' => $revision, 'items' => $visibleItems])
                 ->header('Cache-Control', 'private, no-store');
         });
     }

@@ -197,6 +197,10 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'items' => [['name' => 'Zaległe leady', 'filters' => ['followUpFilter' => 'overdue']]],
         ])->assertOk()->assertJsonCount(1, 'items')->json();
         $this->assertSame('Zaległe leady', $saved['items'][0]['name']);
+        $this->assertArrayNotHasKey('created_by_membership_id', $saved['items'][0]);
+        $this->withSession($ownerSession)->putJson('/api/v1/private-views/leads/team', [
+            'revision' => $saved['revision'], 'items' => [['name' => 'Niedozwolony', 'filters' => ['sql' => '1=1']]],
+        ])->assertUnprocessable();
 
         $private = $this->withSession($ownerSession)->getJson('/api/v1/private-views/leads')->assertOk()->json();
         $this->assertSame([], $private['items']);
