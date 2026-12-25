@@ -2044,9 +2044,16 @@ function dropWeeklyDispatchResourceAtPosition(
 }
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
-  const availabilityTarget = event.target instanceof Element
-    ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
-    : null
+  // Native drag events can be retargeted to an overlay or ancestor even when
+  // the pointer is physically over a published availability window. Resolve
+  // the physical drop point first; the day-level capture handler runs before
+  // the nested slot handler and must not consume the lesson as a plain-day drop.
+  const physicalTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const availabilityTarget = (physicalTarget instanceof Element ? physicalTarget : null)
+    ?.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+    ?? (event.target instanceof Element
+      ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+      : null)
   if (availabilityTarget) {
     // The instructor day is the stable capture boundary for this nested
     // target. Resolve the published slot here rather than relying on a second
@@ -2347,12 +2354,19 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   // If pointer capture ever retargets the event, the slot geometry check in
   // weekTimelineSlotAtPoint rejects the origin and falls back to elementFromPoint.
   const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey, event.target, true)
-  const endElapsedMinutes = target && !target.disabled
+  const releasedElapsedMinutes = target && !target.disabled
     ? Number(target.dataset.elapsedMinutes)
-    : anchor.lastElapsedMinutes
-  const endTime = target && !target.disabled
-    ? target.dataset.time
-    : anchor.lastTime
+    : null
+  const releasedTime = target && !target.disabled ? target.dataset.time : null
+  // Some browser input paths retarget pointerup to the pressed slot. That
+  // target is valid DOM but not the physical end of the drag; in that case use
+  // the last distinct slot observed during pointermove instead of discarding
+  // the completed range as a zero-length selection.
+  const releaseIsDistinct = releasedElapsedMinutes !== null
+    && Number.isFinite(releasedElapsedMinutes)
+    && releasedElapsedMinutes !== anchor.elapsedMinutes
+  const endElapsedMinutes = releaseIsDistinct ? releasedElapsedMinutes : anchor.lastElapsedMinutes
+  const endTime = releaseIsDistinct ? releasedTime : anchor.lastTime
   if (endElapsedMinutes === null || !Number.isFinite(endElapsedMinutes)
     || !endTime || endElapsedMinutes === anchor.elapsedMinutes) return
 
