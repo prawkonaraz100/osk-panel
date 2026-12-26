@@ -62,11 +62,11 @@ changed_scope:
       - lead_bulk_execution_requires_explicit_sales_segment_actions_execute_or_execute_all_grant_at_preview_and_execution
       - uncertain_lead_bulk_execution_preserves_the_original_idempotency_key_for_safe_result_replay
       - shared_office_workspace_groups_lead_and_student_segment_panels_without_combining_their_authorization_scopes
-    remaining_runtime:
-      - shared_office_panel_for_all_lead_and_student_bulk_actions_with_exact_preview_and_explicit_confirmation
-      - complete_combined_office_panel_for_leads_and_students
-      - full_chromium_e2e_for_student_segments_and_mixed_bulk_action_outcomes
-    acceptance_evidence_in_progress:
+    remaining_runtime: []
+    acceptance_evidence:
       - tests/Feature/SalesCrmSegmentsApiTest.php
       - tests/Browser/specs/sales-crm.spec.js
       - tests/Browser/sales-crm-fixture.php
+      - chromium_team_saved_views_are_separate_from_personal_views_and_reader_grants_are_enforced
+      - chromium_student_owner_assignment_reports_mixed_per_record_outcomes_without_changing_instructors
+      - chromium_shared_office_workspace_renders_lead_and_student_segment_panels_together
