@@ -502,6 +502,36 @@ final class SalesCrmSegmentsApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['subject_type']);
     }
 
+    public function test_office_bulk_lead_preview_contains_only_explicitly_selected_segment_members(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $assignee = FoundationSchema::member($actor['organization_id']);
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_segments.view', 'sales_segments.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $leads = app(SalesLeadService::class);
+        $selected = $leads->create($actor['session_id'], [
+            'first_name' => 'Wybrany', 'last_name' => 'Lead', 'phone' => '500333761', 'source_code' => 'explicit-selection',
+        ], (string) Str::uuid7());
+        $notSelected = $leads->create($actor['session_id'], [
+            'first_name' => 'Pominięty', 'last_name' => 'Lead', 'phone' => '500333762', 'source_code' => 'explicit-selection',
+        ], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Jawny wybór leadów', 'criteria' => ['source_code' => 'explicit-selection'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_lead_owner',
+            'subject_type' => 'lead',
+            'assigned_membership_id' => $assignee,
+            'selection_ids' => [$selected['id']],
+        ])->assertOk()->assertJsonPath('count', 1)->json();
+
+        $this->assertSame([$selected['id']], array_column($preview['records'], 'id'));
+        $this->assertNotContains($notSelected['id'], array_column($preview['records'], 'id'));
+    }
+
     public function test_office_bulk_action_persists_success_and_stale_record_conflict_independently(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
