@@ -46,7 +46,6 @@ final class SalesOfficeSegmentBulkActionService
             $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $segmentId);
             $members = $this->officeSegments->list($sessionId, 'student', $filters)['data'];
             $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label']], $members);
-            $context = array_slice($context, 0, 50);
         }
         if ($context === [] || count($context) > 50) {
             throw ValidationException::withMessages(['segment' => ['Segment musi zawierać od 1 do 50 rekordów.']]);
