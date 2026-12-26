@@ -20,7 +20,7 @@ final class Stage5SalesCrmSegmentsMigrationPlan
 
     private const AUTHORITY_FILE = 'specs/database/sales-crm-segments.yml';
 
-    private const AUTHORITY_BLOB = '894859f91b75d4193769936ab5c888bcaf13764a';
+    private const AUTHORITY_BLOB = 'af31fa3411b6bbc41b9f7790aa05c3a3fe50789a';
 
     private const ROOT = 'database/migrations/stage5/sales-crm-segments';
 
