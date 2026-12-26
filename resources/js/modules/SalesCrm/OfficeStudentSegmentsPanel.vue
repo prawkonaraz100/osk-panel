@@ -300,7 +300,7 @@ async function executeCourseStageBatch() {
 onMounted(async () => {
   if (!props.canView) return
   try {
-    await loadSaved()
+    await Promise.all([loadSaved(), loadOwners()])
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się pobrać segmentów kursantów.'
   }
