@@ -3809,7 +3809,9 @@ test('office student owner assignment reports mixed per-record outcomes without 
     courseIds.push((await courseResponse.json()).id)
   }
 
-  await expect(page.getByRole('region', { name: 'Segmenty kursantów biura' })).toHaveCount(0)
+  // The student segment panel is intentionally mounted whenever its view grants are present;
+  // opening office segmentation activates (and refreshes) its owner picker without remounting it.
+  await expect(page.getByRole('region', { name: 'Segmenty kursantów biura' })).toBeVisible()
   await page.getByRole('button', { name: 'Segmentacja biura', exact: true }).click()
   const officeWorkspace = page.getByRole('region', { name: 'Warsztat segmentacji biura' })
   await expect(officeWorkspace.getByRole('region', { name: 'Prywatne segmenty CRM' })).toBeVisible()
