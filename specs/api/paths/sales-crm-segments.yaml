@@ -211,6 +211,7 @@ paths:
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
                 assigned_membership_id: { type: [string, 'null'], format: uuid }
+                assigned_instructor_id: { type: string, format: uuid }
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
                 reason_code: { type: [string, 'null'], maxLength: 64 }
       responses:
