@@ -201,9 +201,9 @@ final class SalesOfficeSegmentBulkActionService
                         'batch_id' => $batchId,
                         'segment_id' => (string) $preview->segment_id,
                         'action' => (string) $preview->action,
+                        'result_status' => (string) $result['status'],
                         'reason' => $result['reason'],
-                        'effect' => $result['effect'],
-                    ]],
+                    ], 'archived' => false],
                 );
             }
             DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
