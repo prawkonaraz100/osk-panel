@@ -3803,7 +3803,7 @@ for (const scenario of [
   })
 }
 
-test('office student owner assignment reports mixed per-record outcomes without changing instructors in Chromium', async ({ page }) => {
+test('chromium shared office bulk panel runs student owner assignment with mixed per-record outcomes', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-student-bulk-actions'], { cwd: root, env: process.env })
   await page.context().clearCookies()
@@ -3914,7 +3914,7 @@ test('office student owner assignment reports mixed per-record outcomes without 
   expect((await secondCourse.json()).lead_instructor_id).toBe(instructor.id)
 })
 
-test('office lead panel previews and executes an explicit whole-segment task batch', async ({ page }) => {
+test('chromium shared office bulk panel executes whole-segment lead follow-up with exact preview', async ({ page }) => {
   const owner = await registerOwner(page)
   const fixture = JSON.parse(execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-bulk-actions'], { cwd: root, env: process.env, encoding: 'utf8' }))
   await page.context().clearCookies()
@@ -3954,7 +3954,7 @@ test('office lead panel previews and executes an explicit whole-segment task bat
   }
 })
 
-test('office lead owner assignment reports mixed per-record outcomes in the real CRM panel', async ({ page }) => {
+test('chromium shared office bulk panel runs lead owner assignment with mixed outcomes', async ({ page }) => {
   const owner = await registerOwner(page)
   const fixture = JSON.parse(execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-bulk-actions'], { cwd: root, env: process.env, encoding: 'utf8' }))
   await page.context().clearCookies()
