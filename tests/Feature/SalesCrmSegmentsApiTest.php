@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\SalesCrm\SalesCrmLeadSegmentProjection;
 use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\SalesCrm\SalesOfficeSegmentBulkActionService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Support\Facades\Concurrency;
