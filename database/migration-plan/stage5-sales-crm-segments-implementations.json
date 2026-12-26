@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "plan_git_blob": "e60eab04d4595a67ddbb87040c562c91af4dc04b",
+  "plan_git_blob": "4986b4824fcdf212e3cb11a82a53229caeef5ffc",
   "helper_git_blob": "7052eeeba9ae0f7a68e3a5c372724304c8bb4be6",
   "stage5_root": "database/migrations/stage5/sales-crm-segments",
   "implemented_steps": [
@@ -73,6 +73,15 @@
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000006_widen_office_bulk_action_counts.php",
       "migration_name": "2026_12_26_000006_widen_office_bulk_action_counts",
       "file_git_blob": "d4167f289ab113300a77feb679ffe6b4ccfddf23",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000007_add_resumable_office_bulk_batch_state.php",
+      "migration_name": "2026_12_26_000007_add_resumable_office_bulk_batch_state",
+      "file_git_blob": "ff8b7e1a6aa1d32da4299bf622c4b456aa3732d7",
       "restart_classification": "manual_review",
       "safe_down": false
     }
