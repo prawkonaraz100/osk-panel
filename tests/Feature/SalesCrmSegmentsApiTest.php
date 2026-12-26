@@ -290,6 +290,15 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $interrupted = $this->withSession($session)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'])
             ->assertOk()->assertJsonPath('status', 'running')->assertJsonPath('can_resume', true);
         $this->assertSame(50, $interrupted->json('processed_count'));
+        // Simulate the durable database state left if the PHP request/process
+        // is terminated after the first committed 50-record chunk but before it
+        // can persist the normal paused checkpoint. Resume must recover "running".
+        DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->update([
+            'status' => 'running',
+            'stop_requested_at' => null,
+            'updated_at' => now(),
+        ]);
+
         $resumed = null;
         for ($attempt = 0; $attempt < 10; $attempt++) {
             $resumed = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
@@ -818,7 +827,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame($cancelledCourse['id'], $cancelledResults[0]['course_id']);
     }
 
-    public function test_student_all_segment_bulk_owner_assignment_processes_more_than_250_courses_in_one_resumable_report(): void
+    public function test_student_all_segment_bulk_owner_assignment_recovers_interrupted_running_batch_over_250_courses(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'staff.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
