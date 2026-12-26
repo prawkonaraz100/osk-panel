@@ -31,7 +31,7 @@
     {
       "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
       "type": "office_segment_bulk_action_previews_batches_and_per_record_results",
-      "object_name": "sales_office_bulk_action_previews,sales_office_bulk_action_batches,sales_office_bulk_action_results,course_enrollments.owner_membership_id,unbounded_office_bulk_action_aggregate_counters",
+      "object_name": "sales_office_bulk_action_previews,sales_office_bulk_action_batches,sales_office_bulk_action_results,course_enrollments.owner_membership_id,unbounded_office_bulk_action_aggregate_counters,resumable_bulk_batch_status_next_offset_and_stop_checkpoint",
       "phases": [
         "expand"
       ],
