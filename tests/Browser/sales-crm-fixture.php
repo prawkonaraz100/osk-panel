@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Modules\ResourcesCore\StaffService;
 use App\Modules\SalesCrm\SalesCrmSegmentsService;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
-use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
