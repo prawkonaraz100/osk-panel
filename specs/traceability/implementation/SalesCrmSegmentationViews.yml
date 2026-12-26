@@ -30,6 +30,7 @@ changed_scope:
       - persisted_owner_private_student_segment_definitions_in_versioned_organization_settings
       - student_segment_create_list_update_archive_with_optimistic_versioning
       - student_segment_filter_evaluation_reuses_authorized_student_course_finance_progress_projections
+      - student_segment_status_filters_use_course_lifecycle_timestamps_independently_from_training_stage_filters
       - student_segment_default_deny_and_owner_isolation_feature_coverage
       - team_saved_views_separate_view_and_manage_grants_with_default_deny
       - team_saved_view_ui_hides_create_update_and_delete_controls_without_manage_team_grant
@@ -72,6 +73,7 @@ changed_scope:
     remaining_runtime: []
     acceptance_evidence:
       - tests/Feature/SalesCrmSegmentsApiTest.php
+      - student_segment_lifecycle_status_and_stage_filters_feature_test
       - student_owner_picker_staff_view_default_deny_feature_test
       - office_bulk_all_segment_251_record_chunking_and_resume_feature_test
       - tests/Browser/specs/sales-crm.spec.js
