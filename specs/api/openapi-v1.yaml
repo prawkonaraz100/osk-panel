@@ -118,6 +118,8 @@ paths:
   /sales/office-segments/bulk-action-reports/{batchId}: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}' }
   /sales/office-segments/bulk-action-reports/{batchId}/pause: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}~1pause' }
   /sales/office-segments/bulk-action-reports/{batchId}/resume: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}~1resume' }
+  /sales/office-segments/bulk-action-reports/{batchId}/pause: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}~1pause' }
+  /sales/office-segments/bulk-action-reports/{batchId}/resume: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}~1resume' }
   /sales/segments: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments' }
   /sales/segments/{segmentId}/snapshots: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments~1{segmentId}~1snapshots' }
   /sales/segments/{segmentId}/leads: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments~1{segmentId}~1leads' }
