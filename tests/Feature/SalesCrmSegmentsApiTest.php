@@ -204,9 +204,11 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'selection_per_page' => 1,
         ])->assertOk()->assertJsonPath('count', 1)->assertJsonPath('selection.page', 2)
             ->assertJsonPath('selection.per_page', 1)->assertJsonPath('selection.total', 2)
-            ->assertJsonPath('selection.last_page', 2)->json();
+            ->assertJsonPath('selection.last_page', 2)
+            ->assertJsonPath('records.0.label', 'A Partia')->json();
 
         $this->assertCount(1, $preview['records']);
+        $this->assertSame('A Partia', $preview['records'][0]['label']);
         $this->assertNotEmpty($preview['preview_token']);
 
         $executePayload = [
