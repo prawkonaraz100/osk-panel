@@ -48,9 +48,9 @@ final class RestoreDrillHarnessContractTest extends TestCase
         $this->assertStringContainsString('runtime-tests-shard', $aggregateBlock);
         $this->assertStringContainsString('runtime-migrations-and-restore', $aggregateBlock);
         $this->assertStringContainsString('if: always()', $aggregateBlock);
-        $this->assertStringContainsString('shard: [0, 1, 2, 3]', $workflow);
-        $this->assertStringContainsString('run: bash scripts/ci/run-runtime-test-shard.sh "${{ matrix.shard }}" 4', $workflow);
-        $this->assertStringContainsString('run-runtime-test-shard.sh --verify-only 4', $workflow);
+        $this->assertStringContainsString('shard: [0, 1, 2, 3, 4]', $workflow);
+        $this->assertStringContainsString('run: bash scripts/ci/run-runtime-test-shard.sh "${{ matrix.shard }}" 5', $workflow);
+        $this->assertStringContainsString('run-runtime-test-shard.sh --verify-only 5', $workflow);
 
         $this->assertStringContainsString("find tests/Unit tests/Feature -type f -name '*Test.php'", $shardScript);
         $this->assertStringContainsString('Duplicate test file in shard plan', $shardScript);

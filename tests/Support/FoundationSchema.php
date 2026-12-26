@@ -30,6 +30,9 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'sales_office_bulk_action_results',
+        'sales_office_bulk_action_batches',
+        'sales_office_bulk_action_previews',
         'sales_crm_segment_action_batches',
         'sales_crm_segment_members',
         'sales_lead_tag_assignments',
@@ -284,6 +287,27 @@ final class FoundationSchema
         app(FoundationReferenceCatalogSeeder::class)->run();
         app(ResourceReferenceCatalogSeeder::class)->run();
         self::ensureSalesCrmAccessMigrated();
+        self::ensureOfficeBulkActionTablesMigrated();
+    }
+
+    private static function ensureOfficeBulkActionTablesMigrated(): void
+    {
+        self::ensureSalesCrmSegmentsMigrated();
+
+        foreach ([
+            'sales_office_bulk_action_previews',
+            'sales_office_bulk_action_batches',
+            'sales_office_bulk_action_results',
+        ] as $table) {
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("Stage-5 CRM office bulk-actions migration did not create {$table}.");
+            }
+        }
+        foreach (['idempotency_key', 'request_hash', 'conflict_count', 'denied_count'] as $column) {
+            if (! Schema::hasColumn('sales_office_bulk_action_batches', $column)) {
+                throw new LogicException("Stage-5 CRM office bulk-actions migration did not create {$column}.");
+            }
+        }
     }
 
     public static function ensureGroupTheoryMigrated(): void

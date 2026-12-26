@@ -108,6 +108,18 @@ paths:
   /sales/report: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1report' }
   /sales/members: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1members' }
   /private-views/{area}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1private-views~1{area}' }
+  /private-views/{area}/team: { $ref: './paths/sales-crm-segments.yaml#/paths/~1private-views~1{area}~1team' }
+  /sales/office-segments: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments' }
+  /sales/office-segments/saved: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1saved' }
+  /sales/office-segments/{segmentId}: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1{segmentId}' }
+  /sales/office-segments/{segmentId}/archive: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1{segmentId}~1archive' }
+  /sales/office-segments/{segmentId}/bulk-actions: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1{segmentId}~1bulk-actions' }
+  /sales/office-segments/{segmentId}/bulk-actions/preview: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1{segmentId}~1bulk-actions~1preview' }
+  /sales/office-segments/bulk-action-reports/{batchId}: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}' }
+  /sales/office-segments/bulk-action-reports/{batchId}/pause: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}~1pause' }
+  /sales/office-segments/bulk-action-reports/{batchId}/resume: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}~1resume' }
+  /sales/office-segments/bulk-action-reports/{batchId}/pause: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}~1pause' }
+  /sales/office-segments/bulk-action-reports/{batchId}/resume: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1bulk-action-reports~1{batchId}~1resume' }
   /sales/segments: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments' }
   /sales/segments/{segmentId}/snapshots: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments~1{segmentId}~1snapshots' }
   /sales/segments/{segmentId}/leads: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments~1{segmentId}~1leads' }
@@ -136,6 +148,7 @@ paths:
   /students/{studentId}/learning-accounts/{accountId}/access-handoffs/{handoffId}/pdf: { $ref: './paths/students-courses.yaml#/paths/~1students~1{studentId}~1learning-accounts~1{accountId}~1access-handoffs~1{handoffId}~1pdf' }
   /students/{studentId}/progress: { $ref: './paths/students-courses.yaml#/paths/~1students~1{studentId}~1progress' }
 
+  /course-owner-members: { $ref: './paths/students-courses.yaml#/paths/~1course-owner-members' }
   /students/{studentId}/course-enrollments: { $ref: './paths/students-courses.yaml#/paths/~1students~1{studentId}~1course-enrollments' }
   /course-enrollments/{courseEnrollmentId}: { $ref: './paths/students-courses.yaml#/paths/~1course-enrollments~1{courseEnrollmentId}' }
   /course-enrollments/{courseEnrollmentId}/cancel: { $ref: './paths/students-courses.yaml#/paths/~1course-enrollments~1{courseEnrollmentId}~1cancel' }

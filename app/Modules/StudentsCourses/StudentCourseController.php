@@ -7,6 +7,7 @@ use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -170,6 +171,22 @@ final class StudentCourseController
 
         return response()->json($result['body'], $result['status'])
             ->header('ETag', $this->students->etag($result['body']));
+    }
+
+    public function courseOwnerMembers(Request $request): JsonResponse
+    {
+        $sessionId = $this->sessionId($request);
+        $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
+        $members = DB::table('organization_memberships as m')
+            ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('m.organization_id', $membership['organization_id'])
+            ->where('m.status', 'active')
+            ->orderBy('m.id')
+            ->get(['m.id', 'u.first_name', 'u.last_name'])
+            ->map(static fn ($row): array => ['id' => (string) $row->id, 'label' => trim($row->first_name.' '.$row->last_name)]);
+
+        return response()->json(['data' => $members])->header('Cache-Control', 'private, no-store');
     }
 
     public function coursesList(Request $request, string $studentId): JsonResponse

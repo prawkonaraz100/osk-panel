@@ -206,9 +206,292 @@ paths:
               properties:
                 preview_token: { type: string, maxLength: 20000 }
                 confirm_count: { type: integer, minimum: 1, maximum: 50 }
+                title: { type: string, minLength: 1, maxLength: 160 }
+                due_at: { type: string, format: date-time }
+                priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
+                assigned_membership_id: { type: string, format: uuid }
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: [string, 'null'], maxLength: 64 }
       responses:
         '200': { description: Immutable batch report; repeated idempotency key replays the original result }
         '403': { description: Missing explicit permission }
         '404': { description: Segment is not visible }
         '409': { description: Expired or mismatched preview, stale versions, changed membership or idempotency conflict }
         '422': { description: Invalid confirmation }
+
+  /private-views/{area}/team:
+    get:
+      tags: [SalesCRM]
+      operationId: salesCrmTeamSavedViewsList
+      x-requirement-id: sales.saved_views.team.list
+      x-permission: crm_saved_views.view_team
+      x-runtime-status: implemented
+      description: Lists same-organization shared saved views for the requested supported CRM area. Private member views remain separate. The active membership authorization version is part of the revision context.
+      parameters:
+        - { name: area, in: path, required: true, schema: { type: string, enum: [leads, students, queue, progress] } }
+      responses:
+        '200': { description: Team views visible to explicitly authorized members }
+        '403': { description: Missing explicit team-view visibility permission }
+    put:
+      tags: [SalesCRM]
+      operationId: salesCrmTeamSavedViewsReplace
+      x-requirement-id: sales.saved_views.team.replace
+      x-permission: [crm_saved_views.view_team, crm_saved_views.manage_team]
+      x-runtime-status: implemented
+      description: Replaces the team-view collection using an optimistic revision. Each view is creator-attributed and audited. No private view is exposed or modified.
+      parameters:
+        - { name: area, in: path, required: true, schema: { type: string, enum: [leads, students, queue, progress] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, items]
+              properties:
+                revision: { type: string, minLength: 64, maxLength: 64 }
+                items:
+                  type: array
+                  maxItems: 32
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [name, filters]
+                    properties:
+                      name: { type: string, minLength: 1, maxLength: 60 }
+                      filters: { type: object }
+      responses:
+        '200': { description: New revision and visible team views }
+        '403': { description: Missing explicit team-view visibility or management grant }
+        '409': { description: Stale revision or changed authorization context }
+        '422': { description: Unsupported filters, duplicate names or more than 32 views }
+
+  /sales/office-segments:
+    get:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsList
+      x-requirement-id: sales.office_segments.list
+      x-permission: [sales_leads.view, crm_office_segments.view_students]
+      x-runtime-status: implemented
+      description: Returns a tenant-scoped lead or student office projection. Student results require explicit office visibility and the intersection of each underlying source permission/scope. A saved_segment_id may select an owned, persisted student definition.
+      parameters:
+        - { name: subject_type, in: query, required: true, schema: { type: string, enum: [lead, student] } }
+        - { name: saved_segment_id, in: query, schema: { type: string, format: uuid } }
+        - { name: filters, in: query, schema: { type: object } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 50 } }
+      responses:
+        '200': { description: Tenant-scoped office records with total count and explicit page/last_page metadata; no silent result truncation }
+        '403': { description: Missing explicit visibility or source-data grant }
+        '404': { description: Saved segment is not visible }
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsCreate
+      x-requirement-id: sales.office_segments.create
+      x-permission: [crm_office_segments.view_students, crm_office_segments.manage_students]
+      x-runtime-status: implemented
+      description: Persists a private student office segment definition in versioned organization settings. Definitions are visible only to their owner; filters are server-whitelisted. Lead definitions continue to use the durable sales segment resource.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, subject_type, filters]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                subject_type: { type: string, const: student }
+                filters: { type: object }
+      responses:
+        '201': { description: Private persisted student segment created }
+        '403': { description: Missing explicit student segment management grant }
+        '422': { description: Unsupported or unauthorized criteria }
+
+  /sales/office-segments/saved:
+    get:
+      tags: [SalesCRM]
+      operationId: salesOfficeStudentSegmentsSavedList
+      x-requirement-id: sales.office_segments.saved.list
+      x-permission: [crm_office_segments.view_students]
+      x-runtime-status: implemented
+      description: Lists active student segment definitions owned by the active membership only.
+      parameters:
+        - { name: subject_type, in: query, required: true, schema: { type: string, const: student } }
+      responses:
+        '200': { description: Private saved student segment definitions and settings revision }
+        '403': { description: Missing explicit student segment visibility grant }
+
+  /sales/office-segments/{segmentId}:
+    patch:
+      tags: [SalesCRM]
+      operationId: salesOfficeStudentSegmentUpdate
+      x-requirement-id: sales.office_segments.saved.update
+      x-permission: [crm_office_segments.view_students, crm_office_segments.manage_students]
+      x-runtime-status: implemented
+      description: Updates an owned student segment using optimistic versioning.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string, pattern: '^"v[1-9][0-9]*"$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, filters]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                filters: { type: object }
+      responses:
+        '200': { description: Updated student segment and incremented version }
+        '403': { description: Missing explicit management grant }
+        '404': { description: Segment is not owned by the active membership }
+        '409': { description: Stale version }
+
+  /sales/office-segments/{segmentId}/archive:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeStudentSegmentArchive
+      x-requirement-id: sales.office_segments.saved.archive
+      x-permission: [crm_office_segments.view_students, crm_office_segments.manage_students]
+      x-runtime-status: implemented
+      description: Archives an owned student segment definition without changing source records.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string, pattern: '^"v[1-9][0-9]*"$' } }
+      responses:
+        '200': { description: Archived segment and incremented version }
+        '403': { description: Missing explicit management grant }
+        '404': { description: Segment is not owned by the active membership }
+        '409': { description: Stale version }
+
+  /sales/office-segments/{segmentId}/bulk-actions/preview:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkActionPreview
+      x-requirement-id: sales.office_segments.bulk_action.preview
+      x-permission: [sales_leads.view, sales_segments.view, sales_segment_actions.execute, sales_leads.assign, sales_leads.transition, courses.edit, courses.stage.change, crm_office_segments.view_students, crm_office_segment_actions.execute_students]
+      x-runtime-status: implemented
+      description: Creates a short-lived encrypted preview for one explicitly selected page (1–50 records), an explicit unique selection of up to 50 lead IDs, or the complete current segment. Full-segment mode fetches and snapshots the entire tenant-authorized result in explicit server pages of 50; no silent truncation is applied. Every supplied lead ID is revalidated against current segment membership; student previews may be page-scoped or explicitly request all_segment; all-segment mode reports total count and page count. Lead execution requires sales_segment_actions.execute or its explicitly delegated sales_segment_actions.execute_all alternative, plus the action-specific domain grant and source-data visibility; unsupported subject/action pairs are rejected.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, subject_type]
+              properties:
+                action: { type: string, enum: [create_follow_up_task, assign_lead_owner, assign_student_owner, transition_lead_status, transition_course_stage] }
+                subject_type: { type: string, enum: [lead, student] }
+                title: { type: string, minLength: 1, maxLength: 160 }
+                due_at: { type: string, format: date-time }
+                priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
+                assigned_membership_id: { type: string, format: uuid }
+                selection_mode: { type: string, enum: [current_page, all_segment], default: current_page }
+                selection_page: { type: integer, minimum: 1, default: 1 }
+                selection_per_page: { type: integer, minimum: 1, maximum: 50, default: 50 }
+                selection_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: [string, 'null'], maxLength: 64 }
+                target_stage: { type: string, enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed] }
+                reason: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '200': { description: Exact selected records, count, selection metadata, action effect and expiring preview token }
+        '403': { description: Missing explicit action or source-data permission }
+        '404': { description: Segment is not visible }
+        '422': { description: Invalid action, selection or confirmation }
+
+  /sales/office-segments/{segmentId}/bulk-actions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkAction
+      x-requirement-id: sales.office_segments.bulk_action
+      x-permission: [sales_leads.view, sales_segments.view, sales_segment_actions.execute, sales_lead_tasks.manage, sales_leads.assign, sales_leads.transition, courses.edit, courses.stage.change, crm_office_segments.view_students, crm_office_segment_actions.execute_students]
+      x-runtime-status: implemented
+      description: Executes only a previously previewed and explicitly confirmed action. Lead execution requires sales_segment_actions.execute or its explicitly delegated sales_segment_actions.execute_all alternative, plus the action-specific domain grant. Current runtime supports follow-up task creation for leads and students, lead owner assignment, independent student owner-membership assignment through CourseEnrollmentService, lead status transition, and authorized student course-stage transition. Each record and its audit are committed atomically in its own transaction. The server processes at most 50 records per request, persists status and next_offset, returns one durable aggregate report, and resumes only unprocessed records after revalidating current grants. Student owner membership is stored independently from lead_instructor_id and must be an active organization membership; instructor scheduling ownership remains unchanged.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preview_token, confirm_count]
+              properties:
+                preview_token: { type: string, maxLength: 20000 }
+                confirm_count: { type: integer, minimum: 1 }
+                title: { type: string, minLength: 1, maxLength: 160 }
+                due_at: { type: string, format: date-time }
+                priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
+                assigned_membership_id: { type: string, format: uuid }
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: [string, 'null'], maxLength: 64 }
+                target_stage: { type: string, enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed] }
+                reason: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '200': { description: Durable per-record partial result report with audit references; repeated idempotency key replays the original report }
+        '403': { description: Missing explicit action or source-data permission }
+        '404': { description: Segment is not visible }
+        '409': { description: Expired or mismatched preview, stale versions, changed authorization or idempotency conflict }
+        '422': { description: Invalid confirmation }
+
+  /sales/office-segments/bulk-action-reports/{batchId}:
+    get:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkActionReport
+      x-requirement-id: sales.office_segments.bulk_action.report
+      x-permission: [sales_leads.view, sales_segments.view, crm_office_segments.view_students, sales_lead_tasks.manage]
+      x-runtime-status: implemented
+      description: Returns the durable report to its actor with subject-specific read grants (lead and segment visibility, or student-segment visibility), or to an explicitly authorized office manager with sales_lead_tasks.manage in the same organization.
+      parameters:
+        - { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Batch summary and per-record outcomes }
+        '403': { description: Missing report permission }
+        '404': { description: Batch is not visible }
+
+  /sales/office-segments/bulk-action-reports/{batchId}/pause:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkActionPause
+      x-requirement-id: sales.office_segments.bulk_action.pause
+      x-permission: [sales_leads.view, sales_segments.view, crm_office_segments.view_students, sales_lead_tasks.manage]
+      x-runtime-status: implemented
+      description: Sets a durable stop request for the actor-visible batch or an office-manager-visible batch. The current record transaction completes atomically and the worker stops before the next record; already committed outcomes remain in the aggregate report.
+      parameters:
+        - { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Paused durable batch report }
+        '403': { description: Missing batch report permission }
+        '404': { description: Batch is not visible }
+
+  /sales/office-segments/bulk-action-reports/{batchId}/resume:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkActionResume
+      x-requirement-id: sales.office_segments.bulk_action.resume
+      x-permission: [sales_leads.view, sales_segments.view, crm_office_segments.view_students, sales_lead_tasks.manage]
+      x-runtime-status: implemented
+      description: Requires subject-specific batch visibility and revalidates the current action and source-data grants before resuming the next explicit server chunk of up to 50 records. Previously committed record outcomes are skipped and never repeated.
+      parameters:
+        - { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Updated durable batch report with progress and remaining count }
+        '403': { description: Missing current action or batch report permission }
+        '404': { description: Batch is not visible }
+        '409': { description: Source preview or batch state is unavailable }
+

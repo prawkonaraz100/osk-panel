@@ -8,23 +8,27 @@ use RecursiveIteratorIterator;
 
 final class Stage5SalesCrmSegmentsMigrationPlan
 {
-    public const PLAN_IDENTITY = 'e2a0cc158b1afae5cc18aabf91527923272ace69';
+    public const PLAN_IDENTITY = '1d9253fb9874c914b4cc5782c3add1d4d4996692';
 
-    public const EXECUTION_IDENTITY = 'sales-crm-segments-v1-2026-12-23';
+    public const EXECUTION_IDENTITY = 'sales-crm-segments-v1-2026-12-26';
 
     private const PLAN_FILE = 'database/migration-plan/stage5-sales-crm-segments-plan.json';
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-sales-crm-segments-implementations.json';
 
-    private const REGISTRY_BLOB = '939c209a630bc35523f7c0be2df086140c07f04e';
+    private const REGISTRY_BLOB = 'a31f5a2ad60f8c391a9371df73639abfa29ab8d1';
 
     private const AUTHORITY_FILE = 'specs/database/sales-crm-segments.yml';
 
-    private const AUTHORITY_BLOB = '2db046f5bad9de3894fa9e25713bbb0d64141858';
+    private const AUTHORITY_BLOB = '5309419c4a87f8f471e0eed19427d6c231c285ab';
 
     private const ROOT = 'database/migrations/stage5/sales-crm-segments';
 
+    private const OFFICE_ROOT = 'database/migrations/stage5/crm-office-bulk-actions';
+
     private const NODE = 'S5CRM-SEGMENTS';
+
+    private const OFFICE_NODE = 'S5CRM-OFFICE-BULK-ACTIONS';
 
     private const PHASES = ['preflight', 'expand', 'validate'];
 
@@ -55,25 +59,34 @@ final class Stage5SalesCrmSegmentsMigrationPlan
             && ($registry['plan_git_blob'] ?? null) === self::PLAN_IDENTITY
             && ($registry['helper_git_blob'] ?? null) === $this->blob('app/Support/Migrations/SalesCrmSegmentsSchema.php')
             && ($registry['stage5_root'] ?? null) === self::ROOT
+            && ($registry['additional_stage5_roots'] ?? null) === [self::OFFICE_ROOT]
             && ($registry['claim_any_DDL_implemented'] ?? null) === true, 'Sales CRM segments registry identity mismatch.');
-        $this->assert(array_column($registry['implemented_steps'] ?? [], 'phase') === self::PHASES, 'Sales CRM segments phase set mismatch.');
+        $this->assert(array_values(array_unique(array_column($registry['implemented_steps'] ?? [], 'phase'))) === self::PHASES, 'Sales CRM segments phase set mismatch.');
 
         $registered = [];
         foreach ($registry['implemented_steps'] as $step) {
-            $this->assert($step['node_id'] === self::NODE
+            $nodeRoot = match ($step['node_id']) {
+                self::NODE => self::ROOT,
+                self::OFFICE_NODE => self::OFFICE_ROOT,
+                default => null,
+            };
+            $this->assert($nodeRoot !== null
+                && in_array($step['phase'], self::PHASES, true)
                 && $step['restart_classification'] === 'manual_review'
                 && $step['safe_down'] === false, 'Sales CRM segments migration step contract mismatch.');
-            $this->assert(str_starts_with($step['migration_file'], self::ROOT.'/'.$step['phase'].'/'.self::NODE.'/'), 'Sales CRM segments migration path mismatch.');
+            $this->assert(str_starts_with($step['migration_file'], $nodeRoot.'/'.$step['phase'].'/'.$step['node_id'].'/'), 'Sales CRM segments migration path mismatch.');
             $this->assert(pathinfo($step['migration_file'], PATHINFO_FILENAME) === $step['migration_name'], 'Sales CRM segments migration name mismatch.');
             $this->assert($this->blob($step['migration_file']) === $step['file_git_blob'], 'Sales CRM segments migration blob mismatch.');
             $registered[] = $step['migration_file'];
         }
 
         $actual = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path(self::ROOT)));
-        foreach ($iterator as $item) {
-            if ($item->isFile() && $item->getExtension() === 'php') {
-                $actual[] = str_replace(DIRECTORY_SEPARATOR, '/', substr($item->getPathname(), strlen(base_path()) + 1));
+        foreach ([self::ROOT, self::OFFICE_ROOT] as $root) {
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path($root)));
+            foreach ($iterator as $item) {
+                if ($item->isFile() && $item->getExtension() === 'php') {
+                    $actual[] = str_replace(DIRECTORY_SEPARATOR, '/', substr($item->getPathname(), strlen(base_path()) + 1));
+                }
             }
         }
         sort($registered, SORT_STRING);
@@ -94,7 +107,7 @@ final class Stage5SalesCrmSegmentsMigrationPlan
 
     public function nodeCount(): int
     {
-        return 1;
+        return 2;
     }
 
     public function implementedNodeCount(): int

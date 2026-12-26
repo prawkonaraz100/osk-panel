@@ -8,6 +8,10 @@ meta:
   source_design: docs/567-sales-crm-a29-private-segments-bulk-actions.md
 
 principles:
+  student_office_segment_definitions_are_persisted_in_versioned_organization_settings: true
+  student_office_segment_visibility_defaults_to_creator_only: true
+  student_office_segment_updates_require_optimistic_version: true
+  student_office_segment_filters_reuse_existing_authorized_source_projections: true
   segment_owner_is_active_same_organization_membership: true
   segment_visibility_defaults_to_owner_only: true
   organization_wide_visibility_requires_explicit_permission: true
@@ -171,3 +175,78 @@ safety:
   crm_release_status: NIE_WYDAWAĆ
   a17_status: OPEN
   a21_status: BLOCKED_EXTERNAL_EVIDENCE
+
+# A29.1 extension — generic office segments and shared saved views.
+office_views:
+  private_views:
+    existing_authority: organization_settings.preferences.private_views
+    owner: active_membership
+    visibility: owner_only
+    retain_existing_revision_and_audit_contract: true
+  team_views:
+    storage: organization_settings.preferences.team_views
+    owner: creator_membership_id
+    visibility_requires: crm_saved_views.view_team
+    create_update_archive_requires: crm_saved_views.manage_team
+    organization_scoped: true
+    revision_bound_to_authorization_version: true
+    all_permissions_default_deny: true
+    no_role_template_auto_grants: true
+
+office_segments:
+  purpose: typed lead_and_student_segmentation_without_duplicate_source_records
+  storage_by_subject:
+    lead: existing_sales_crm_segments
+    student_saved_definitions: organization_settings.preferences.office_segments.student
+  student_saved_definitions:
+    versioned_with_organization_settings: true
+    visibility: creator_membership_only
+    evaluation: existing_authorized_student_course_finance_progress_projections
+  no_duplicate_student_or_course_source_records: true
+  subject_type: [lead, student]
+  criteria:
+    server_whitelisted: true
+    lead_sources: [sales_leads, sales_lead_tasks]
+    student_sources: [students, course_enrollments, student_finance_ledger, student_progress_projections, training_sessions, formal_documents]
+    supported_dimensions:
+      - status_or_training_stage
+      - course_enrollment_and_driving_category
+      - overdue_balance_from_existing_finance_ledger
+      - missing_progress_or_attendance_from_existing_progress_projection
+      - authoritative_follow_up_lesson_exam_or_document_deadlines
+    absent_source_or_missing_permission: exclude_dimension_and_deny_filter_use
+    no_arbitrary_sql: true
+    no_cross_tenant_join: true
+  snapshots:
+    maximum_records: 50
+    immutable_ids_and_versions: true
+    tenant_and_subject_type_bound: true
+  bulk_actions:
+    allowed: [assign_lead_owner, assign_student_owner, create_follow_up_task, transition_lead_status, transition_course_stage]
+    exact_selection_and_preview_required: true
+    explicit_count_confirmation_required: true
+    full_segment_selection_requires_explicit_all_segment_mode: true
+    full_segment_preview_and_report_are_single_aggregate: true
+    server_chunk_size: 50
+    no_total_record_limit_from_chunk_size: true
+    aggregate_counters_storage: bigint
+    independent_per_record_commands: true
+    partial_failure_reported_per_record: true
+    per_record_transaction_and_audit_commit_atomically: true
+    no_automatic_retry: true
+    explicit_resume_skips_committed_record_outcomes: true
+    durable_checkpoint_fields: [status, next_offset, stop_requested_at, completed_at]
+    durable_statuses: [queued, running, paused, completed]
+    pause_stops_after_current_record_transaction: true
+    resume_revalidates_current_action_grants: true
+    concurrent_execution_serialized_by_organization_idempotency_key_and_batch_row_lock: true
+    per_record_audit: true
+    existing_domain_commands_and_scope_authorizers_required: true
+    course_stage_transition_reuses_course_enrollment_stage_command_and_version: true
+    student_owner_assignment_target: course_enrollments.owner_membership_id
+    student_owner_assignment_is_independent_from_lead_instructor: true
+    student_owner_assignment_requires: [courses.edit, crm_office_segment_actions.execute_students]
+    student_owner_assignment_reuses_course_update_command: true
+    student_owner_membership_must_be_active_in_same_organization: true
+    course_owner_picker: GET /course-owner-members guarded_by_courses.edit
+    no_delete_or_archive_or_finance_mutation: true

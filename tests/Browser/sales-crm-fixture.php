@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\SalesCrm\SalesCrmSegmentsService;
+use App\Modules\SalesCrm\SalesLeadService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -64,8 +66,44 @@ $membership = DB::table('organization_memberships as m')
     ->sole(['m.id', 'm.organization_id']);
 $argumentOffset = 2;
 $withStudentAttention = ($argv[2] ?? '') === 'with-student-attention';
+$withTeamViews = ($argv[2] ?? '') === 'with-team-views';
+$withTeamViewOnly = ($argv[2] ?? '') === 'with-team-view-only';
+$withOfficeSegments = ($argv[2] ?? '') === 'with-office-segments';
+$withOfficeBulkActions = ($argv[2] ?? '') === 'with-office-bulk-actions';
+$withOfficeStudentBulkActions = ($argv[2] ?? '') === 'with-office-student-bulk-actions';
 if ($withStudentAttention) {
     $argumentOffset = 3;
+}
+if (($argv[2] ?? '') === 'bump-lead-version') {
+    $leadId = $argv[3] ?? '';
+    if (! Str::isUuid($leadId)) {
+        throw new RuntimeException('Synthetic lead ID required for version bump.');
+    }
+    $updated = DB::table('sales_leads')
+        ->where('organization_id', (string) $membership->organization_id)
+        ->where('id', $leadId)
+        ->increment('version', 1, ['updated_at' => now()]);
+    if ($updated !== 1) {
+        throw new RuntimeException('Synthetic lead was not found for version bump.');
+    }
+
+    exit(0);
+}
+
+if (($argv[2] ?? '') === 'bump-course-version') {
+    $courseId = $argv[3] ?? '';
+    if (! Str::isUuid($courseId)) {
+        throw new RuntimeException('Synthetic course ID required for version bump.');
+    }
+    $updated = DB::table('course_enrollments')
+        ->where('organization_id', (string) $membership->organization_id)
+        ->where('id', $courseId)
+        ->increment('version', 1, ['updated_at' => now()]);
+    if ($updated !== 1) {
+        throw new RuntimeException('Synthetic course was not found for version bump.');
+    }
+
+    exit(0);
 }
 if (($argv[2] ?? '') === 'change-authorization-version') {
     DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
@@ -80,14 +118,27 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     DB::table('organizations')->where('id', $membership->organization_id)->update(['timezone' => $timezone]);
     $argumentOffset = 3;
 }
-DB::transaction(function () use ($membership, $withStudentAttention): void {
-    DB::table('organization_feature_access')->updateOrInsert(
-        ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
-        ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
-    );
+DB::transaction(function () use ($membership, $withStudentAttention, $withTeamViews, $withTeamViewOnly, $withOfficeSegments, $withOfficeBulkActions, $withOfficeStudentBulkActions): void {
     $permissions = ['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'crm_notes.view', 'crm_notes.manage', 'crm_attachments.view', 'crm_attachments.manage', 'crm_communication_templates.view', 'crm_communication_templates.manage', 'training_sessions.create', 'courses.create'];
     if ($withStudentAttention) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'];
+    }
+    if ($withTeamViews) {
+        $permissions = [...$permissions, 'crm_saved_views.view_team', 'crm_saved_views.manage_team'];
+    } elseif ($withTeamViewOnly) {
+        $permissions = [...$permissions, 'crm_saved_views.view_team'];
+    }
+    if ($withOfficeSegments) {
+        $permissions = [...$permissions, 'students.view', 'courses.view', 'student_finance.view', 'students.progress.view', 'calendar.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'];
+    }
+    if ($withOfficeStudentBulkActions) {
+        // This scenario exercises the shared office workspace, not a student-only
+        // isolated route: keep the lead segment panel visible alongside the student
+        // segment panel while granting the student-specific mutation capability.
+        $permissions = [...$permissions, 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'students.view', 'students.create', 'courses.view', 'courses.edit', 'staff.create', 'staff.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'];
+    }
+    if ($withOfficeBulkActions) {
+        $permissions = [...$permissions, 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute'];
     }
     $existingGrants = DB::table('membership_permissions as p')
         ->join('membership_permission_scopes as s', static function ($join): void {
@@ -117,14 +168,6 @@ DB::transaction(function () use ($membership, $withStudentAttention): void {
     if ($granted !== count($permissions)) {
         throw new RuntimeException('Sales CRM fixture did not persist every requested organization grant.');
     }
-    $featureEnabled = DB::table('organization_feature_access')
-        ->where('organization_id', (string) $membership->organization_id)
-        ->where('feature_code', 'sales_crm')
-        ->where('enabled', true)
-        ->exists();
-    if (! $featureEnabled) {
-        throw new RuntimeException('Sales CRM fixture did not explicitly enable the synthetic organization feature.');
-    }
     // Re-running a timestamp-only fixture must not revoke an authenticated browser session.
     if ($existingGrants !== count($permissions)) {
         DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
@@ -145,6 +188,52 @@ DB::transaction(function () use ($membership, $withStudentAttention): void {
         'updated_at' => now(),
     ]);
 });
+
+// Feature access is a separate, explicit test-fixture decision. Persist it after
+// permission grants so the grant helper cannot leave the synthetic OSK disabled.
+DB::table('organization_feature_access')->updateOrInsert(
+    ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
+    ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
+);
+$featureEnabled = DB::table('organization_feature_access')
+    ->where('organization_id', (string) $membership->organization_id)
+    ->where('feature_code', 'sales_crm')
+    ->where('enabled', true)
+    ->exists();
+if (! $featureEnabled) {
+    throw new RuntimeException('Sales CRM fixture did not persist explicit synthetic feature access.');
+}
+
+if ($withTeamViews || $withTeamViewOnly || $withOfficeSegments || $withOfficeStudentBulkActions) {
+    // These modes provision permissions and feature access only; no timestamp pairs follow.
+    exit(0);
+}
+
+if ($withOfficeBulkActions) {
+    $sessionId = DB::table('auth_sessions')
+        ->where('organization_membership_id', (string) $membership->id)
+        ->orderByDesc('created_at')
+        ->value('id');
+    if (! is_string($sessionId) || $sessionId === '') {
+        throw new RuntimeException('Authenticated browser session required for office bulk fixture.');
+    }
+    $leadService = app(SalesLeadService::class);
+    $first = $leadService->create($sessionId, [
+        'first_name' => 'Ada', 'last_name' => 'OfficeBulkFirst', 'phone' => '500333901', 'source_code' => 'office-bulk-mixed',
+    ], (string) Str::uuid7());
+    $second = $leadService->create($sessionId, [
+        'first_name' => 'Ewa', 'last_name' => 'OfficeBulkSecond', 'phone' => '500333902', 'source_code' => 'office-bulk-mixed',
+    ], (string) Str::uuid7());
+    $segment = app(SalesCrmSegmentsService::class)->createDynamic(
+        $sessionId,
+        'Chromium — mieszane wyniki biura',
+        ['source_code' => 'office-bulk-mixed'],
+        (string) Str::uuid7(),
+    );
+    echo json_encode(['first_lead_id' => $first['id'], 'second_lead_id' => $second['id'], 'segment_id' => $segment['id']], JSON_THROW_ON_ERROR);
+
+    exit(0);
+}
 
 $timestampArguments = array_slice($argv, $argumentOffset);
 if (count($timestampArguments) % 2 !== 0) {

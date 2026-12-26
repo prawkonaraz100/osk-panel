@@ -167,6 +167,8 @@ async function assignSelectedCourses(): Promise<void> {
       label="postępy"
       :filters="filters"
       :busy="loading"
+      :can-view-team="false"
+      :can-manage-team="false"
       @apply="restoreView"
     />
     <fieldset

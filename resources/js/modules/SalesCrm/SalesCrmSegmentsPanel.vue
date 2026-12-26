@@ -38,6 +38,8 @@ type Preview = {
   preview_token: string | null
   expires_in_seconds: number
 }
+type OfficePreview = { preview_token: string; count: number; selection: { page: number; per_page: number; total: number; last_page: number }; records: Array<{ id: string; label: string; status?: string }> }
+type OfficeReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; status: string; processed_count: number; remaining_count: number; can_resume: boolean; stop_requested: boolean; results: Array<{ record_id: string; status: string; reason: string | null }> }
 type Action = 'assign_owner' | 'create_task' | 'add_tag' | 'remove_tag' | 'append_note' | 'transition_stage'
 
 const props = defineProps<{
@@ -74,6 +76,8 @@ const snapshotName = ref('')
 const renameName = ref('')
 
 const action = ref<Action>('assign_owner')
+const bulkSelectionMode = ref<'selected' | 'all_segment'>('selected')
+const supportsOfficeBulk = computed(() => ['assign_owner', 'create_task', 'transition_stage'].includes(action.value))
 const actionAssignee = ref('')
 const taskTitle = ref('')
 const taskDueAt = ref('')
@@ -85,6 +89,9 @@ const targetStatus = ref('contacted')
 const preview = ref<Preview | null>(null)
 const previewKey = ref('')
 const confirmed = ref(false)
+const officeMode = ref(false)
+const officeOutcomeUnknown = ref(false)
+const officeReport = ref<OfficeReport | null>(null)
 
 const selectedSegment = computed(() => segments.value.find(segment => segment.id === selectedSegmentId.value) ?? null)
 const selectedRows = computed(() => rows.value.filter(row => selectedLeadIds.value.includes(row.id)))
@@ -269,6 +276,8 @@ function clearPreview() {
   preview.value = null
   previewKey.value = ''
   confirmed.value = false
+  officeMode.value = false
+  officeOutcomeUnknown.value = false
 }
 
 function actionPayload(): Record<string, unknown> {
@@ -290,18 +299,53 @@ function actionPayload(): Record<string, unknown> {
 
 async function prepareAction() {
   const segment = selectedSegment.value
-  if (!segment || !segment.can_execute || selectedLeadIds.value.length === 0 || selectedLeadIds.value.length > 50) return
+  if (!segment || !segment.can_execute || officeOutcomeUnknown.value) return
+  if (bulkSelectionMode.value === 'selected' && (selectedLeadIds.value.length === 0 || selectedLeadIds.value.length > 50)) return
+  if (bulkSelectionMode.value === 'all_segment' && !supportsOfficeBulk.value) return
+  if (action.value === 'assign_owner' && !actionAssignee.value) return
+  if (action.value === 'create_task' && (!taskTitle.value.trim() || !taskDueAt.value)) return
   busy.value = true
   error.value = ''
   clearPreview()
   const key = crypto.randomUUID()
+  officeReport.value = null
   try {
     previewKey.value = key
-    preview.value = (await api<Preview>('/api/v1/sales/segments/' + segment.id + '/bulk-actions/preview', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': key },
-      body: JSON.stringify({ action: action.value, lead_ids: selectedLeadIds.value, payload: actionPayload() }),
-    })).data
+    if (supportsOfficeBulk.value) {
+      const officeAction = action.value === 'assign_owner'
+        ? 'assign_lead_owner'
+        : action.value === 'transition_stage'
+          ? 'transition_lead_status'
+          : 'create_follow_up_task'
+      const officePayload = action.value === 'assign_owner'
+        ? { assigned_membership_id: actionAssignee.value }
+        : action.value === 'transition_stage'
+          ? { target_status: targetStatus.value }
+          : { title: taskTitle.value.trim(), due_at: taskDueAt.value, assigned_membership_id: taskAssignee.value || null }
+      const selection = bulkSelectionMode.value === 'all_segment'
+        ? { selection_mode: 'all_segment' }
+        : { selection_ids: selectedLeadIds.value, selection_mode: 'current_page' }
+      const result = (await api<OfficePreview>('/api/v1/sales/office-segments/' + segment.id + '/bulk-actions/preview', {
+        method: 'POST',
+        body: JSON.stringify({ action: officeAction, subject_type: 'lead', ...selection, ...officePayload }),
+      })).data
+      officeMode.value = true
+      preview.value = {
+        can_execute: true,
+        count: result.count,
+        eligible_count: result.count,
+        blocked: [],
+        items: result.records.slice(0, 50).map(record => ({ id: record.id, name: record.label, status: record.status, eligible: true, reason: null })),
+        preview_token: result.preview_token,
+        expires_in_seconds: 600,
+      }
+    } else {
+      preview.value = (await api<Preview>('/api/v1/sales/segments/' + segment.id + '/bulk-actions/preview', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify({ action: action.value, lead_ids: selectedLeadIds.value, payload: actionPayload() }),
+      })).data
+    }
     if (preview.value.can_execute) notice.value = 'Podgląd gotowy. Sprawdź listę i potwierdź dokładną liczbę rekordów.'
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się przygotować podglądu.'
@@ -317,30 +361,83 @@ async function executeAction() {
   busy.value = true
   error.value = ''
   try {
-    const result = (await api<{ batch_id: string; action: Action; count: number; atomic: boolean }>(
-      '/api/v1/sales/segments/' + segment.id + '/bulk-actions/execute',
-      {
-        method: 'POST',
-        headers: { 'Idempotency-Key': previewKey.value },
-        body: JSON.stringify({ preview_token: preview.value.preview_token, confirm_count: preview.value.count }),
-      },
-    )).data
-    notice.value = 'Wykonano atomowo operację „' + result.action + '” dla ' + result.count + ' leadów. Raport: ' + result.batch_id
+    if (officeMode.value) {
+      const officePayload = action.value === 'assign_owner'
+        ? { assigned_membership_id: actionAssignee.value }
+        : action.value === 'transition_stage'
+          ? { target_status: targetStatus.value }
+          : { title: taskTitle.value.trim(), due_at: taskDueAt.value, assigned_membership_id: taskAssignee.value || null }
+      officeReport.value = (await api<OfficeReport>(
+        '/api/v1/sales/office-segments/' + segment.id + '/bulk-actions',
+        {
+          method: 'POST',
+          headers: { 'Idempotency-Key': previewKey.value },
+          body: JSON.stringify({ preview_token: preview.value.preview_token, confirm_count: preview.value.count, ...officePayload }),
+        },
+      )).data
+      notice.value = (officeReport.value.status === 'completed'
+        ? 'Zakończono cały segment: '
+        : 'Zapisano raport partii; wykonano ' + officeReport.value.processed_count + ', pozostało ' + officeReport.value.remaining_count + '. Wznów, aby kontynuować. ') +
+        officeReport.value.total_count + ' leadów: sukces ' + officeReport.value.success_count + ', błędy ' + officeReport.value.failure_count + ', konflikty ' + officeReport.value.conflict_count + ', odmowy ' + officeReport.value.denied_count + '. Raport: ' + officeReport.value.batch_id
+    } else {
+      const result = (await api<{ batch_id: string; action: Action; count: number; atomic: boolean }>(
+        '/api/v1/sales/segments/' + segment.id + '/bulk-actions/execute',
+        {
+          method: 'POST',
+          headers: { 'Idempotency-Key': previewKey.value },
+          body: JSON.stringify({ preview_token: preview.value.preview_token, confirm_count: preview.value.count }),
+        },
+      )).data
+      notice.value = 'Wykonano atomowo operację „' + result.action + '” dla ' + result.count + ' leadów. Raport: ' + result.batch_id
+    }
     selectedLeadIds.value = []
     clearPreview()
     await loadSegments()
     await loadLeads()
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Operacja nie została wykonana. Żaden lead nie został zmieniony.'
-    clearPreview()
-    await loadLeads()
+    if (officeMode.value) {
+      officeOutcomeUnknown.value = true
+      error.value = 'Nie można potwierdzić odpowiedzi serwera. Nie wysłano nowej operacji; ponowienie użyje tego samego klucza idempotencji i odczyta ten sam wynik.'
+    } else {
+      error.value = caught instanceof Error ? caught.message : 'Operacja nie została wykonana.'
+      clearPreview()
+      await loadLeads()
+    }
   } finally {
     busy.value = false
   }
 }
 
-watch(action, clearPreview)
+watch(action, (nextAction) => {
+  if (!['assign_owner', 'create_task', 'transition_stage'].includes(nextAction)) bulkSelectionMode.value = 'selected'
+  clearPreview()
+})
 watch([criteriaSearch, criteriaStatus, criteriaSource, criteriaAssignee, criteriaOverdue, criteriaCreatedFrom, criteriaCreatedTo], clearPreview)
+
+async function pauseOfficeBatch() {
+  if (!officeReport.value?.can_resume || officeReport.value.stop_requested || busy.value) return
+  busy.value = true
+  try {
+    officeReport.value = (await api<OfficeReport>('/api/v1/sales/office-segments/bulk-action-reports/' + officeReport.value.batch_id + '/pause', { method: 'POST' })).data
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : 'Nie udało się zatrzymać partii.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function resumeOfficeBatch() {
+  if (!officeReport.value?.can_resume || busy.value) return
+  busy.value = true
+  try {
+    officeReport.value = (await api<OfficeReport>('/api/v1/sales/office-segments/bulk-action-reports/' + officeReport.value.batch_id + '/resume', { method: 'POST' })).data
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : 'Nie udało się wznowić partii.'
+  } finally {
+    busy.value = false
+  }
+}
 
 onMounted(async () => {
   await Promise.all([loadSegments(false), loadMembers()])
@@ -384,6 +481,51 @@ onMounted(async () => {
     >
       {{ notice }}
     </p>
+    <section
+      v-if="officeReport"
+      class="segments-preview"
+      aria-label="Trwały raport masowej akcji"
+    >
+      <h3>
+        Raport masowej akcji
+      </h3>
+      <p>
+        Łącznie: {{ officeReport.total_count }} · sukces: {{ officeReport.success_count }} · błędy: {{ officeReport.failure_count }} · konflikty: {{ officeReport.conflict_count }} · odmowy: {{ officeReport.denied_count }}
+      </p>
+      <p>
+        Stan: {{ officeReport.status }} · wykonano: {{ officeReport.processed_count }} · pozostało: {{ officeReport.remaining_count }}
+      </p>
+      <div
+        v-if="officeReport.can_resume"
+        class="segments-inline"
+      >
+        <button
+          v-if="!officeReport.stop_requested"
+          type="button"
+          class="button ghost"
+          :disabled="busy"
+          @click="pauseOfficeBatch"
+        >
+          Zatrzymaj partię
+        </button>
+        <button
+          type="button"
+          class="button primary"
+          :disabled="busy"
+          @click="resumeOfficeBatch"
+        >
+          Wznów partię
+        </button>
+      </div>
+      <ul>
+        <li
+          v-for="result in officeReport.results"
+          :key="result.record_id"
+        >
+          {{ result.record_id }} — {{ result.status }}<span v-if="result.reason">: {{ result.reason }}</span>
+        </li>
+      </ul>
+    </section>
     <p
       v-if="loading"
     >
@@ -701,7 +843,7 @@ onMounted(async () => {
             Bezpieczna operacja zbiorcza
           </h3>
           <p>
-            Limit 50 leadów. Najpierw zobaczysz dokładny podgląd; zapis jest atomowy. Błąd jednego rekordu wycofuje całą paczkę.
+            Wybierz rekordy z bieżącej strony albo cały segment. Przypisanie, status i zadania używają trwałych partii serwerowych do 50 rekordów z jednym raportem; tagi i notatki pozostają atomowe.
           </p>
           <label>
             Operacja
@@ -712,6 +854,20 @@ onMounted(async () => {
                 :value="option.value"
               >
                 {{ option.label }}
+              </option>
+            </select>
+          </label>
+          <label v-if="supportsOfficeBulk">
+            Zakres operacji
+            <select
+              v-model="bulkSelectionMode"
+              :disabled="busy"
+            >
+              <option value="selected">
+                Zaznaczone leady na bieżącej stronie
+              </option>
+              <option value="all_segment">
+                Cały segment — partie serwerowe po 50
               </option>
             </select>
           </label>
@@ -796,15 +952,18 @@ onMounted(async () => {
           <label v-if="action === 'transition_stage'">
             Nowy etap
             <select v-model="targetStatus">
+              <option value="new">Nowy</option>
               <option value="contacted">Kontakt</option>
               <option value="qualified">Zakwalifikowany</option>
               <option value="offer_sent">Oferta wysłana</option>
+              <option value="lost">Utracony</option>
+              <option value="withdrawn">Wycofany</option>
             </select>
           </label>
           <button
             type="button"
             class="button primary"
-            :disabled="busy || selectedLeadIds.length === 0 || !actionOptions.some(option => option.value === action)"
+            :disabled="busy || officeOutcomeUnknown || !actionOptions.some(option => option.value === action) || (bulkSelectionMode === 'selected' && (selectedLeadIds.length === 0 || selectedLeadIds.length > 50)) || (action === 'assign_owner' && !actionAssignee) || (action === 'create_task' && (!taskTitle.trim() || !taskDueAt))"
             @click="prepareAction"
           >
             Przygotuj podgląd operacji
@@ -816,6 +975,9 @@ onMounted(async () => {
             aria-live="polite"
           >
             <h4>Podgląd: {{ preview.count }} leadów</h4>
+            <p v-if="officeMode && bulkSelectionMode === 'all_segment'">
+              Cały segment został zapisany w podglądzie. Serwer wykona go w partiach do 50 rekordów; lista poniżej pokazuje maksymalnie pierwsze 50 pozycji.
+            </p>
             <p
               v-if="!preview.can_execute"
               role="alert"
@@ -848,7 +1010,7 @@ onMounted(async () => {
                 :disabled="busy || !confirmed"
                 @click="executeAction"
               >
-                Potwierdź i wykonaj atomowo
+                {{ officeOutcomeUnknown ? 'Sprawdź ten sam wynik ponownie' : officeMode ? 'Potwierdź i wykonaj' : 'Potwierdź i wykonaj atomowo' }}
               </button>
               <small>Podgląd wygasa za {{ preview.expires_in_seconds }} sekund. Zmiana wersji lub kryteriów unieważni zapis.</small>
             </div>
