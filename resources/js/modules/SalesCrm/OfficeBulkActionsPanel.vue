@@ -117,7 +117,6 @@ function clearPreview() {
   preview.value = null
   previewKey.value = ''
   confirmed.value = false
-  report.value = null
   notice.value = ''
 }
 
