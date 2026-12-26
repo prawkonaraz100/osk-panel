@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\SalesCrm\SalesCrmLeadSegmentProjection;
 use App\Modules\SalesCrm\SalesLeadService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -237,7 +238,8 @@ final class SalesCrmSegmentsApiTest extends TestCase
         foreach (['sales_leads.view', 'sales_segments.view', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
-        $projection = new class implements \App\Modules\SalesCrm\SalesCrmLeadSegmentProjection {
+        $projection = new class implements SalesCrmLeadSegmentProjection
+        {
             public function leads(string $sessionId, string $segmentId, int $page, int $perPage): array
             {
                 return [
@@ -252,7 +254,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
                 ];
             }
         };
-        $this->app->instance(\App\Modules\SalesCrm\SalesCrmLeadSegmentProjection::class, $projection);
+        $this->app->instance(SalesCrmLeadSegmentProjection::class, $projection);
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
             ->postJson('/api/v1/sales/office-segments/'.(string) Str::uuid7().'/bulk-actions/preview', [
