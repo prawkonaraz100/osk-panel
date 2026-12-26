@@ -488,7 +488,7 @@ onBeforeUnmount(() => {
       <h4>Podgląd: {{ preview.count }} {{ subjectType === 'student' ? 'kursów' : 'leadów' }}</h4>
       <p>Dokładny zakres: {{ preview.count }} rekordów · strona {{ preview.selection.page }} z {{ preview.selection.last_page }}. Serwer wykona całość w partiach po 50 rekordów.</p>
       <ul>
-        <li v-for="record in preview.records.slice(0, 50)" :key="record.id">
+        <li v-for="record in preview.records.slice(0, 50)" :key="record.course_id ?? record.id">
           {{ record.label ?? record.name ?? record.id }} · {{ record.status ?? record.stage ?? 'rekord segmentu' }}
         </li>
       </ul>
