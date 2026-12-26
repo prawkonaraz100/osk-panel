@@ -359,11 +359,6 @@ final class SalesOfficeSegmentBulkActionService
 
     /**
      * @param  array<string, mixed>  $membership
-     * @param  array<string, mixed>  $submittedPayload
-     * @return array<string, mixed>
-     */
-    /**
-     * @param  array<string, mixed>  $membership
      * @param  object{record_context:string, action:string, subject_type:string, segment_id:string}  $preview
      * @param  array<string, mixed>  $submittedPayload
      * @return array<string, mixed>
