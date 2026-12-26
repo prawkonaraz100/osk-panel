@@ -99,12 +99,20 @@ test('student office segment panel persists private definitions and evaluates sa
 
   const panel = page.getByRole('region', { name: 'Segmenty kursantów biura' })
   await expect(panel).toBeVisible()
-  await panel.getByLabel('Nazwa segmentu').fill('Chromium — kursanci bez postępu')
-  await panel.locator('.sales-form-grid').first().getByLabel('Brak zarejestrowanego postępu').check()
+  await panel.getByLabel('Nazwa segmentu').fill('Chromium — pełne kryteria kursantów')
+  const createFilters = panel.locator('.sales-form-grid').first()
+  await createFilters.getByLabel('Zaległość finansowa').selectOption('true')
+  await createFilters.getByLabel('Postęp szkolenia').selectOption('true')
+  await createFilters.getByLabel('Statusy kursu').selectOption(['practical'])
+  await createFilters.getByLabel('Etap kursu').selectOption('practical')
+  await createFilters.getByLabel('Kategoria prawa jazdy').fill('B')
+  const courseId = randomUUID()
+  await createFilters.getByLabel('ID kursu').fill(courseId)
+  await createFilters.getByLabel('Termin jazdy do (ISO 8601)').fill('2027-01-31T23:59:59Z')
   const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
   await panel.getByRole('button', { name: 'Zapisz segment' }).click()
   expect((await created).status()).toBe(201)
-  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — kursanci bez postępu')
+  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — pełne kryteria kursantów')
   await expect(panel).toContainText('Chromium — kursanci bez postępu')
 
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
@@ -117,7 +125,7 @@ test('student office segment panel persists private definitions and evaluates sa
   expect(definition).toMatchObject({
     name: 'Chromium — kursanci bez postępu',
     subject_type: 'student',
-    filters: { no_progress: true },
+    filters: { overdue: true, no_progress: true, status: ['practical'], stage: 'practical', category: 'B', course_id: courseId, next_due_before: '2027-01-31T23:59:59Z' },
     version: 1,
   })
 
