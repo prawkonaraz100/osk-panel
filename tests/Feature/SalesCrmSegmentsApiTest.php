@@ -662,16 +662,19 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
             'subject_type' => 'student', 'name' => 'Kursanci do zmiany opiekuna', 'filters' => ['course_id' => $course['id']],
         ])->assertCreated()->json();
+        $ownerMembershipId = FoundationSchema::member($actor['organization_id']);
         $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
-            'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_instructor_id' => $nextInstructor['id'],
+            'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => $ownerMembershipId,
         ])->assertOk()->assertJsonPath('count', 1)->json();
         $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
-            'preview_token' => $preview['preview_token'], 'confirm_count' => 1, 'assigned_instructor_id' => $nextInstructor['id'],
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 1, 'assigned_membership_id' => $ownerMembershipId,
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()->assertJsonPath('success_count', 1)->json();
-        $this->assertSame($nextInstructor['id'], DB::table('course_enrollments')->where('id', $course['id'])->value('lead_instructor_id'));
+        $this->assertSame($ownerMembershipId, DB::table('course_enrollments')->where('id', $course['id'])->value('owner_membership_id'));
+        $this->assertSame($currentInstructor['id'], DB::table('course_enrollments')->where('id', $course['id'])->value('lead_instructor_id'));
         $this->assertSame(2, (int) DB::table('course_enrollments')->where('id', $course['id'])->value('version'));
         $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->where('status', 'success')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
+        $this->assertSame($ownerMembershipId, app(CourseEnrollmentService::class)->get($actor['session_id'], $course['id'])['owner_membership_id']);
     }
 
     public function test_office_bulk_idempotency_key_is_organization_scoped_and_actor_replay_conflicts_without_leaking_report(): void
