@@ -467,3 +467,34 @@ paths:
         '403': { description: Missing report permission }
         '404': { description: Batch is not visible }
 
+  /sales/office-segments/bulk-action-reports/{batchId}/pause:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkActionPause
+      x-requirement-id: sales.office_segments.bulk_action.pause
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      description: Sets a durable stop request for the batch. The current record transaction completes atomically and the worker stops before the next record; already committed outcomes remain in the aggregate report.
+      parameters:
+        - { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Paused durable batch report }
+        '403': { description: Missing batch report permission }
+        '404': { description: Batch is not visible }
+
+  /sales/office-segments/bulk-action-reports/{batchId}/resume:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkActionResume
+      x-requirement-id: sales.office_segments.bulk_action.resume
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      description: Revalidates current grants and resumes the next explicit server chunk of up to 50 records. Previously committed record outcomes are skipped and never repeated.
+      parameters:
+        - { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Updated durable batch report with progress and remaining count }
+        '403': { description: Missing current action or batch report permission }
+        '404': { description: Batch is not visible }
+        '409': { description: Source preview or batch state is unavailable }
+
