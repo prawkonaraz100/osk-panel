@@ -23,6 +23,7 @@ changed_scope:
       - resources/js/modules/SalesCrm/OfficeStudentSegmentsPanel.vue
       - resources/js/modules/SalesCrm/SalesCrmSegmentsPanel.vue
       - resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+      - resources/js/modules/SalesCrm/OfficeBulkActionsPanel.vue
       - resources/views/app.blade.php
       - resources/js/modules/CalendarTraining/CalendarWorkspace.vue
       - tests/Feature/SalesCrmSegmentsApiTest.php
@@ -55,6 +56,7 @@ changed_scope:
       - office_bulk_action_pause_and_resume_revalidate_current_grants_and_skip_committed_records
       - office_bulk_action_parallel_same_key_execution_serializes_on_organization_and_batch_rows_and_creates_one_effect_per_record
       - office_bulk_action_interrupted_running_checkpoint_is_recovered_without_repeating_committed_effects
+      - office_bulk_action_student_251_course_test_simulates_process_termination_after_committed_chunk_then_resumes_running_batch
       - office_bulk_action_failed_domain_command_rolls_back_to_savepoint_before_committing_record_outcome_and_audit
       - office_bulk_action_student_resume_revalidates_students_courses_finance_progress_and_calendar_source_scope_grants
       - office_bulk_action_student_actor_can_read_pause_and_resume_own_report_without_lead_task_read_grant
@@ -70,9 +72,10 @@ changed_scope:
       - lead_selection_ids_are_revalidated_against_current_segment_membership_before_preview
       - lead_bulk_execution_requires_explicit_sales_segment_actions_execute_or_execute_all_grant_at_preview_and_execution
       - uncertain_lead_bulk_execution_preserves_the_original_idempotency_key_for_safe_result_replay
-      - shared_office_workspace_groups_lead_and_student_segment_panels_without_combining_their_authorization_scopes
+      - shared_office_bulk_actions_panel_unifies_lead_and_student_preview_confirmation_execution_with_separate_default_deny_permission_scopes
       - lead_office_panel_exposes_explicit_all_segment_preview_and_confirmed_server_chunks_for_owner_status_and_follow_up_actions
       - chromium_office_lead_panel_executes_whole_segment_follow_up_task_with_exact_preview_and_single_durable_report
+      - chromium_shared_office_bulk_panel_selects_lead_or_student_and_uses_one_preview_confirmation_report_flow
     remaining_runtime: []
     acceptance_evidence:
       - tests/Feature/SalesCrmSegmentsApiTest.php
@@ -80,11 +83,13 @@ changed_scope:
       - student_segment_lifecycle_status_and_stage_filters_feature_test
       - student_owner_picker_staff_view_default_deny_feature_test
       - office_bulk_all_segment_251_record_chunking_and_resume_feature_test
+      - test_student_all_segment_bulk_owner_assignment_recovers_interrupted_running_batch_over_250_courses
       - tests/Browser/specs/sales-crm.spec.js
       - tests/Browser/sales-crm-fixture.php
       - chromium_student_office_segment_persists_and_evaluates_active_lifecycle_and_training_stage_filters_against_authorized_course_fixture
       - chromium_team_saved_views_are_separate_from_personal_views_and_reader_grants_are_enforced
       - chromium_student_owner_assignment_reports_mixed_per_record_outcomes_without_changing_instructors
       - chromium_student_owner_assignment_section_hidden_without_courses_edit_staff_view_or_execute_students
+      - chromium_shared_office_bulk_panel_shows_student_owner_controls_only_after_segment_selection_and_all_required_grants
       - chromium_shared_office_workspace_renders_lead_and_student_segment_panels_together
       - chromium_office_lead_panel_executes_whole_segment_follow_up_task_with_exact_preview_and_single_durable_report
