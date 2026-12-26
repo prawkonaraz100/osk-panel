@@ -216,18 +216,29 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->assertJsonPath('selection.last_page', 2)
             ->json();
 
+        $idempotencyKey = (string) Str::uuid7();
         $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
             'preview_token' => $preview['preview_token'],
             'confirm_count' => 51,
             'title' => 'Zadanie dla pełnego segmentu',
             'due_at' => $preview['effect']['due_at'],
-        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+        ], ['Idempotency-Key' => $idempotencyKey])->assertOk()
             ->assertJsonPath('total_count', 51)
-            ->assertJsonPath('success_count', 51)
-            ->assertJsonCount(51, 'results')
+            ->assertJsonPath('success_count', 50)
+            ->assertJsonPath('status', 'paused')
+            ->assertJsonPath('processed_count', 50)
+            ->assertJsonPath('remaining_count', 1)
+            ->assertJsonCount(50, 'results')
             ->json();
 
-        $this->assertSame(51, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->count());
+        $paused = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/pause')
+            ->assertOk()->assertJsonPath('status', 'paused')->assertJsonPath('stop_requested', true);
+        $resumed = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
+            ->assertOk()->assertJsonPath('total_count', 51)->assertJsonPath('success_count', 51)
+            ->assertJsonPath('status', 'completed')->assertJsonPath('processed_count', 51)
+            ->assertJsonPath('remaining_count', 0)->assertJsonCount(51, 'results')->json();
+
+        $this->assertSame(51, DB::table('sales_office_bulk_action_results')->where('batch_id', $resumed['batch_id'])->count());
         $this->assertSame(51, DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('title', 'Zadanie dla pełnego segmentu')->count());
         $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->count());
     }
