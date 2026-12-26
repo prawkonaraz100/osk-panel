@@ -2071,12 +2071,20 @@ function dropWeeklyDispatchBoardAtPosition(event: DragEvent): void {
   // Resolve the physical pointer location against those actual DOM contracts.
   const instructorSelector = '.weekly-dispatch-day[data-testid="weekly-dispatch-instructor-day"]'
   const vehicleSelector = '.weekly-dispatch-day[data-testid="weekly-dispatch-vehicle-day"]'
+  // Preserve the browser's semantic drop target before consulting hit-testing.
+  // Chromium can retarget native drag events to an overlay or ancestor; when
+  // event.target is still inside a resource day it is the strongest evidence
+  // of the intended destination. Pointer hit-testing and geometry are fallbacks.
+  const eventTargetDay = event.target instanceof Element
+    ? event.target.closest<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`)
+    : null
   const pointTargets = document.elementsFromPoint(event.clientX, event.clientY)
-  const day = pointTargets
-    .map(target => target instanceof Element
-      ? target.closest<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`)
-      : null)
-    .find((candidate): candidate is HTMLElement => Boolean(candidate && board.contains(candidate)))
+  const day = (eventTargetDay && board.contains(eventTargetDay) ? eventTargetDay : null)
+    ?? pointTargets
+      .map(target => target instanceof Element
+        ? target.closest<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`)
+        : null)
+      .find((candidate): candidate is HTMLElement => Boolean(candidate && board.contains(candidate)))
     ?? Array.from(board.querySelectorAll<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`))
       .find(candidate => {
         const bounds = candidate.getBoundingClientRect()
