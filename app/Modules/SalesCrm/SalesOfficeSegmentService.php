@@ -2,18 +2,21 @@
 
 namespace App\Modules\SalesCrm;
 
+use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 
 final class SalesOfficeSegmentService
 {
     public function __construct(
         private readonly TenantAuthorizer $tenant,
         private readonly StudentCourseScopeAuthorizer $studentScope,
+        private readonly AtomicAuditOutbox $audit,
     ) {}
 
     /** @param  array<string,mixed>  $filters
@@ -160,6 +163,212 @@ final class SalesOfficeSegmentService
             ])->all()),
             'meta' => ['total' => $rows->count(), 'limit' => 250],
         ];
+    }
+
+    /**
+     * Persist student office segment definitions in the organization's existing
+     * versioned settings document. Definitions are private to their creator;
+     * merely having student visibility does not grant management of another
+     * membership's saved segments.
+     *
+     * @return array{data:list<array<string,mixed>>,revision:int}
+     */
+    public function savedStudentSegments(string $sessionId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
+        $settings = DB::table('organization_settings')->where('organization_id', $organizationId)->firstOrFail();
+        $preferences = json_decode((string) ($settings->preferences ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
+        $items = $preferences['office_segments']['student'] ?? [];
+
+        return [
+            'data' => array_values(array_map(
+                static fn (array $item): array => $item,
+                array_filter($items, static fn (array $item): bool => ($item['archived_at'] ?? null) === null
+                    && (string) ($item['owner_membership_id'] ?? '') === (string) $membership['id']),
+            )),
+            'revision' => (int) $settings->version,
+        ];
+    }
+
+    /** @param array<string,mixed> $filters
+     * @return array<string,mixed>
+     */
+    public function createSavedStudentSegment(string $sessionId, string $name, array $filters, string $requestId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.manage_students');
+        $filters = $this->validateFilters('student', $filters);
+        $name = trim($name);
+        if ($name === '') {
+            throw ValidationException::withMessages(['name' => ['Nazwa segmentu jest wymagana.']]);
+        }
+
+        return DB::transaction(function () use ($membership, $organizationId, $name, $filters, $requestId): array {
+            DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
+            DB::table('organization_memberships')->where('organization_id', $organizationId)->where('id', $membership['id'])->lockForUpdate()->firstOrFail();
+            $settings = DB::table('organization_settings')->where('organization_id', $organizationId)->lockForUpdate()->firstOrFail();
+            $preferences = json_decode((string) ($settings->preferences ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
+            $items = $preferences['office_segments']['student'] ?? [];
+            foreach ($items as $item) {
+                if (($item['archived_at'] ?? null) === null
+                    && (string) ($item['owner_membership_id'] ?? '') === (string) $membership['id']
+                    && mb_strtolower((string) $item['name']) === mb_strtolower($name)) {
+                    throw ValidationException::withMessages(['name' => ['Segment o tej nazwie już istnieje.']]);
+                }
+            }
+            $id = (string) Str::uuid7();
+            $now = now()->toIso8601String();
+            $item = [
+                'id' => $id,
+                'subject_type' => 'student',
+                'name' => $name,
+                'filters' => $filters,
+                'owner_membership_id' => (string) $membership['id'],
+                'version' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+                'archived_at' => null,
+            ];
+            $items[$id] = $item;
+            $preferences['office_segments']['student'] = $items;
+            $version = (int) $settings->version + 1;
+            DB::table('organization_settings')->where('organization_id', $organizationId)->update([
+                'preferences' => json_encode($preferences, JSON_THROW_ON_ERROR),
+                'version' => $version,
+                'updated_at' => now(),
+            ]);
+            $this->audit->recordOrganizationEvent(
+                $organizationId, $membership['id'], $membership['user_id'],
+                'organization.settings.updated', 'organization', $organizationId, $requestId,
+                ['fields' => ['office_segments'], 'version' => (int) $settings->version],
+                ['fields' => ['office_segments'], 'version' => $version],
+            );
+
+            return $item;
+        });
+    }
+
+    /** @param array<string,mixed> $filters
+     * @return array<string,mixed>
+     */
+    public function updateSavedStudentSegment(string $sessionId, string $segmentId, int $expectedVersion, string $name, array $filters, string $requestId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.manage_students');
+        $filters = $this->validateFilters('student', $filters);
+        $name = trim($name);
+        if ($name === '') {
+            throw ValidationException::withMessages(['name' => ['Nazwa segmentu jest wymagana.']]);
+        }
+
+        return DB::transaction(function () use ($membership, $organizationId, $segmentId, $expectedVersion, $name, $filters, $requestId): array {
+            DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
+            $settings = DB::table('organization_settings')->where('organization_id', $organizationId)->lockForUpdate()->firstOrFail();
+            $preferences = json_decode((string) ($settings->preferences ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
+            $items = $preferences['office_segments']['student'] ?? [];
+            $item = $items[$segmentId] ?? null;
+            if (! is_array($item) || ($item['archived_at'] ?? null) !== null
+                || (string) ($item['owner_membership_id'] ?? '') !== (string) $membership['id']) {
+                throw new App\Modules\ResourcesCore\ResourceDomainException('Segment not found.', 404);
+            }
+            if ((int) $item['version'] !== $expectedVersion) {
+                throw App\Modules\ResourcesCore\ResourceDomainException::conflict('Segment changed; reload before saving.');
+            }
+            foreach ($items as $otherId => $other) {
+                if ($otherId !== $segmentId && ($other['archived_at'] ?? null) === null
+                    && (string) ($other['owner_membership_id'] ?? '') === (string) $membership['id']
+                    && mb_strtolower((string) $other['name']) === mb_strtolower($name)) {
+                    throw ValidationException::withMessages(['name' => ['Segment o tej nazwie już istnieje.']]);
+                }
+            }
+            $before = ['fields' => ['name' => $item['name'], 'filters' => $item['filters']], 'version' => $expectedVersion];
+            $item['name'] = $name;
+            $item['filters'] = $filters;
+            $item['version'] = $expectedVersion + 1;
+            $item['updated_at'] = now()->toIso8601String();
+            $items[$segmentId] = $item;
+            $preferences['office_segments']['student'] = $items;
+            $version = (int) $settings->version + 1;
+            DB::table('organization_settings')->where('organization_id', $organizationId)->update([
+                'preferences' => json_encode($preferences, JSON_THROW_ON_ERROR),
+                'version' => $version,
+                'updated_at' => now(),
+            ]);
+            $this->audit->recordOrganizationEvent(
+                $organizationId, $membership['id'], $membership['user_id'],
+                'organization.settings.updated', 'organization', $organizationId, $requestId,
+                $before, ['fields' => ['office_segments'], 'version' => $version],
+            );
+
+            return $item;
+        });
+    }
+
+    /** @return array{id:string,archived_at:string,version:int} */
+    public function archiveSavedStudentSegment(string $sessionId, string $segmentId, int $expectedVersion, string $requestId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.manage_students');
+
+        return DB::transaction(function () use ($membership, $organizationId, $segmentId, $expectedVersion, $requestId): array {
+            DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
+            $settings = DB::table('organization_settings')->where('organization_id', $organizationId)->lockForUpdate()->firstOrFail();
+            $preferences = json_decode((string) ($settings->preferences ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
+            $items = $preferences['office_segments']['student'] ?? [];
+            $item = $items[$segmentId] ?? null;
+            if (! is_array($item) || ($item['archived_at'] ?? null) !== null
+                || (string) ($item['owner_membership_id'] ?? '') !== (string) $membership['id']) {
+                throw new App\Modules\ResourcesCore\ResourceDomainException('Segment not found.', 404);
+            }
+            if ((int) $item['version'] !== $expectedVersion) {
+                throw App\Modules\ResourcesCore\ResourceDomainException::conflict('Segment changed; reload before archiving.');
+            }
+            $now = now()->toIso8601String();
+            $item['archived_at'] = $now;
+            $item['updated_at'] = $now;
+            $item['version'] = $expectedVersion + 1;
+            $items[$segmentId] = $item;
+            $preferences['office_segments']['student'] = $items;
+            $version = (int) $settings->version + 1;
+            DB::table('organization_settings')->where('organization_id', $organizationId)->update([
+                'preferences' => json_encode($preferences, JSON_THROW_ON_ERROR),
+                'version' => $version,
+                'updated_at' => now(),
+            ]);
+            $this->audit->recordOrganizationEvent(
+                $organizationId, $membership['id'], $membership['user_id'],
+                'organization.settings.updated', 'organization', $organizationId, $requestId,
+                ['fields' => ['office_segments'], 'version' => (int) $settings->version],
+                ['fields' => ['office_segments'], 'version' => $version],
+            );
+
+            return ['id' => $segmentId, 'archived_at' => $now, 'version' => $expectedVersion + 1];
+        });
+    }
+
+    /** @return array<string,mixed> */
+    public function savedStudentSegmentFilters(string $sessionId, string $segmentId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
+        $settings = DB::table('organization_settings')->where('organization_id', $organizationId)->firstOrFail();
+        $preferences = json_decode((string) ($settings->preferences ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
+        $item = ($preferences['office_segments']['student'] ?? [])[$segmentId] ?? null;
+        if (! is_array($item) || ($item['archived_at'] ?? null) !== null
+            || (string) ($item['owner_membership_id'] ?? '') !== (string) $membership['id']) {
+            throw new App\Modules\ResourcesCore\ResourceDomainException('Segment not found.', 404);
+        }
+
+        return (array) $item['filters'];
     }
 
     /**
