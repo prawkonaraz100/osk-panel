@@ -16,6 +16,7 @@ return new class extends Migration {
             $table->string('action', 48);
             $table->json('record_ids');
             $table->json('record_context');
+            $table->json('action_payload');
             $table->char('selection_hash', 64);
             $table->timestampTz('expires_at');
             $table->timestampTz('consumed_at')->nullable();

@@ -61,6 +61,7 @@ final class SalesOfficeSegmentBulkActionService
             'subject_type' => $subjectType, 'segment_id' => $segmentId, 'action' => $action,
             'record_ids' => json_encode($recordIds, JSON_THROW_ON_ERROR),
             'record_context' => json_encode($context, JSON_THROW_ON_ERROR),
+            'action_payload' => json_encode(['title' => $title, 'due_at' => $dueAt->toIso8601String(), 'priority' => (int) ($payload['priority'] ?? 2), 'assigned_membership_id' => $assignee], JSON_THROW_ON_ERROR),
             'selection_hash' => hash('sha256', json_encode([$subjectType, $segmentId, $action, $recordIds, $title, $dueAt->toIso8601String(), $assignee], JSON_THROW_ON_ERROR)),
             'expires_at' => $expiresAt, 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -72,7 +73,7 @@ final class SalesOfficeSegmentBulkActionService
         ];
     }
 
-    public function execute(string $sessionId, string $token, int $confirmCount, array $payload, string $requestId): array
+    public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $requestId): array
     {
         $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
         $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -82,10 +83,13 @@ final class SalesOfficeSegmentBulkActionService
         }
         $preview = DB::table('sales_office_bulk_action_previews')->where('organization_id', $membership['organization_id'])
             ->where('id', $claims['id'])->lockForUpdate()->first();
-        if ($preview === null || $preview->consumed_at !== null || CarbonImmutable::parse($preview->expires_at)->isPast()) {
+        if ($preview === null || (string) $preview->segment_id !== $segmentId || $preview->consumed_at !== null || CarbonImmutable::parse($preview->expires_at)->isPast()) {
             abort(409, 'Podgląd wygasł lub został już wykorzystany.');
         }
         $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
+        $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
+        $submittedPayload = ['title' => (string) $payload['title'], 'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(), 'priority' => (int) ($payload['priority'] ?? 2), 'assigned_membership_id' => $payload['assigned_membership_id'] ?? null];
+        if ($expectedPayload !== $submittedPayload) abort(409, 'Dane akcji różnią się od zatwierdzonego podglądu.');
         if ($confirmCount !== count($ids)) {
             abort(422, 'Potwierdzona liczba nie odpowiada podglądowi.');
         }
@@ -128,7 +132,7 @@ final class SalesOfficeSegmentBulkActionService
             foreach ($results as $result) {
                 DB::table('sales_office_bulk_action_results')->insert([
                     'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
-                    'batch_id' => $batchId, 'record_id' => $result['record_id'], 'subject_type' => 'student',
+                    'batch_id' => $batchId, 'record_id' => $result['record_id'], 'subject_type' => $preview->subject_type,
                     'status' => $result['status'], 'reason' => $result['reason'],
                     'effect' => $result['effect'] === null ? null : json_encode($result['effect'], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
@@ -146,6 +150,12 @@ final class SalesOfficeSegmentBulkActionService
     public function reportForActor(string $sessionId, string $batchId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.view');
+        $batch = DB::table('sales_office_bulk_action_batches')->where('organization_id', $membership['organization_id'])->where('id', $batchId)->first();
+        if ($batch === null) abort(404);
+        if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+        }
         return $this->report($membership['organization_id'], $batchId);
     }
 

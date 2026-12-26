@@ -37,7 +37,7 @@ final class SalesOfficeSegmentBulkActionController
             'priority' => ['sometimes', 'integer', 'between:1,3'],
             'assigned_membership_id' => ['sometimes', 'nullable', 'uuid'],
         ])->validate();
-        return response()->json($this->actions->execute($this->sessionId($request), $input['preview_token'], (int) $input['confirm_count'], $input, (string) $request->attributes->get('request_id')))
+        return response()->json($this->actions->execute($this->sessionId($request), $segmentId, $input['preview_token'], (int) $input['confirm_count'], $input, (string) $request->attributes->get('request_id')))
             ->header('Cache-Control', 'private, no-store');
     }
 
