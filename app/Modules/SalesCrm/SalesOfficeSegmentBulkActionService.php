@@ -141,6 +141,13 @@ final class SalesOfficeSegmentBulkActionService
         if ($action === 'assign_lead_owner' && $actionPayload['assigned_membership_id'] === '') {
             throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz opiekuna.']]);
         }
+        if ($action === 'assign_student_owner' && ! DB::table('organization_memberships')
+            ->where('organization_id', $organizationId)
+            ->where('id', $actionPayload['assigned_membership_id'])
+            ->where('status', 'active')
+            ->exists()) {
+            throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz aktywnego członka tego OSK.']]);
+        }
         if ($action === 'transition_lead_status' && ! in_array($actionPayload['target_status'], ['contacted', 'qualified', 'offer_sent', 'lost', 'withdrawn', 'new'], true)) {
             throw ValidationException::withMessages(['target_status' => ['Wybierz dozwolony status docelowy.']]);
         }
