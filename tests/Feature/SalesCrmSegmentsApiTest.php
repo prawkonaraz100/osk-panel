@@ -241,17 +241,17 @@ final class SalesCrmSegmentsApiTest extends TestCase
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $leads = app(SalesLeadService::class);
-        for ($index = 0; $index < 51; $index++) {
+        for ($index = 0; $index < 251; $index++) {
             $leads->create($actor['session_id'], [
                 'first_name' => 'Partia',
                 'last_name' => 'Pełny '.$index,
                 'phone' => sprintf('510%06d', $index),
-                'source_code' => 'all-segment-51',
+                'source_code' => 'all-segment-251',
             ], (string) Str::uuid7());
         }
         $session = ['auth_session_id' => $actor['session_id']];
         $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
-            'name' => 'Pełny segment 51', 'criteria' => ['source_code' => 'all-segment-51'],
+            'name' => 'Pełny segment 251', 'criteria' => ['source_code' => 'all-segment-51'],
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
 
         $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
@@ -261,24 +261,24 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'title' => 'Zadanie dla pełnego segmentu',
             'due_at' => now()->addDay()->toIso8601String(),
         ])->assertOk()
-            ->assertJsonPath('count', 51)
-            ->assertJsonPath('selection.total', 51)
+            ->assertJsonPath('count', 251)
+            ->assertJsonPath('selection.total', 251)
             ->assertJsonPath('selection.per_page', 50)
-            ->assertJsonPath('selection.last_page', 2)
+            ->assertJsonPath('selection.last_page', 6)
             ->json();
 
         $idempotencyKey = (string) Str::uuid7();
         $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
             'preview_token' => $preview['preview_token'],
-            'confirm_count' => 51,
+            'confirm_count' => 251,
             'title' => 'Zadanie dla pełnego segmentu',
             'due_at' => $preview['effect']['due_at'],
         ], ['Idempotency-Key' => $idempotencyKey])->assertOk()
-            ->assertJsonPath('total_count', 51)
+            ->assertJsonPath('total_count', 251)
             ->assertJsonPath('success_count', 50)
             ->assertJsonPath('status', 'paused')
             ->assertJsonPath('processed_count', 50)
-            ->assertJsonPath('remaining_count', 1)
+            ->assertJsonPath('remaining_count', 201)
             ->assertJsonCount(50, 'results')
             ->json();
 
@@ -290,13 +290,24 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $interrupted = $this->withSession($session)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'])
             ->assertOk()->assertJsonPath('status', 'running')->assertJsonPath('can_resume', true);
         $this->assertSame(50, $interrupted->json('processed_count'));
-        $resumed = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
-            ->assertOk()->assertJsonPath('total_count', 51)->assertJsonPath('success_count', 51)
-            ->assertJsonPath('status', 'completed')->assertJsonPath('processed_count', 51)
-            ->assertJsonPath('remaining_count', 0)->assertJsonCount(51, 'results')->json();
+        $resumed = null;
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $resumed = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
+                ->assertOk()->json();
+            if ($resumed['status'] === 'completed') {
+                break;
+            }
+        }
+        $this->assertNotNull($resumed);
+        $this->assertSame(251, $resumed['total_count']);
+        $this->assertSame(251, $resumed['success_count']);
+        $this->assertSame('completed', $resumed['status']);
+        $this->assertSame(251, $resumed['processed_count']);
+        $this->assertSame(0, $resumed['remaining_count']);
+        $this->assertCount(251, $resumed['results']);
 
-        $this->assertSame(51, DB::table('sales_office_bulk_action_results')->where('batch_id', $resumed['batch_id'])->count());
-        $this->assertSame(51, DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('title', 'Zadanie dla pełnego segmentu')->count());
+        $this->assertSame(251, DB::table('sales_office_bulk_action_results')->where('batch_id', $resumed['batch_id'])->count());
+        $this->assertSame(251, DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('title', 'Zadanie dla pełnego segmentu')->count());
         $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->count());
     }
 
