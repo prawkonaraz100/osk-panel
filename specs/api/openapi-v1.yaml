@@ -110,6 +110,9 @@ paths:
   /private-views/{area}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1private-views~1{area}' }
   /private-views/{area}/team: { $ref: './paths/sales-crm-segments.yaml#/paths/~1private-views~1{area}~1team' }
   /sales/office-segments: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments' }
+  /sales/office-segments/saved: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1saved' }
+  /sales/office-segments/{segmentId}: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1{segmentId}' }
+  /sales/office-segments/{segmentId}/archive: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1{segmentId}~1archive' }
   /sales/office-segments/{segmentId}/bulk-actions: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1office-segments~1{segmentId}~1bulk-actions' }
   /sales/segments: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments' }
   /sales/segments/{segmentId}/snapshots: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments~1{segmentId}~1snapshots' }
