@@ -183,6 +183,55 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('granted', true)->count());
     }
 
+    public function test_office_bulk_all_segment_mode_processes_every_page_and_returns_one_aggregate_report(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $leads = app(SalesLeadService::class);
+        for ($index = 0; $index < 51; $index++) {
+            $leads->create($actor['session_id'], [
+                'first_name' => 'Partia',
+                'last_name' => 'Pełny '.$index,
+                'phone' => sprintf('510%06d', $index),
+                'source_code' => 'all-segment-51',
+            ], (string) Str::uuid7());
+        }
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Pełny segment 51', 'criteria' => ['source_code' => 'all-segment-51'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'create_follow_up_task',
+            'subject_type' => 'lead',
+            'selection_mode' => 'all_segment',
+            'title' => 'Zadanie dla pełnego segmentu',
+            'due_at' => now()->addDay()->toIso8601String(),
+        ])->assertOk()
+            ->assertJsonPath('count', 51)
+            ->assertJsonPath('selection.total', 51)
+            ->assertJsonPath('selection.per_page', 50)
+            ->assertJsonPath('selection.last_page', 2)
+            ->json();
+
+        $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'],
+            'confirm_count' => 51,
+            'title' => 'Zadanie dla pełnego segmentu',
+            'due_at' => $preview['effect']['due_at'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('total_count', 51)
+            ->assertJsonPath('success_count', 51)
+            ->assertJsonCount(51, 'results')
+            ->json();
+
+        $this->assertSame(51, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->count());
+        $this->assertSame(51, DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('title', 'Zadanie dla pełnego segmentu')->count());
+        $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->count());
+    }
+
     public function test_office_bulk_preview_selects_an_explicit_page_without_truncating_the_segment(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
