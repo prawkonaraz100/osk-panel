@@ -22,8 +22,6 @@ final class SalesOfficeSegmentBulkActionController
             'assigned_membership_id' => ['required_if:action,assign_lead_owner', 'nullable', 'uuid'],
             'target_status' => ['required_if:action,transition_lead_status', 'in:contacted,qualified,offer_sent,lost,withdrawn,new'],
             'reason_code' => ['sometimes', 'nullable', 'string', 'max:64'],
-            'target_stage' => ['sometimes', 'string', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
-            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'target_stage' => ['required_if:action,transition_course_stage', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
             'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'selection_page' => ['sometimes', 'integer', 'min:1'],
@@ -49,6 +47,8 @@ final class SalesOfficeSegmentBulkActionController
             'assigned_membership_id' => ['sometimes', 'nullable', 'uuid'],
             'target_status' => ['sometimes', 'string', 'in:contacted,qualified,offer_sent,lost,withdrawn,new'],
             'reason_code' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'target_stage' => ['sometimes', 'string', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
         ])->validate();
 
         return response()->json($this->actions->execute($this->sessionId($request), $segmentId, $input['preview_token'], (int) $input['confirm_count'], $input, (string) $idempotencyKey, (string) $request->attributes->get('request_id')))
