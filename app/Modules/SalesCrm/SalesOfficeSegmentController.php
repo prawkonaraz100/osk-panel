@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Modules\SalesCrm;
+namespace App\\Modules\\SalesCrm;
 
-use Illuminate\Auth\AuthenticationException;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\\Auth\\AuthenticationException;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\Validator;
 
 final class SalesOfficeSegmentController
 {
@@ -13,18 +13,97 @@ final class SalesOfficeSegmentController
 
     public function index(Request $request): JsonResponse
     {
+        $sessionId = $this->sessionId($request);
+        $input = Validator::make($request->query(), [
+            'subject_type' => ['required', 'in:lead,student'],
+            'filters' => ['sometimes', 'array'],
+            'saved_segment_id' => ['sometimes', 'uuid'],
+        ])->validate();
+
+        $filters = $input['filters'] ?? [];
+        if (isset($input['saved_segment_id'])) {
+            if ($input['subject_type'] !== 'student' || $filters !== []) {
+                abort(422, 'Saved student segment cannot be combined with inline filters.');
+            }
+            $filters = $this->segments->savedStudentSegmentFilters($sessionId, $input['saved_segment_id']);
+        }
+        $filters = $this->segments->validateFilters($input['subject_type'], $filters);
+
+        return response()->json($this->segments->list($sessionId, $input['subject_type'], $filters))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function savedStudents(Request $request): JsonResponse
+    {
+        $this->sessionId($request);
+        Validator::make($request->query(), ['subject_type' => ['required', 'in:student']])->validate();
+
+        return response()->json($this->segments->savedStudentSegments($this->sessionId($request)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $input = Validator::make($request->all(), [
+            'subject_type' => ['required', 'in:student'],
+            'name' => ['required', 'string', 'min:1', 'max:80'],
+            'filters' => ['required', 'array'],
+        ])->validate();
+
+        $created = $this->segments->createSavedStudentSegment(
+            $this->sessionId($request),
+            $input['name'],
+            $input['filters'],
+            (string) $request->attributes->get('request_id'),
+        );
+
+        return response()->json($created, 201)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function update(Request $request, string $segmentId): JsonResponse
+    {
+        $input = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'min:1', 'max:80'],
+            'filters' => ['required', 'array'],
+        ])->validate();
+        $version = $this->expectedVersion($request);
+
+        return response()->json($this->segments->updateSavedStudentSegment(
+            $this->sessionId($request),
+            $segmentId,
+            $version,
+            $input['name'],
+            $input['filters'],
+            (string) $request->attributes->get('request_id'),
+        ))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function archive(Request $request, string $segmentId): JsonResponse
+    {
+        return response()->json($this->segments->archiveSavedStudentSegment(
+            $this->sessionId($request),
+            $segmentId,
+            $this->expectedVersion($request),
+            (string) $request->attributes->get('request_id'),
+        ))->header('Cache-Control', 'private, no-store');
+    }
+
+    private function sessionId(Request $request): string
+    {
         $sessionId = $request->session()->get('auth_session_id');
         if (! is_string($sessionId) || $sessionId === '') {
             throw new AuthenticationException('Authenticated application session required.');
         }
-        $input = Validator::make($request->query(), [
-            'subject_type' => ['required', 'in:lead,student'],
-            'filters' => ['sometimes', 'array'],
-        ])->validate();
 
-        $filters = $this->segments->validateFilters($input['subject_type'], $input['filters'] ?? []);
+        return $sessionId;
+    }
 
-        return response()->json($this->segments->list($sessionId, $input['subject_type'], $filters))
-            ->header('Cache-Control', 'private, no-store');
+    private function expectedVersion(Request $request): int
+    {
+        if (! preg_match('/^"v([1-9][0-9]*)"$/', (string) $request->header('If-Match'), $matches)) {
+            abort(428, 'A current segment version is required.');
+        }
+
+        return (int) $matches[1];
     }
 }
