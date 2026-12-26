@@ -210,7 +210,7 @@ async function previewStudentOwnerBatch() {
     })).data
     bulkPreview.value = result
   } catch (caught) {
-    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się przygotować podglądu zmiany opiekuna.'
+    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się przygotować podglądu zmiany właściciela kursanta.'
   } finally {
     bulkBusy.value = false
   }
@@ -219,14 +219,14 @@ async function previewStudentOwnerBatch() {
 async function executeStudentOwnerBatch() {
   const preview = bulkPreview.value
   if (!preview || !selectedId.value || !props.canAssignOwner) return
-  if (!window.confirm('Przypisać opiekuna szkolenia dla dokładnie ' + preview.count + ' kursów z bieżącej partii?')) return
+  if (!window.confirm('Przypisać właściciela kursanta dla dokładnie ' + preview.count + ' kursów z bieżącej partii?')) return
   bulkBusy.value = true
   bulkError.value = ''
   try {
     const result = (await api<BulkReport>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions', {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify({ preview_token: preview.preview_token, confirm_count: preview.count, assigned_instructor_id: bulkOwnerMembershipId.value.trim() }),
+      body: JSON.stringify({ preview_token: preview.preview_token, confirm_count: preview.count, assigned_membership_id: bulkOwnerMembershipId.value.trim() }),
     })).data
     bulkReport.value = result
     bulkPreview.value = null
@@ -576,7 +576,7 @@ onMounted(async () => {
     <section
       v-if="selected && canAssignOwner"
       class="sales-form-grid"
-      aria-label="Masowe przypisanie opiekuna szkolenia"
+      aria-label="Masowe przypisanie właściciela kursanta"
     >
       <label>
         Właściciel kursanta (aktywny członek OSK)
@@ -584,7 +584,7 @@ onMounted(async () => {
           v-model="bulkOwnerMembershipId"
           :disabled="bulkBusy"
         >
-          <option value="">Wybierz instruktora</option>
+          <option value="">Wybierz właściciela</option>
           <option
             v-for="owner in owners"
             :key="instructor.id"
@@ -595,7 +595,7 @@ onMounted(async () => {
       <button
         type="button"
         class="button secondary"
-        :disabled="bulkBusy || !rows.length || !bulkInstructorId.trim()"
+        :disabled="bulkBusy || !rows.length || !bulkOwnerMembershipId.trim()"
         @click="previewStudentOwnerBatch"
       >
         Podgląd przypisania opiekuna bieżącej partii
@@ -626,7 +626,7 @@ onMounted(async () => {
           :key="record.course_id"
         >
           <template v-if="bulkPreview.action === 'assign_student_owner'">
-            {{ record.label }} — {{ owners.find(item => item.id === record.owner_membership_id)?.label ?? 'Brak właściciela' }} → {{ instructors.find(item => item.id === bulkInstructorId)?.label ?? bulkInstructorId }}
+            {{ record.label }} — {{ owners.find(item => item.id === record.owner_membership_id)?.label ?? 'Brak właściciela' }} → {{ owners.find(item => item.id === bulkOwnerMembershipId)?.label ?? bulkOwnerMembershipId }}
           </template>
           <template v-else>
             {{ record.label }} — {{ record.stage }} → {{ bulkTargetStage }}
