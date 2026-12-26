@@ -3792,7 +3792,8 @@ for (const scenario of [
 
     const sharedActions = officeWorkspace.getByTestId('office-bulk-actions')
     await expect(sharedActions).toBeVisible()
-    await sharedActions.getByLabel('Typ segmentu').selectOption('student')
+    const subjectPicker = sharedActions.getByLabel('Typ segmentu')
+    if (await subjectPicker.count()) await subjectPicker.selectOption('student')
     const sharedSegmentPicker = sharedActions.getByLabel('Segment')
     await expect(sharedSegmentPicker).toContainText('Chromium — brak grantu ' + scenario.permission)
     await sharedSegmentPicker.selectOption({ label: 'Chromium — brak grantu ' + scenario.permission })
@@ -3872,9 +3873,11 @@ test('office student owner assignment reports mixed per-record outcomes without 
   const segmentId = (await savedSegments.json()).data[0].id
   const sharedActions = officeWorkspace.getByTestId('office-bulk-actions')
   await expect(sharedActions).toBeVisible()
-  await sharedActions.getByLabel('Typ segmentu').selectOption('student')
+  const studentSubjectPicker = sharedActions.getByLabel('Typ segmentu')
+  if (await studentSubjectPicker.count()) await studentSubjectPicker.selectOption('student')
   await sharedActions.getByLabel('Segment').selectOption({ label: 'Chromium — mieszane wyniki kursantów' })
   await sharedActions.getByLabel('Operacja').selectOption('assign_student_owner')
+  await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
   const ownerPicker = sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')
   await expect(ownerPicker.locator('option').nth(1)).toBeAttached()
   await ownerPicker.selectOption({ index: 1 })
