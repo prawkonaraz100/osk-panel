@@ -195,7 +195,14 @@ final class SalesOfficeSegmentBulkActionService
                 $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
                 $results[] = ['record_id' => $record['id'], 'status' => 'success', 'reason' => null, 'effect' => ['task_id' => $task['id']]];
             } catch (Throwable $error) {
-                $results[] = ['record_id' => $record['id'], 'status' => 'failed', 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
+                $status = 'failed';
+                if ($error instanceof AuthorizationException) {
+                    $status = 'denied';
+                } elseif ($error instanceof \\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface
+                    && $error->getStatusCode() === 409) {
+                    $status = 'conflict';
+                }
+                $results[] = ['record_id' => $record['id'], 'status' => $status, 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
             }
         }
         DB::transaction(function () use ($results, $batchId, $membership, $preview, $requestId): void {
@@ -228,6 +235,8 @@ final class SalesOfficeSegmentBulkActionService
             DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
                 'success_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'success')),
                 'failure_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'failed')),
+                'conflict_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'conflict')),
+                'denied_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'denied')),
                 'updated_at' => now(),
             ]);
         });
@@ -264,7 +273,10 @@ final class SalesOfficeSegmentBulkActionService
             'batch_id' => (string) $batch->id, 'subject_type' => (string) $batch->subject_type,
             'segment_id' => (string) $batch->segment_id, 'action' => (string) $batch->action,
             'total_count' => (int) $batch->total_count, 'success_count' => (int) $batch->success_count,
-            'failure_count' => (int) $batch->failure_count, 'executed_at' => CarbonImmutable::parse($batch->executed_at)->utc()->toIso8601String(),
+            'failure_count' => (int) $batch->failure_count,
+            'conflict_count' => (int) ($batch->conflict_count ?? 0),
+            'denied_count' => (int) ($batch->denied_count ?? 0),
+            'executed_at' => CarbonImmutable::parse($batch->executed_at)->utc()->toIso8601String(),
             'results' => $rows->map(static fn ($row): array => [
                 'record_id' => (string) $row->record_id, 'status' => (string) $row->status,
                 'reason' => $row->reason, 'effect' => $row->effect === null ? null : json_decode((string) $row->effect, true, 512, JSON_THROW_ON_ERROR),
