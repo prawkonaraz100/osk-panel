@@ -44,7 +44,14 @@ final class SalesOfficeSegmentBulkActionService
             $page = $this->leadSegments->leads($sessionId, $segmentId, $selectionPage, $selectionPerPage);
             $members = $page['data'];
             $selectionMeta = $page['meta'];
-            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'label' => $row['label'], 'status' => $row['status'] ?? null, 'version' => $row['version'] ?? null], $members);
+            $context = array_map(static function (array $row): array {
+                $label = trim((string) ($row['label'] ?? ''));
+                if ($label === '') {
+                    throw ValidationException::withMessages(['segment' => ['Rekord segmentu nie ma prawidłowej etykiety prezentacyjnej. Odśwież segment i spróbuj ponownie.']]);
+                }
+
+                return ['id' => $row['id'], 'label' => $label, 'status' => $row['status'] ?? null, 'version' => $row['version'] ?? null];
+            }, $members);
         } else {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
             $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $segmentId);
