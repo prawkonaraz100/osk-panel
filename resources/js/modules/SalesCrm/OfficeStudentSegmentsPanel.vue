@@ -5,8 +5,10 @@ import { api } from '../ResourcesCore/api'
 type SavedSegment = { id: string; subject_type: 'student'; name: string; filters: Record<string, unknown>; owner_membership_id: string; version: number; created_at: string; updated_at: string }
 type StudentRow = { id: string; course_id: string; label: string; category: string; stage: string; started_at: string }
 type StudentPageMeta = { page: number; per_page: number; total: number; last_page: number }
+type BulkPreview = { preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string }>; selection: StudentPageMeta; expires_at: string }
+type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
-const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean }>()
+const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean }>()
 const saved = ref<SavedSegment[]>([])
 const selectedId = ref('')
 const rows = ref<StudentRow[]>([])
@@ -30,6 +32,12 @@ const editNextDueBefore = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const bulkTargetStage = ref('theory')
+const bulkReason = ref('')
+const bulkPreview = ref<BulkPreview | null>(null)
+const bulkReport = ref<BulkReport | null>(null)
+const bulkBusy = ref(false)
+const bulkError = ref('')
 const selected = computed(() => saved.value.find(item => item.id === selectedId.value) ?? null)
 function buildFilters(
   overdueValue: '' | 'true' | 'false',
@@ -153,6 +161,58 @@ async function archiveSegment() {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się zarchiwizować segmentu.'
   } finally {
     busy.value = false
+  }
+}
+
+async function previewCourseStageBatch() {
+  if (!selectedId.value || !props.canStage || rows.value.length === 0) return
+  bulkBusy.value = true
+  bulkError.value = ''
+  bulkReport.value = null
+  try {
+    const result = (await api<BulkPreview>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions/preview', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'transition_course_stage',
+        subject_type: 'student',
+        target_stage: bulkTargetStage.value,
+        reason: bulkReason.value.trim() || null,
+        selection_page: pageMeta.value.page,
+        selection_per_page: pageMeta.value.per_page,
+      }),
+    })).data
+    bulkPreview.value = result
+  } catch (caught) {
+    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się przygotować podglądu zmiany etapu.'
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
+async function executeCourseStageBatch() {
+  const preview = bulkPreview.value
+  if (!preview || !selectedId.value || !props.canStage) return
+  if (!window.confirm('Zmienić etap dla dokładnie ' + preview.count + ' kursów z bieżącej partii?')) return
+  bulkBusy.value = true
+  bulkError.value = ''
+  try {
+    const result = (await api<BulkReport>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        preview_token: preview.preview_token,
+        confirm_count: preview.count,
+        target_stage: bulkTargetStage.value,
+        reason: bulkReason.value.trim() || null,
+      }),
+    })).data
+    bulkReport.value = result
+    bulkPreview.value = null
+    await loadRows(pageMeta.value.page)
+  } catch (caught) {
+    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się wykonać zmiany etapu.'
+  } finally {
+    bulkBusy.value = false
   }
 }
 
@@ -428,6 +488,61 @@ onMounted(async () => {
     <p v-if="selected">
       Wyniki: {{ pageMeta.total }} · strona {{ pageMeta.page }} z {{ pageMeta.last_page }} · jawne partie po {{ pageMeta.per_page }} rekordów.
     </p>
+    <section
+      v-if="selected && canStage"
+      class="sales-form-grid"
+      aria-label="Masowa zmiana etapu kursów"
+    >
+      <label>
+        Docelowy etap
+        <select v-model="bulkTargetStage" :disabled="bulkBusy">
+          <option value="unassigned">Nieprzypisany</option>
+          <option value="theory">Teoria</option>
+          <option value="practice">Praktyka</option>
+          <option value="documentation">Dokumentacja</option>
+          <option value="word_exam">Egzamin WORD</option>
+          <option value="supplementary_training">Szkolenie uzupełniające</option>
+          <option value="training_completed">Szkolenie zakończone</option>
+        </select>
+      </label>
+      <label>
+        Powód / kontekst (opcjonalnie)
+        <input v-model="bulkReason" maxlength="500" :disabled="bulkBusy">
+      </label>
+      <button
+        type="button"
+        class="button secondary"
+        :disabled="bulkBusy || !rows.length"
+        @click="previewCourseStageBatch"
+      >
+        Podgląd zmiany etapu bieżącej partii
+      </button>
+    </section>
+    <p v-if="bulkError" role="alert">{{ bulkError }}</p>
+    <section v-if="bulkPreview" class="sales-card" role="dialog" aria-modal="true" aria-labelledby="student-bulk-preview-title">
+      <h3 id="student-bulk-preview-title">Potwierdzenie zmiany etapu</h3>
+      <p>Dokładny zakres: {{ bulkPreview.count }} kursów · strona {{ bulkPreview.selection.page }} z {{ bulkPreview.selection.last_page }}.</p>
+      <ul>
+        <li v-for="record in bulkPreview.records" :key="record.course_id">
+          {{ record.label }} — {{ record.stage }} → {{ bulkTargetStage }}
+        </li>
+      </ul>
+      <button type="button" class="button primary" :disabled="bulkBusy" @click="executeCourseStageBatch">
+        Potwierdź i wykonaj
+      </button>
+      <button type="button" class="button ghost" :disabled="bulkBusy" @click="bulkPreview = null">
+        Anuluj
+      </button>
+    </section>
+    <section v-if="bulkReport" class="sales-card" role="status">
+      <h3>Raport masowej zmiany etapu</h3>
+      <p>Łącznie: {{ bulkReport.total_count }} · sukces: {{ bulkReport.success_count }} · błędy: {{ bulkReport.failure_count }} · konflikty: {{ bulkReport.conflict_count }} · odmowy: {{ bulkReport.denied_count }}</p>
+      <ul>
+        <li v-for="result in bulkReport.results" :key="result.record_id">
+          {{ result.record_id }} — {{ result.status }}<span v-if="result.reason">: {{ result.reason }}</span>
+        </li>
+      </ul>
+    </section>
     <p v-if="!rows.length && selected">
       Brak kursantów spełniających zapisane kryteria.
     </p>
