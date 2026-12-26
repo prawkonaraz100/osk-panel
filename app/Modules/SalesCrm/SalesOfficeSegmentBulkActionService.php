@@ -64,6 +64,13 @@ final class SalesOfficeSegmentBulkActionService
             $selectionMeta = $page['meta'];
             $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'version' => $row['version']], $members);
         }
+        if ($action === 'transition_course_stage' && collect($context)->contains(
+            static fn (array $record): bool => ! is_string($record['course_id'] ?? null)
+                || $record['course_id'] === ''
+                || (int) ($record['version'] ?? 0) < 1,
+        )) {
+            throw ValidationException::withMessages(['segment' => ['Zmiana etapu wymaga aktualnego, dostępnego CourseEnrollment dla każdego rekordu partii.']]);
+        }
         if ($selectionPage < 1 || $selectionPerPage < 1 || $selectionPerPage > 50) {
             throw ValidationException::withMessages(['selection_page' => ['Wybierz prawidłową, jawną partię segmentu (1–50 rekordów).']]);
         }
