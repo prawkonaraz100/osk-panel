@@ -97,6 +97,11 @@ const officeOutcomeUnknown = ref(false)
 const officeReport = ref<OfficeReport | null>(null)
 
 const selectedSegment = computed(() => segments.value.find(segment => segment.id === selectedSegmentId.value) ?? null)
+watch([selectedLeadIds, selectedSegmentId], () => {
+  window.dispatchEvent(new CustomEvent('osk-office-segment-selection-updated', {
+    detail: { subjectType: 'lead', segmentId: selectedSegmentId.value, ids: [...selectedLeadIds.value] },
+  }))
+}, { deep: true })
 const selectedRows = computed(() => rows.value.filter(row => selectedLeadIds.value.includes(row.id)))
 const actionOptions = computed(() => {
   const options: Array<{ value: Action; label: string }> = []
