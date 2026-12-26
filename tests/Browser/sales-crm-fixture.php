@@ -154,6 +154,55 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
     foreach ($permissions as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
+    if ($withOfficeStudentBulkActions) {
+        // A staff profile/instructor is not an organization membership. The owner
+        // picker intentionally lists active same-OSK memberships only, so create
+        // a second synthetic membership without granting it any permissions.
+        $assigneeUserId = (string) Str::uuid7();
+        $assigneeMembershipId = (string) Str::uuid7();
+        $assigneeEmail = 'browser-course-owner-'.bin2hex(random_bytes(6)).'@example.test';
+        DB::table('users')->insert([
+            'id' => $assigneeUserId,
+            'first_name' => 'Opiekun',
+            'last_name' => 'Testowy',
+            'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('auth_login_identifiers')->insert([
+            'id' => (string) Str::uuid7(),
+            'user_id' => $assigneeUserId,
+            'identifier_type' => 'email',
+            'identifier_normalized' => $assigneeEmail,
+            'is_primary_for_type' => true,
+            'verified_at' => null,
+            'created_at' => now(),
+            'revoked_at' => null,
+        ]);
+        DB::table('user_password_management')->insert([
+            'user_id' => $assigneeUserId,
+            'management_mode' => 'self_service',
+            'managing_organization_id' => null,
+            'credential_version' => 1,
+            'password_changed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('organization_memberships')->insert([
+            'id' => $assigneeMembershipId,
+            'organization_id' => (string) $membership->organization_id,
+            'user_id' => $assigneeUserId,
+            'status' => 'active',
+            'is_owner' => false,
+            'role_template_code' => null,
+            'role_template_catalog_version' => null,
+            'version' => 1,
+            'authorization_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
     $granted = DB::table('membership_permissions as p')
         ->join('membership_permission_scopes as s', static function ($join): void {
             $join->on('s.membership_id', '=', 'p.membership_id')
