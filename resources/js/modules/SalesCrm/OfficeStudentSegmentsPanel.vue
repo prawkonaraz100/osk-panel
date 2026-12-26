@@ -208,7 +208,7 @@ async function previewCourseStageBatch() {
         target_stage: bulkTargetStage.value,
         reason: bulkReason.value.trim() || null,
         selection_mode: bulkSelectionMode.value,
-        selection_page: pageMeta.value.page,
+        selection_page: bulkSelectionMode.value === 'all_segment' ? 1 : pageMeta.value.page,
         selection_per_page: pageMeta.value.per_page,
       }),
     })).data
@@ -228,7 +228,7 @@ async function previewStudentOwnerBatch() {
   try {
     const result = (await api<BulkPreview>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions/preview', {
       method: 'POST',
-      body: JSON.stringify({ action: 'assign_student_owner', subject_type: 'student', assigned_membership_id: bulkOwnerMembershipId.value.trim(), selection_mode: bulkSelectionMode.value, selection_page: pageMeta.value.page, selection_per_page: pageMeta.value.per_page }),
+      body: JSON.stringify({ action: 'assign_student_owner', subject_type: 'student', assigned_membership_id: bulkOwnerMembershipId.value.trim(), selection_mode: bulkSelectionMode.value, selection_page: bulkSelectionMode.value === 'all_segment' ? 1 : pageMeta.value.page, selection_per_page: pageMeta.value.per_page }),
     })).data
     bulkPreview.value = result
   } catch (caught) {
@@ -406,13 +406,10 @@ onMounted(async () => {
           :disabled="busy"
           aria-label="Statusy kursu"
         >
-          <option value="enrolled">Zapisany</option>
-          <option value="theory">Teoria</option>
-          <option value="practical">Praktyka</option>
-          <option value="internal_exam">Egzamin wewnętrzny</option>
-          <option value="state_exam">Egzamin państwowy</option>
+          <option value="active">Aktywny</option>
           <option value="completed">Ukończony</option>
           <option value="interrupted">Przerwany</option>
+          <option value="cancelled">Anulowany</option>
         </select>
       </label>
       <label>
@@ -422,13 +419,13 @@ onMounted(async () => {
           :disabled="busy"
         >
           <option value="">Dowolny etap</option>
-          <option value="enrolled">Zapisany</option>
+          <option value="unassigned">Nieprzypisany</option>
           <option value="theory">Teoria</option>
-          <option value="practical">Praktyka</option>
-          <option value="internal_exam">Egzamin wewnętrzny</option>
-          <option value="state_exam">Egzamin państwowy</option>
-          <option value="completed">Ukończony</option>
-          <option value="interrupted">Przerwany</option>
+          <option value="practice">Praktyka</option>
+          <option value="documentation">Dokumentacja</option>
+          <option value="word_exam">Egzamin WORD</option>
+          <option value="supplementary_training">Szkolenie uzupełniające</option>
+          <option value="training_completed">Szkolenie zakończone</option>
         </select>
       </label>
       <label>
@@ -537,13 +534,10 @@ onMounted(async () => {
           :disabled="busy"
           aria-label="Statusy kursu"
         >
-          <option value="enrolled">Zapisany</option>
-          <option value="theory">Teoria</option>
-          <option value="practical">Praktyka</option>
-          <option value="internal_exam">Egzamin wewnętrzny</option>
-          <option value="state_exam">Egzamin państwowy</option>
+          <option value="active">Aktywny</option>
           <option value="completed">Ukończony</option>
           <option value="interrupted">Przerwany</option>
+          <option value="cancelled">Anulowany</option>
         </select>
       </label>
       <label>
@@ -553,13 +547,13 @@ onMounted(async () => {
           :disabled="busy"
         >
           <option value="">Dowolny etap</option>
-          <option value="enrolled">Zapisany</option>
+          <option value="unassigned">Nieprzypisany</option>
           <option value="theory">Teoria</option>
-          <option value="practical">Praktyka</option>
-          <option value="internal_exam">Egzamin wewnętrzny</option>
-          <option value="state_exam">Egzamin państwowy</option>
-          <option value="completed">Ukończony</option>
-          <option value="interrupted">Przerwany</option>
+          <option value="practice">Praktyka</option>
+          <option value="documentation">Dokumentacja</option>
+          <option value="word_exam">Egzamin WORD</option>
+          <option value="supplementary_training">Szkolenie uzupełniające</option>
+          <option value="training_completed">Szkolenie zakończone</option>
         </select>
       </label>
       <label>
@@ -646,7 +640,7 @@ onMounted(async () => {
         :disabled="bulkBusy || !rows.length"
         @click="previewCourseStageBatch"
       >
-        Podgląd zmiany etapu bieżącej partii
+        {{ bulkSelectionMode === 'all_segment' ? 'Podgląd zmiany etapu całego segmentu' : 'Podgląd zmiany etapu bieżącej partii' }}
       </button>
     </section>
     <section
@@ -689,7 +683,7 @@ onMounted(async () => {
         :disabled="bulkBusy || !rows.length || !bulkOwnerMembershipId.trim()"
         @click="previewStudentOwnerBatch"
       >
-        Podgląd przypisania właściciela bieżącej partii
+        {{ bulkSelectionMode === 'all_segment' ? 'Podgląd przypisania właściciela całego segmentu' : 'Podgląd przypisania właściciela bieżącej partii' }}
       </button>
     </section>
     <p
