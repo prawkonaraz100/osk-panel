@@ -31,13 +31,19 @@ final class SalesOfficeSegmentBulkActionService
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
-        if ($action !== 'create_follow_up_task') {
-            throw ValidationException::withMessages(['action' => ['Ta operacja nie jest jeszcze dostępna w panelu segmentów.']]);
+        if (! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'transition_lead_status'], true)) {
+            throw ValidationException::withMessages(['action' => ['Ta operacja nie jest dostępna w panelu segmentów.']]);
         }
-        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
+        if ($action === 'create_follow_up_task') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
+        } elseif ($action === 'assign_lead_owner') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.assign');
+        } else {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.transition');
+        }
         $subjectType = $payload['subject_type'] ?? null;
-        if (! in_array($subjectType, ['lead', 'student'], true)) {
-            throw ValidationException::withMessages(['subject_type' => ['Wybierz segment leadów albo kursantów.']]);
+        if (! in_array($subjectType, ['lead', 'student'], true) || ($subjectType === 'student' && $action !== 'create_follow_up_task')) {
+            throw ValidationException::withMessages(['subject_type' => ['Ta akcja wymaga obsługiwanego typu segmentu.']]);
         }
         if ($subjectType === 'lead') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
@@ -60,12 +66,30 @@ final class SalesOfficeSegmentBulkActionService
         if ($context === [] || count($context) > $selectionPerPage) {
             throw ValidationException::withMessages(['segment' => ['Segment musi zawierać od 1 do 50 rekordów.']]);
         }
-        $title = trim((string) ($payload['title'] ?? ''));
-        if ($title === '' || mb_strlen($title) > 160) {
+        $actionPayload = match ($action) {
+            'create_follow_up_task' => [
+                'title' => trim((string) ($payload['title'] ?? '')),
+                'due_at' => CarbonImmutable::parse((string) ($payload['due_at'] ?? ''))->utc()->toIso8601String(),
+                'priority' => (int) ($payload['priority'] ?? 2),
+                'assigned_membership_id' => $payload['assigned_membership_id'] ?? null,
+            ],
+            'assign_lead_owner' => [
+                'assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? ''),
+            ],
+            'transition_lead_status' => [
+                'target_status' => (string) ($payload['target_status'] ?? ''),
+                'reason_code' => $payload['reason_code'] ?? null,
+            ],
+        };
+        if ($action === 'create_follow_up_task' && ($actionPayload['title'] === '' || mb_strlen($actionPayload['title']) > 160)) {
             throw ValidationException::withMessages(['title' => ['Tytuł zadania jest wymagany (maks. 160 znaków).']]);
         }
-        $dueAt = CarbonImmutable::parse((string) ($payload['due_at'] ?? ''))->utc();
-        $assignee = $payload['assigned_membership_id'] ?? null;
+        if ($action === 'assign_lead_owner' && $actionPayload['assigned_membership_id'] === '') {
+            throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz opiekuna.']]);
+        }
+        if ($action === 'transition_lead_status' && ! in_array($actionPayload['target_status'], ['contacted', 'qualified', 'offer_sent', 'lost', 'withdrawn', 'new'], true)) {
+            throw ValidationException::withMessages(['target_status' => ['Wybierz dozwolony status docelowy.']]);
+        }
         $recordIds = array_map(static fn (array $row): string => $row['id'], $context);
         $previewId = (string) Str::uuid7();
         $expiresAt = now()->addMinutes(10);
@@ -74,8 +98,8 @@ final class SalesOfficeSegmentBulkActionService
             'subject_type' => $subjectType, 'segment_id' => $segmentId, 'action' => $action,
             'record_ids' => json_encode($recordIds, JSON_THROW_ON_ERROR),
             'record_context' => json_encode($context, JSON_THROW_ON_ERROR),
-            'action_payload' => json_encode(['title' => $title, 'due_at' => $dueAt->toIso8601String(), 'priority' => (int) ($payload['priority'] ?? 2), 'assigned_membership_id' => $assignee], JSON_THROW_ON_ERROR),
-            'selection_hash' => hash('sha256', json_encode([$subjectType, $segmentId, $action, $recordIds, $title, $dueAt->toIso8601String(), $assignee], JSON_THROW_ON_ERROR)),
+            'action_payload' => json_encode($actionPayload, JSON_THROW_ON_ERROR),
+            'selection_hash' => hash('sha256', json_encode([$subjectType, $segmentId, $action, $recordIds, $actionPayload], JSON_THROW_ON_ERROR)),
             'expires_at' => $expiresAt, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -83,7 +107,7 @@ final class SalesOfficeSegmentBulkActionService
             'preview_token' => Crypt::encryptString(json_encode(['id' => $previewId, 'organization_id' => $organizationId, 'actor_membership_id' => $membership['id']], JSON_THROW_ON_ERROR)),
             'subject_type' => $subjectType, 'action' => $action, 'count' => count($context),
             'selection' => ['page' => $selectionMeta['page'], 'per_page' => $selectionMeta['per_page'], 'total' => $selectionMeta['total'], 'last_page' => $selectionMeta['last_page']],
-            'records' => $context, 'effect' => ['title' => $title, 'due_at' => $dueAt->toIso8601String(), 'assigned_membership_id' => $assignee],
+            'records' => $context, 'effect' => $actionPayload,
             'expires_at' => $expiresAt->toIso8601String(),
         ];
     }
@@ -103,7 +127,7 @@ final class SalesOfficeSegmentBulkActionService
             throw ValidationException::withMessages(['segment' => ['Rekord segmentu nie ma prawidłowego identyfikatora. Odśwież segment i spróbuj ponownie.']]);
         }
 
-        return ['id' => $row['id'], 'label' => $label, 'status' => $row['status'] ?? null, 'version' => $row['version'] ?? null];
+        return ['id' => $row['id'], 'label' => $label, 'status' => $row['status'] ?? null, 'assigned_membership_id' => $row['assigned_membership_id'] ?? null, 'version' => $row['version'] ?? null];
     }
 
     /**
@@ -125,7 +149,17 @@ final class SalesOfficeSegmentBulkActionService
         }
         $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
         $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
-        $submittedPayload = ['title' => (string) $payload['title'], 'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(), 'priority' => (int) ($payload['priority'] ?? 2), 'assigned_membership_id' => $payload['assigned_membership_id'] ?? null];
+        $submittedPayload = match ((string) $preview->action) {
+            'create_follow_up_task' => [
+                'title' => (string) $payload['title'],
+                'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(),
+                'priority' => (int) ($payload['priority'] ?? 2),
+                'assigned_membership_id' => $payload['assigned_membership_id'] ?? null,
+            ],
+            'assign_lead_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
+            'transition_lead_status' => ['target_status' => (string) ($payload['target_status'] ?? ''), 'reason_code' => $payload['reason_code'] ?? null],
+            default => throw ValidationException::withMessages(['action' => ['Nieobsługiwana akcja.']]),
+        };
         if ($expectedPayload !== $submittedPayload) {
             abort(409, 'Dane akcji różnią się od zatwierdzonego podglądu.');
         }
@@ -161,7 +195,13 @@ final class SalesOfficeSegmentBulkActionService
             }
             abort(409, 'Podgląd został wykorzystany bez dostępnego raportu.');
         }
-        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+        if ($preview->action === 'create_follow_up_task') {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+        } elseif ($preview->action === 'assign_lead_owner') {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.assign');
+        } else {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.transition');
+        }
         if ($preview->subject_type === 'student') {
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
         } else {
@@ -186,15 +226,24 @@ final class SalesOfficeSegmentBulkActionService
         $results = [];
         foreach ($context as $record) {
             try {
-                $taskInput = [
-                    'title' => (string) $payload['title'],
-                    'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(),
-                    'priority' => (int) ($payload['priority'] ?? 2),
-                    'assigned_membership_id' => $payload['assigned_membership_id'] ?? null,
-                ];
-                $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
-                $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
-                $results[] = ['record_id' => $record['id'], 'status' => 'success', 'reason' => null, 'effect' => ['task_id' => $task['id']]];
+                if ($preview->action === 'create_follow_up_task') {
+                    $taskInput = [
+                        'title' => (string) $submittedPayload['title'],
+                        'due_at' => (string) $submittedPayload['due_at'],
+                        'priority' => (int) $submittedPayload['priority'],
+                        'assigned_membership_id' => $submittedPayload['assigned_membership_id'],
+                    ];
+                    $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
+                    $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
+                    $effect = ['task_id' => $task['id']];
+                } elseif ($preview->action === 'assign_lead_owner') {
+                    $lead = $this->leads->assign($sessionId, $record['id'], $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
+                    $effect = ['assigned_membership_id' => $lead['assigned_membership_id'] ?? $submittedPayload['assigned_membership_id']];
+                } else {
+                    $lead = $this->leads->transition($sessionId, $record['id'], $submittedPayload['target_status'], $submittedPayload['reason_code'], $requestId, '"v'.(int) $record['version'].'"');
+                    $effect = ['status' => $lead['status'] ?? $submittedPayload['target_status']];
+                }
+                $results[] = ['record_id' => $record['id'], 'status' => 'success', 'reason' => null, 'effect' => $effect];
             } catch (Throwable $error) {
                 $status = 'failed';
                 if ($error instanceof AuthorizationException) {
