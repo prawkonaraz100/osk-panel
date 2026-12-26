@@ -65,6 +65,7 @@ final class SalesOfficeSegmentBulkActionService
             'selection_hash' => hash('sha256', json_encode([$subjectType, $segmentId, $action, $recordIds, $title, $dueAt->toIso8601String(), $assignee], JSON_THROW_ON_ERROR)),
             'expires_at' => $expiresAt, 'created_at' => now(), 'updated_at' => now(),
         ]);
+
         return [
             'preview_token' => Crypt::encryptString(json_encode(['id' => $previewId, 'organization_id' => $organizationId, 'actor_membership_id' => $membership['id']], JSON_THROW_ON_ERROR)),
             'subject_type' => $subjectType, 'action' => $action, 'count' => count($context),
@@ -89,7 +90,9 @@ final class SalesOfficeSegmentBulkActionService
         $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
         $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
         $submittedPayload = ['title' => (string) $payload['title'], 'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(), 'priority' => (int) ($payload['priority'] ?? 2), 'assigned_membership_id' => $payload['assigned_membership_id'] ?? null];
-        if ($expectedPayload !== $submittedPayload) abort(409, 'Dane akcji różnią się od zatwierdzonego podglądu.');
+        if ($expectedPayload !== $submittedPayload) {
+            abort(409, 'Dane akcji różnią się od zatwierdzonego podglądu.');
+        }
         if ($confirmCount !== count($ids)) {
             abort(422, 'Potwierdzona liczba nie odpowiada podglądowi.');
         }
@@ -103,7 +106,9 @@ final class SalesOfficeSegmentBulkActionService
         DB::transaction(function () use ($preview, $batchId, $membership, $ids): void {
             $affected = DB::table('sales_office_bulk_action_previews')->where('id', $preview->id)
                 ->whereNull('consumed_at')->update(['consumed_at' => now(), 'updated_at' => now()]);
-            if ($affected !== 1) abort(409, 'Podgląd został już wykorzystany.');
+            if ($affected !== 1) {
+                abort(409, 'Podgląd został już wykorzystany.');
+            }
             DB::table('sales_office_bulk_action_batches')->insert([
                 'id' => $batchId, 'organization_id' => $membership['organization_id'], 'preview_id' => $preview->id,
                 'actor_membership_id' => $membership['id'], 'subject_type' => $preview->subject_type,
@@ -144,6 +149,7 @@ final class SalesOfficeSegmentBulkActionService
                 'updated_at' => now(),
             ]);
         });
+
         return $this->report($membership['organization_id'], $batchId);
     }
 
@@ -152,7 +158,9 @@ final class SalesOfficeSegmentBulkActionService
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.view');
         $batch = DB::table('sales_office_bulk_action_batches')->where('organization_id', $membership['organization_id'])->where('id', $batchId)->first();
-        if ($batch === null) abort(404);
+        if ($batch === null) {
+            abort(404);
+        }
         if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
         }
@@ -164,6 +172,7 @@ final class SalesOfficeSegmentBulkActionService
         $batch = DB::table('sales_office_bulk_action_batches')->where('organization_id', $organizationId)->where('id', $batchId)->first();
         if ($batch === null) abort(404);
         $rows = DB::table('sales_office_bulk_action_results')->where('organization_id', $organizationId)->where('batch_id', $batchId)->orderBy('created_at')->get();
+
         return [
             'batch_id' => (string) $batch->id, 'subject_type' => (string) $batch->subject_type,
             'segment_id' => (string) $batch->segment_id, 'action' => (string) $batch->action,
