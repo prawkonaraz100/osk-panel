@@ -5,8 +5,8 @@ namespace Tests\Feature;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\SalesCrm\SalesOfficeSegmentBulkActionService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
 
