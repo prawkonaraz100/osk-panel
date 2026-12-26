@@ -600,15 +600,19 @@ final class SalesCrmSegmentsApiTest extends TestCase
     public function test_office_bulk_course_stage_execution_rechecks_explicit_grant_after_preview(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
-        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.stage.change', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.stage.change', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'stage.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Jan', 'last_name' => 'Etap', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
         $student = app(StudentService::class)->create($actor['session_id'], [
             'first_name' => 'Kursant', 'last_name' => 'Zmiana Etapu', 'pesel' => '02070803628',
         ], (string) Str::uuid7());
         $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
             'training_type' => 'basic', 'driving_category_code' => 'B', 'pkk_number' => 'STAGE-'.str_replace('-', '', (string) Str::uuid7()),
-            'started_at' => '2026-09-11T08:00:00+02:00',
+            'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $instructor['id'],
         ], (string) Str::uuid7());
         $session = ['auth_session_id' => $actor['session_id']];
         $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
