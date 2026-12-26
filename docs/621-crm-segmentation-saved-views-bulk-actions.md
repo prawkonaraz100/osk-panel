@@ -34,7 +34,7 @@ Dopuszczone akcje in-app:
 2. utworzenie zadania follow-up;
 3. zmiana statusu/etapu tylko przez istniejącą dozwoloną komendę domenową.
 
-Każda operacja wymaga jawnego zaznaczenia rekordów, podglądu dokładnego zakresu, liczby kwalifikowalnych i zablokowanych, jawnego potwierdzenia, kluczy idempotencji i audytu per rekord. Błędy częściowe są raportowane per rekord; brak automatycznych ponowień. Każdy rekord przechodzi niezależną transakcję/komendę, a awaria jednego nie zatrzymuje pozostałych. UI musi rozróżniać sukces, konflikt, odmowę i nieznany wynik. Nie wykonuje się operacji na rekordach spoza jawnej selekcji ani na danych nieaktualnych.
+Każda operacja wymaga jawnego zaznaczenia rekordów, podglądu dokładnego zakresu, liczby kwalifikowalnych i zablokowanych, jawnego potwierdzenia, kluczy idempotencji i audytu per rekord. Jawny tryb `all_segment` enumeruje cały aktualny wynik w deterministycznych partiach serwerowych po 50 i zwraca jeden zbiorczy podgląd/raport; liczniki agregatu mają typ bigint, bez cichego limitu 50/250. Błędy częściowe są raportowane per rekord; brak automatycznych ponowień. Każdy rekord przechodzi niezależną transakcję/komendę, a awaria jednego nie zatrzymuje pozostałych. UI musi rozróżniać sukces, konflikt, odmowę i nieznany wynik. Nie wykonuje się operacji na rekordach spoza jawnej selekcji ani na danych nieaktualnych.
 
 Dla kursantów akcje muszą używać istniejących student/course services i scope authorizers; nie wolno wyprowadzać uprawnień z samego dostępu do segmentu. Akcje leadów zachowują obecne granty domenowe.
 
