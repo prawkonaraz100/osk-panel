@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 final class SalesOfficeSegmentBulkActionService
@@ -198,7 +199,7 @@ final class SalesOfficeSegmentBulkActionService
                 $status = 'failed';
                 if ($error instanceof AuthorizationException) {
                     $status = 'denied';
-                } elseif ($error instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+                } elseif ($error instanceof HttpExceptionInterface
                     && $error->getStatusCode() === 409) {
                     $status = 'conflict';
                 }
