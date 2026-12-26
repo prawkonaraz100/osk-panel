@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\SalesCrm\SalesCrmSegmentsService;
 use App\Modules\SalesCrm\SalesLeadService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -229,6 +230,35 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
         $this->withSession($session)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$result['batch_id'])
             ->assertOk()->assertJsonPath('success_count', 1);
+    }
+
+    public function test_office_bulk_preview_returns_validation_error_when_lead_projection_violates_display_contract(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_segments.view', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $projection = \Mockery::mock(SalesCrmSegmentsService::class);
+        $projection->shouldReceive('leads')->once()->andReturn([
+            'data' => [[
+                'id' => (string) Str::uuid7(),
+                'first_name' => 'Brak',
+                'last_name' => 'Etykiety',
+                'status' => 'new',
+                'version' => 1,
+            ]],
+            'meta' => ['page' => 1, 'per_page' => 50, 'total' => 1, 'last_page' => 1],
+        ]);
+        $this->app->instance(SalesCrmSegmentsService::class, $projection);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->postJson('/api/v1/sales/office-segments/'.(string) Str::uuid7().'/bulk-actions/preview', [
+                'action' => 'create_follow_up_task',
+                'subject_type' => 'lead',
+                'title' => 'Kontakt z leadem',
+                'due_at' => now()->addDay()->toIso8601String(),
+            ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['segment']);
     }
 
     public function test_office_student_segments_are_default_deny_while_authorized_lead_projection_remains_available(): void
