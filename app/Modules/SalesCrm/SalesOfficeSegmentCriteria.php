@@ -12,7 +12,7 @@ final class SalesOfficeSegmentCriteria
     private const COURSE_STAGES = ['enrolled', 'theory', 'practical', 'internal_exam', 'state_exam', 'completed', 'interrupted'];
 
     /**
-     * @param array<string,mixed> $filters
+     * @param  array<string,mixed>  $filters
      * @return array<string,mixed>
      */
     public function validate(string $subjectType, array $filters): array
