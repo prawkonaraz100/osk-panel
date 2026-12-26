@@ -35,6 +35,7 @@ changed_scope:
       - team_saved_views_separate_view_and_manage_grants_with_default_deny
       - team_saved_view_ui_hides_create_update_and_delete_controls_without_manage_team_grant
       - student_segment_ui_exposes_status_stage_course_category_finance_progress_and_due_date_criteria_under_individual_grants
+      - chromium_student_office_segment_persists_and_evaluates_active_lifecycle_and_training_stage_filters_against_authorized_course_fixture
       - office_student_segment_results_use_explicit_pages_with_total_and_last_page_metadata_instead_of_silent_250_record_truncation
       - office_bulk_action_preview_selects_one_explicit_page_with_page_size_limited_to_50_and_returns_total_last_page_metadata
       - lead_bulk_owner_assignment_reuses_sales_lead_assign_domain_command_with_record_version_precondition
@@ -78,6 +79,7 @@ changed_scope:
       - office_bulk_all_segment_251_record_chunking_and_resume_feature_test
       - tests/Browser/specs/sales-crm.spec.js
       - tests/Browser/sales-crm-fixture.php
+      - chromium_student_office_segment_persists_and_evaluates_active_lifecycle_and_training_stage_filters_against_authorized_course_fixture
       - chromium_team_saved_views_are_separate_from_personal_views_and_reader_grants_are_enforced
       - chromium_student_owner_assignment_reports_mixed_per_record_outcomes_without_changing_instructors
       - chromium_shared_office_workspace_renders_lead_and_student_segment_panels_together
