@@ -40,6 +40,7 @@ paths:
                       uniqueItems: true
                       items: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
                     assigned_membership_id: { type: [string, 'null'], format: uuid }
+                assigned_instructor_id: { type: string, format: uuid }
                     overdue: { type: [boolean, 'null'] }
                     source_code: { type: [string, 'null'], maxLength: 40 }
                     created_from: { type: [string, 'null'], format: date }
@@ -387,7 +388,7 @@ paths:
               additionalProperties: false
               required: [action, subject_type]
               properties:
-                action: { type: string, enum: [create_follow_up_task, assign_lead_owner, transition_lead_status, transition_course_stage] }
+                action: { type: string, enum: [create_follow_up_task, assign_lead_owner, assign_student_owner, transition_lead_status, transition_course_stage] }
                 subject_type: { type: string, enum: [lead, student] }
                 title: { type: string, minLength: 1, maxLength: 160 }
                 due_at: { type: string, format: date-time }
@@ -412,7 +413,7 @@ paths:
       x-requirement-id: sales.office_segments.bulk_action
       x-permission: [sales_lead_tasks.manage, sales_leads.assign, sales_leads.transition, crm_office_segment_actions.execute_students]
       x-runtime-status: implemented
-      description: Executes only a previously previewed and explicitly confirmed action. Current runtime supports follow-up task creation for leads and students, lead owner assignment, lead status transition, and authorized student course-stage transition. Each record has an independent outcome and durable report. Student owner assignment, crash-resumable execution and concurrency-safe idempotency remain outstanding.
+      description: Executes only a previously previewed and explicitly confirmed action. Current runtime supports follow-up task creation for leads and students, lead owner assignment, student course lead-instructor assignment through CourseEnrollmentService, lead status transition, and authorized student course-stage transition. Each record has an independent outcome and durable report. Student owner assignment is scoped to the active CourseEnrollment lead instructor; it is not a student-level membership owner. Batch crash recovery remains transactionally all-or-nothing; no committed partial batch is exposed.
       parameters:
         - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
