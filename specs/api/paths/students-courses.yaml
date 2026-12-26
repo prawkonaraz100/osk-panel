@@ -4,12 +4,12 @@ paths:
       tags: [StudentsCourses]
       operationId: courseOwnerMembersList
       x-requirement-id: courses.owner_members.list
-      x-permission: courses.edit
+      x-permission: [courses.edit, staff.view]
       x-runtime-status: implemented
-      description: Returns active memberships in the current organization as owner candidates. It does not expose staff instructor assignment and is tenant-scoped to the authenticated membership.
+      description: Returns active memberships in the current organization as owner candidates. Requires explicit organization-scoped courses.edit and staff.view grants. It does not expose staff instructor assignment and is tenant-scoped to the authenticated membership.
       responses:
         '200': { description: Active organization memberships available as course owners }
-        '403': { description: Missing explicit course edit permission }
+        '403': { description: Missing explicit course edit or staff visibility permission }
   /students:
     get:
       tags: [Students]
