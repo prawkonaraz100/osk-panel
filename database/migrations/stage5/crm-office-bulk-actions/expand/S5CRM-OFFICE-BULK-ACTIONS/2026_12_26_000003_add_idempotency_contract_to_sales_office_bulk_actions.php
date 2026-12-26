@@ -12,7 +12,7 @@ return new class extends Migration
     {
         ControlledMigrationContext::assertActive('expand', 'S5CRM-OFFICE-BULK-ACTIONS');
         if (DB::connection()->getDriverName() !== 'pgsql' || DB::transactionLevel() < 1) {
-            throw new \LogicException('Office bulk actions migration requires a controlled PostgreSQL transaction.');
+            throw new LogicException('Office bulk actions migration requires a controlled PostgreSQL transaction.');
         }
         Schema::table('sales_office_bulk_action_batches', function (Blueprint $table): void {
             $table->uuid('idempotency_key')->nullable();
