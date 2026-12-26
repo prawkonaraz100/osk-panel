@@ -3789,8 +3789,16 @@ for (const scenario of [
     const savedSegmentPicker = panel.getByRole('combobox', { name: 'Zapisane segmenty' })
     await expect(savedSegmentPicker).toContainText('Chromium — brak grantu ' + scenario.permission)
     expect(await savedSegmentPicker.inputValue()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
-    await expect(panel.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
-    await expect(panel.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
+
+    const sharedActions = officeWorkspace.getByTestId('office-bulk-actions')
+    await expect(sharedActions).toBeVisible()
+    await sharedActions.getByLabel('Typ segmentu').selectOption('student')
+    const sharedSegmentPicker = sharedActions.getByLabel('Segment')
+    await expect(sharedSegmentPicker).toContainText('Chromium — brak grantu ' + scenario.permission)
+    await sharedSegmentPicker.selectOption({ label: 'Chromium — brak grantu ' + scenario.permission })
+    expect(await sharedSegmentPicker.inputValue()).toBe(await savedSegmentPicker.inputValue())
+    await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
+    await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
   })
 }
 
