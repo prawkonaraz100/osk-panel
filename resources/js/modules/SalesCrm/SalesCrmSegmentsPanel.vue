@@ -88,6 +88,7 @@ const preview = ref<Preview | null>(null)
 const previewKey = ref('')
 const confirmed = ref(false)
 const officeMode = ref(false)
+const officeOutcomeUnknown = ref(false)
 const officeReport = ref<OfficeReport | null>(null)
 
 const selectedSegment = computed(() => segments.value.find(segment => segment.id === selectedSegmentId.value) ?? null)
@@ -274,6 +275,7 @@ function clearPreview() {
   previewKey.value = ''
   confirmed.value = false
   officeMode.value = false
+  officeOutcomeUnknown.value = false
 }
 
 function actionPayload(): Record<string, unknown> {
@@ -295,7 +297,8 @@ function actionPayload(): Record<string, unknown> {
 
 async function prepareAction() {
   const segment = selectedSegment.value
-  if (!segment || !segment.can_execute || selectedLeadIds.value.length === 0 || selectedLeadIds.value.length > 50) return
+  if (!segment || !segment.can_execute || selectedLeadIds.value.length === 0 || selectedLeadIds.value.length > 50 || officeOutcomeUnknown.value) return
+  if (action.value === 'assign_owner' && !actionAssignee.value) return
   busy.value = true
   error.value = ''
   clearPreview()
@@ -375,8 +378,14 @@ async function executeAction() {
     await loadLeads()
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Operacja nie została wykonana. Żaden lead nie został zmieniony.'
-    clearPreview()
-    await loadLeads()
+    if (officeMode.value) {
+      officeOutcomeUnknown.value = true
+      error.value = 'Nie można potwierdzić odpowiedzi serwera. Nie wysłano nowej operacji; ponowienie użyje tego samego klucza idempotencji i odczyta ten sam wynik.'
+    } else {
+      error.value = caught instanceof Error ? caught.message : 'Operacja nie została wykonana.'
+      clearPreview()
+      await loadLeads()
+    }
   } finally {
     busy.value = false
   }
@@ -751,7 +760,7 @@ onMounted(async () => {
             Bezpieczna operacja zbiorcza
           </h3>
           <p>
-            Limit 50 leadów. Najpierw zobaczysz dokładny podgląd; zapis jest atomowy. Błąd jednego rekordu wycofuje całą paczkę.
+            Wybór do 50 leadów. Przypisanie opiekuna i zmiana statusu zapisują trwały wynik per rekord; zadania, tagi i notatki zachowują osobny kontrakt atomowy.
           </p>
           <label>
             Operacja
@@ -898,7 +907,7 @@ onMounted(async () => {
                 :disabled="busy || !confirmed"
                 @click="executeAction"
               >
-                Potwierdź i wykonaj atomowo
+                {{ officeOutcomeUnknown ? 'Sprawdź ten sam wynik ponownie' : officeMode ? 'Potwierdź i wykonaj' : 'Potwierdź i wykonaj atomowo' }}
               </button>
               <small>Podgląd wygasa za {{ preview.expires_in_seconds }} sekund. Zmiana wersji lub kryteriów unieważni zapis.</small>
             </div>
