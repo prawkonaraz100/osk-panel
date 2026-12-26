@@ -20,7 +20,7 @@ use Throwable;
 /**
  * @phpstan-type Actor array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int}
  */
-final class SalesCrmSegmentsService
+final class SalesCrmSegmentsService implements SalesCrmLeadSegmentProjection
 {
     private const MAX_BATCH = 50;
 
