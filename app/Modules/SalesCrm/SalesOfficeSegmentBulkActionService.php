@@ -2,6 +2,7 @@
 
 namespace App\Modules\SalesCrm;
 
+use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -18,6 +19,7 @@ final class SalesOfficeSegmentBulkActionService
         private readonly SalesOfficeSegmentService $officeSegments,
         private readonly SalesCrmSegmentsService $leadSegments,
         private readonly SalesLeadService $leads,
+        private readonly AtomicAuditOutbox $audit,
     ) {}
 
     /**
@@ -99,8 +101,8 @@ final class SalesOfficeSegmentBulkActionService
         }
         $preview = DB::table('sales_office_bulk_action_previews')->where('organization_id', $membership['organization_id'])
             ->where('id', $claims['id'])->lockForUpdate()->first();
-        if ($preview === null || (string) $preview->segment_id !== $segmentId || $preview->consumed_at !== null || CarbonImmutable::parse($preview->expires_at)->isPast()) {
-            abort(409, 'Podgląd wygasł lub został już wykorzystany.');
+        if ($preview === null || (string) $preview->segment_id !== $segmentId || CarbonImmutable::parse($preview->expires_at)->isPast()) {
+            abort(409, 'Podgląd wygasł lub nie istnieje.');
         }
         $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
         $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
@@ -110,6 +112,17 @@ final class SalesOfficeSegmentBulkActionService
         }
         if ($confirmCount !== count($ids)) {
             abort(422, 'Potwierdzona liczba nie odpowiada podglądowi.');
+        }
+        if ($preview->consumed_at !== null) {
+            $existingBatch = DB::table('sales_office_bulk_action_batches')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('preview_id', $preview->id)
+                ->where('actor_membership_id', $membership['id'])
+                ->first();
+            if ($existingBatch !== null) {
+                return $this->report($membership['organization_id'], (string) $existingBatch->id);
+            }
+            abort(409, 'Podgląd został wykorzystany bez dostępnego raportu.');
         }
         $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
         if ($preview->subject_type === 'student') {
@@ -148,7 +161,7 @@ final class SalesOfficeSegmentBulkActionService
                 $results[] = ['record_id' => $record['id'], 'status' => 'failed', 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
             }
         }
-        DB::transaction(function () use ($results, $batchId, $membership, $preview): void {
+        DB::transaction(function () use ($results, $batchId, $membership, $preview, $requestId): void {
             foreach ($results as $result) {
                 DB::table('sales_office_bulk_action_results')->insert([
                     'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
@@ -157,6 +170,23 @@ final class SalesOfficeSegmentBulkActionService
                     'effect' => $result['effect'] === null ? null : json_encode($result['effect'], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
+                $this->audit->recordOrganizationEvent(
+                    $membership['organization_id'],
+                    $membership['id'],
+                    $membership['user_id'],
+                    $result['status'] === 'success' ? 'sales_office_segment.bulk_action.record_succeeded' : 'sales_office_segment.bulk_action.record_failed',
+                    $preview->subject_type === 'lead' ? 'sales_lead' : 'student',
+                    $result['record_id'],
+                    $requestId,
+                    ['state' => 'unchanged_before_action'],
+                    ['state' => $result['status'], 'fields' => [
+                        'batch_id' => $batchId,
+                        'segment_id' => (string) $preview->segment_id,
+                        'action' => (string) $preview->action,
+                        'reason' => $result['reason'],
+                        'effect' => $result['effect'],
+                    ]],
+                );
             }
             DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
                 'success_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'success')),
