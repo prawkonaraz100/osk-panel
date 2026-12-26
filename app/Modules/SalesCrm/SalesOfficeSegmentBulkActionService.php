@@ -51,6 +51,9 @@ final class SalesOfficeSegmentBulkActionService
         }
         $subjectType = $payload['subject_type'] ?? null;
         $allSegment = ($payload['selection_mode'] ?? 'current_page') === 'all_segment';
+        if ($allSegment && ($selectionIds !== null || $selectionPage !== 1)) {
+            throw ValidationException::withMessages(['selection_mode' => ['Tryb całego segmentu nie łączy się z ręczną selekcją ani numerem strony.']]);
+        }
         if (! in_array($subjectType, ['lead', 'student'], true)
             || ($subjectType === 'student' && ! in_array($action, ['create_follow_up_task', 'assign_student_owner', 'transition_course_stage'], true))
             || ($subjectType === 'lead' && ! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'transition_lead_status'], true))) {
@@ -126,7 +129,7 @@ final class SalesOfficeSegmentBulkActionService
             throw ValidationException::withMessages(['selection_page' => ['Wybierz prawidłową, jawną partię segmentu (1–50 rekordów).']]);
         }
         if ($context === [] || (! $allSegment && count($context) > $selectionPerPage)) {
-            throw ValidationException::withMessages(['segment' => ['Segment musi zawierać od 1 do 50 rekordów.']]);
+            throw ValidationException::withMessages(['segment' => ['Wybrana partia segmentu jest pusta lub przekracza jawny rozmiar strony.']]);
         }
         /** @var array<string, mixed> $actionPayload */
         $actionPayload = match ($action) {
