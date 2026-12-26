@@ -678,7 +678,7 @@ final class SalesOfficeSegmentBulkActionService
             'total_count' => (int) $batch->total_count, 'success_count' => (int) $batch->success_count,
             'status' => (string) $batch->status, 'processed_count' => (int) $batch->next_offset,
             'remaining_count' => max(0, (int) $batch->total_count - (int) $batch->next_offset),
-            'can_resume' => (string) $batch->status === 'paused' && (int) $batch->next_offset < (int) $batch->total_count,
+            'can_resume' => in_array((string) $batch->status, ['paused', 'running'], true) && (int) $batch->next_offset < (int) $batch->total_count,
             'stop_requested' => $batch->stop_requested_at !== null,
             'failure_count' => (int) $batch->failure_count,
             'conflict_count' => (int) ($batch->conflict_count ?? 0),
