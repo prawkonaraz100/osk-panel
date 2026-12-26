@@ -9,7 +9,7 @@ changed_scope:
     requirement: extend existing CRM segmentation and saved-view foundations to support authorized team views and source-backed lead/student segments without duplicating A29 segments, existing student filters, or per-record bulk lead commands
     domain_data: existing tenant-scoped sales_leads, students, course_enrollments, student_finance ledger, StudentProgress projections and existing office task/attention projections; add persistence only when existing authorities cannot safely represent team-view ownership/versioning
     api_use_case: extend existing sales segment and private-view contracts; document every new endpoint and schema in OpenAPI before runtime implementation
-    permission: dedicated sales_saved_views.view_team/manage_team and student-segment visibility/action grants are organization-only default-deny; existing lead/student/course/finance/progress grants and scope intersections remain mandatory; no role-template or membership auto-grants
+    permission: dedicated crm_saved_views.view_team/manage_team and student-segment visibility/action grants are organization-only default-deny; existing lead/student/course/finance/progress grants and scope intersections remain mandatory; no role-template or membership auto-grants
     ui: CRM and student workspaces expose private/team saved views and typed source-backed segments; bulk actions show exact selection, eligible/blocked counts, explicit confirmation and per-record outcomes
     safety: only in-app owner assignment, follow-up task creation and allowed lifecycle transition; no bulk delete, messaging, delivery providers, payment actions, automatic activation, production or demo
     acceptance_test: PostgreSQL feature/policy tests cover default-deny, tenant isolation, source permission intersection, stale versions, idempotency, per-record audit and partial failure; Chromium verifies real panel flows for private/team view and mixed bulk outcomes
@@ -22,6 +22,8 @@ changed_scope:
       - resources/js/modules/ResourcesCore/PrivateViews.vue
       - resources/js/modules/SalesCrm/OfficeStudentSegmentsPanel.vue
       - resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+      - resources/views/app.blade.php
+      - resources/js/modules/CalendarTraining/CalendarWorkspace.vue
       - tests/Feature/SalesCrmSegmentsApiTest.php
     completed_capabilities:
       - persisted_owner_private_student_segment_definitions_in_versioned_organization_settings
@@ -29,6 +31,9 @@ changed_scope:
       - student_segment_filter_evaluation_reuses_authorized_student_course_finance_progress_projections
       - student_segment_default_deny_and_owner_isolation_feature_coverage
       - team_saved_views_separate_view_and_manage_grants_with_default_deny
+      - student_segment_ui_exposes_status_stage_course_category_finance_progress_and_due_date_criteria_under_individual_grants
+      - weekly_dispatch_resource_lesson_cards_are_native_drag_sources_with_separate_edit_action
+      - crm_permission_metadata_exposes_only_explicitly_granted_team_and_student_segment_capabilities
     remaining_runtime:
       - student_and_lead_office_bulk_action_preview_confirm_execute_with_per_record_partial_results_and_no_retry
       - per_record_audit_for_success_conflict_and_denial_outcomes
