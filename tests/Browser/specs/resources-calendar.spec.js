@@ -5613,6 +5613,7 @@ test('weekly dispatch unassigned queue drag assigns available resources through 
   const instructorLaneCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + missingVehicleForInstructorLane.id + '"]')
   const instructorTarget = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-resource-id="' + secondInstructor.id + '"][data-date="2026-09-16"]')
   const instructorLaneDragHandle = instructorLaneCard.getByTestId('weekly-dispatch-unassigned-drag-handle')
+  await expect(instructorLaneDragHandle).toHaveAttribute('data-lesson-id', missingVehicleForInstructorLane.id)
   await expect(instructorLaneDragHandle).toHaveAttribute('draggable', 'true')
   await dragLessonToTarget(instructorLaneDragHandle, instructorTarget)
   await expect(editor).toBeVisible()
