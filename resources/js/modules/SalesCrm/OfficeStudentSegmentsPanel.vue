@@ -187,6 +187,7 @@ async function previewCourseStageBatch() {
         subject_type: 'student',
         target_stage: bulkTargetStage.value,
         reason: bulkReason.value.trim() || null,
+        selection_mode: bulkSelectionMode.value,
         selection_page: pageMeta.value.page,
         selection_per_page: pageMeta.value.per_page,
       }),
