@@ -27,9 +27,12 @@ final class SalesOfficeSegmentCriteria
         }
 
         if (isset($filters['status'])) {
-            $statuses = array_values(array_unique((array) $filters['status']));
+            if (! is_array($filters['status']) || ! array_is_list($filters['status'])) {
+                throw ValidationException::withMessages(['filters.status' => ['Statusy muszą być listą.']]);
+            }
+            $statuses = array_values(array_unique($filters['status']));
             $valid = $subjectType === 'lead' ? self::LEAD_STATUSES : self::COURSE_STAGES;
-            if ($statuses === [] || array_diff($statuses, $valid) !== []) {
+            if ($statuses === [] || array_filter($statuses, static fn ($status): bool => ! is_string($status)) !== [] || array_diff($statuses, $valid) !== []) {
                 throw ValidationException::withMessages(['filters.status' => ['Nieobsługiwany status.']]);
             }
             $filters['status'] = $statuses;
@@ -44,7 +47,11 @@ final class SalesOfficeSegmentCriteria
             throw ValidationException::withMessages(['filters.course_id' => ['Nieprawidłowy identyfikator kursu.']]);
         }
 
-        if (isset($filters['category'])
+        if (isset($filters['category']) && $subjectType === 'lead'
+            && (! is_string($filters['category']) || ! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $filters['category']))) {
+            throw ValidationException::withMessages(['filters.category' => ['Nieprawidłowy identyfikator kategorii.']]);
+        }
+        if (isset($filters['category']) && $subjectType === 'student'
             && (! is_string($filters['category']) || ! preg_match('/^[A-Z0-9_-]{1,16}$/i', $filters['category']))) {
             throw ValidationException::withMessages(['filters.category' => ['Nieprawidłowa kategoria.']]);
         }
