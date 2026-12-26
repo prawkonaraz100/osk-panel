@@ -45,6 +45,8 @@ final class SalesOfficeSegmentBulkActionService
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.transition');
         } elseif ($action === 'assign_student_owner') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.edit');
+        } elseif ($action === 'transition_course_stage') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
         }
         $subjectType = $payload['subject_type'] ?? null;
         if (! in_array($subjectType, ['lead', 'student'], true)
