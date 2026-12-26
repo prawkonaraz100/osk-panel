@@ -3770,6 +3770,11 @@ test('office student owner assignment reports mixed per-record outcomes without 
   await page.context().clearCookies()
   await loginCrmOwner(page, owner)
 
+  const salesPermissionHints = (await page.locator('meta[name="sales-permissions"]').getAttribute('content') ?? '').split(',')
+  expect(salesPermissionHints).toContain('courses.edit')
+  expect(salesPermissionHints).toContain('staff.view')
+  expect(salesPermissionHints).toContain('crm_office_segment_actions.execute_students')
+
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const headers = { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() }
