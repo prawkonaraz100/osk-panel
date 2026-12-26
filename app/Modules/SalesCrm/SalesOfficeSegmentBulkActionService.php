@@ -528,7 +528,7 @@ final class SalesOfficeSegmentBulkActionService
         return $this->report($membership['organization_id'], $batchId);
     }
 
-    /** @param object{action:string, subject_type:string} $preview */
+    /** @param object{action:string, subject_type:string, segment_id:string} $preview */
     private function requireBatchExecutionGrants(string $sessionId, string $organizationId, object $preview): void
     {
         if ($preview->subject_type === 'student') {
@@ -648,7 +648,6 @@ final class SalesOfficeSegmentBulkActionService
 
     /**
      * @param  array<string, mixed>  $membership
-     * @param  object{actor_membership_id: string, subject_type: string}  $batch
      */
     private function requireBatchReportVisibility(string $sessionId, array $membership, object $batch): void
     {
