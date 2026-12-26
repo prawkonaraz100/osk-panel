@@ -374,7 +374,7 @@ paths:
       tags: [SalesCRM]
       operationId: salesOfficeSegmentsBulkActionPreview
       x-requirement-id: sales.office_segments.bulk_action.preview
-      x-permission: [sales_segments.view, sales_leads.assign, sales_leads.transition, courses.edit, crm_office_segments.view_students, crm_office_segment_actions.execute_students]
+      x-permission: [sales_segments.view, sales_leads.assign, sales_leads.transition, courses.edit, courses.stage.change, crm_office_segments.view_students, crm_office_segment_actions.execute_students]
       x-runtime-status: implemented
       description: Creates a short-lived encrypted preview for one explicitly selected page (1–50 records) from a saved lead or student segment. The server checks the action-specific grant and source-data visibility; unsupported subject/action pairs are rejected.
       parameters:
@@ -412,7 +412,7 @@ paths:
       tags: [SalesCRM]
       operationId: salesOfficeSegmentsBulkAction
       x-requirement-id: sales.office_segments.bulk_action
-      x-permission: [sales_lead_tasks.manage, sales_leads.assign, sales_leads.transition, courses.edit, crm_office_segment_actions.execute_students]
+      x-permission: [sales_lead_tasks.manage, sales_leads.assign, sales_leads.transition, courses.edit, courses.stage.change, crm_office_segment_actions.execute_students]
       x-runtime-status: implemented
       description: Executes only a previously previewed and explicitly confirmed action. Current runtime supports follow-up task creation for leads and students, lead owner assignment, student course lead-instructor assignment through CourseEnrollmentService, lead status transition, and authorized student course-stage transition. Each record has an independent outcome and durable report. Student owner assignment is scoped to the active CourseEnrollment lead instructor; it is not a student-level membership owner. Batch crash recovery remains transactionally all-or-nothing; no committed partial batch is exposed.
       parameters:
