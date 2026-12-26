@@ -3881,6 +3881,14 @@ test('office lead panel previews and executes an explicit whole-segment task bat
   const report = await (await executed).json()
   expect(report).toMatchObject({ total_count: 2, success_count: 2, status: 'completed', processed_count: 2, remaining_count: 0 })
   await expect(panel.getByText(/Zakończono cały segment/)).toBeVisible()
+  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const headers = { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken }
+  for (const leadId of [fixture.first_lead_id, fixture.second_lead_id]) {
+    const tasks = await page.request.get('/api/v1/sales/leads/' + leadId + '/tasks', { headers })
+    expect(tasks.status()).toBe(200)
+    expect((await tasks.json()).data).toEqual(expect.arrayContaining([expect.objectContaining({ title: 'Kontakt z całym segmentem' })]))
+  }
 })
 
 test('office lead owner assignment reports mixed per-record outcomes in the real CRM panel', async ({ page }) => {
