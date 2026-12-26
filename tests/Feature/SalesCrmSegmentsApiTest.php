@@ -427,4 +427,51 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'subject_type' => 'student', 'name' => 'Bez grantu', 'filters' => [],
         ])->assertForbidden();
     }
+
+    public function test_office_lead_bulk_owner_assignment_and_status_transition_use_existing_domain_commands(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $assigneeMembership = FoundationSchema::member($actor['organization_id']);
+        foreach ([
+            'sales_leads.view', 'sales_leads.create', 'sales_leads.assign',
+            'sales_leads.transition', 'sales_segments.view', 'sales_segments.manage',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Ala', 'last_name' => 'Bulk', 'phone' => '500333991', 'source_code' => 'office-bulk-domain',
+        ], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Lead bulk domain',
+            'criteria' => ['source_code' => 'office-bulk-domain'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+
+        $assignment = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_lead_owner',
+            'subject_type' => 'lead',
+            'assigned_membership_id' => $assigneeMembership,
+        ])->assertOk()->assertJsonPath('count', 1)->json();
+        $assigned = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $assignment['preview_token'],
+            'confirm_count' => 1,
+            'assigned_membership_id' => $assigneeMembership,
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()->assertJsonPath('success_count', 1)->json();
+        $this->assertSame($assigneeMembership, DB::table('sales_leads')->where('id', $lead['id'])->value('assigned_membership_id'));
+
+        $transition = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'transition_lead_status',
+            'subject_type' => 'lead',
+            'target_status' => 'contacted',
+        ])->assertOk()->assertJsonPath('count', 1)->json();
+        $changed = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $transition['preview_token'],
+            'confirm_count' => 1,
+            'target_status' => 'contacted',
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()->assertJsonPath('success_count', 1)->json();
+
+        $this->assertSame('contacted', DB::table('sales_leads')->where('id', $lead['id'])->value('status'));
+        $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->whereIn('id', [$assigned['batch_id'], $changed['batch_id']])->count());
+    }
 }
