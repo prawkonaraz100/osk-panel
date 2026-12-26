@@ -173,4 +173,6 @@ final class SalesOfficeSegmentService
     public function validateFilters(string $subjectType, array $filters): array
     {
         return (new SalesOfficeSegmentCriteria)->validate($subjectType, $filters);
-    }}
+    }
+}
+
