@@ -205,7 +205,7 @@ final class FoundationReferenceCatalogTest extends TestCase
 
         app(FoundationReferenceCatalogSeeder::class)->run();
 
-        foreach (['crm.note.created', 'crm.note.redacted', 'crm.attachment.deleted', 'sales_office_segment.bulk_action.record_succeeded', 'sales_office_segment.bulk_action.record_failed'] as $action) {
+        foreach (['crm.note.created', 'crm.note.redacted', 'crm.attachment.deleted', 'sales_office_segment.bulk_action.record_succeeded', 'sales_office_segment.bulk_action.record_failed', 'sales_office_segment.bulk_action.record_conflicted', 'sales_office_segment.bulk_action.record_denied'] as $action) {
             $this->assertSame(1, (int) DB::table('audit_action_policy_currents')->where('action', $action)->value('policy_version'));
             $policy = DB::table('audit_action_policy_revisions')->where('action', $action)->where('policy_version', 1)->firstOrFail();
             $this->assertSame('resources.lifecycle.v1', $policy->payload_validator_code);
@@ -215,7 +215,7 @@ final class FoundationReferenceCatalogTest extends TestCase
         }
 
         $this->assertSame(4, DB::table('data_scopes')->count());
-        $this->assertSame(131, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(133, DB::table('audit_action_policy_currents')->count());
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'organization.sales_crm_access_updated')->exists());
     }
 }
