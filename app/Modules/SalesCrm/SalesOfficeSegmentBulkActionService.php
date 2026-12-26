@@ -579,7 +579,6 @@ final class SalesOfficeSegmentBulkActionService
     public function pauseForActor(string $sessionId, string $batchId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
-        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.view');
         DB::transaction(function () use ($membership, $batchId, $sessionId): void {
             $batch = DB::table('sales_office_bulk_action_batches')
                 ->where('organization_id', $membership['organization_id'])
@@ -589,9 +588,7 @@ final class SalesOfficeSegmentBulkActionService
             if ($batch === null) {
                 abort(404);
             }
-            if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
-                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
-            }
+            $this->requireBatchReportVisibility($sessionId, $membership, $batch);
             if ($batch->status !== 'completed') {
                 DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
                     'status' => 'paused',
@@ -608,7 +605,6 @@ final class SalesOfficeSegmentBulkActionService
     public function resumeForActor(string $sessionId, string $batchId, string $requestId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
-        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.view');
         $batch = DB::table('sales_office_bulk_action_batches')
             ->where('organization_id', $membership['organization_id'])
             ->where('id', $batchId)
@@ -616,9 +612,7 @@ final class SalesOfficeSegmentBulkActionService
         if ($batch === null) {
             abort(404);
         }
-        if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
-        }
+        $this->requireBatchReportVisibility($sessionId, $membership, $batch);
         if (! in_array((string) $batch->status, ['queued', 'paused', 'running', 'completed'], true)) {
             abort(409, 'Partia jest już wykonywana i nie może zostać wznowiona równolegle.');
         }
@@ -648,16 +642,35 @@ final class SalesOfficeSegmentBulkActionService
     public function reportForActor(string $sessionId, string $batchId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
-        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.view');
         $batch = DB::table('sales_office_bulk_action_batches')->where('organization_id', $membership['organization_id'])->where('id', $batchId)->first();
         if ($batch === null) {
             abort(404);
         }
-        if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
-        }
+        $this->requireBatchReportVisibility($sessionId, $membership, $batch);
 
         return $this->report($membership['organization_id'], $batchId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $membership
+     * @param  object  $batch
+     */
+    private function requireBatchReportVisibility(string $sessionId, array $membership, object $batch): void
+    {
+        if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+
+            return;
+        }
+
+        if ($batch->subject_type === 'student') {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segments.view_students');
+
+            return;
+        }
+
+        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.view');
+        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_segments.view');
     }
 
     /** @return array<string, mixed> */
