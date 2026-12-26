@@ -481,6 +481,24 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->whereIn('id', [$assigned['batch_id'], $changed['batch_id']])->count());
     }
 
+    public function test_office_bulk_action_rejects_student_only_action_for_lead_segment(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'courses.edit'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        app(SalesLeadService::class)->create($actor['session_id'], [
+            'first_name' => 'Lead', 'last_name' => 'BezInstruktora', 'phone' => '500333661', 'source_code' => 'wrong-subject-action',
+        ], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Lead segment', 'criteria' => ['source_code' => 'wrong-subject-action'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_owner', 'subject_type' => 'lead', 'assigned_instructor_id' => (string) Str::uuid7(),
+        ])->assertUnprocessable()->assertJsonValidationErrors(['subject_type']);
+    }
+
     public function test_office_bulk_action_persists_success_and_stale_record_conflict_independently(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
