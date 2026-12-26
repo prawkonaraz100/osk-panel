@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '../ResourcesCore/api'
 
 type SubjectType = 'lead' | 'student'
@@ -305,11 +305,23 @@ watch(() => props.active, async active => {
   else clearPreview()
 })
 
+function handleOfficeSegmentsUpdated(event: Event) {
+  const detail = (event as CustomEvent<{ subjectType?: SubjectType }>).detail
+  if (props.active && (!detail?.subjectType || detail.subjectType === subjectType.value)) {
+    void loadSegments()
+  }
+}
+
 onMounted(async () => {
+  window.addEventListener('osk-office-segments-updated', handleOfficeSegmentsUpdated)
   if (props.active) {
     await loadSegments()
     await loadMembers()
   }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('osk-office-segments-updated', handleOfficeSegmentsUpdated)
 })
 </script>
 
@@ -339,6 +351,7 @@ onMounted(async () => {
           <option v-for="segment in segments" :key="segment.id" :value="segment.id">{{ segment.name }}</option>
         </select>
       </label>
+      <button type="button" class="button ghost" :disabled="loading || busy" @click="loadSegments">Odśwież segmenty</button>
 
       <label v-if="selectedSegment && actionOptions.length">
         Operacja
