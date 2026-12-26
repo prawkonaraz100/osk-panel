@@ -31,6 +31,7 @@ changed_scope:
       - student_segment_filter_evaluation_reuses_authorized_student_course_finance_progress_projections
       - student_segment_default_deny_and_owner_isolation_feature_coverage
       - team_saved_views_separate_view_and_manage_grants_with_default_deny
+      - team_saved_view_ui_hides_create_update_and_delete_controls_without_manage_team_grant
       - student_segment_ui_exposes_status_stage_course_category_finance_progress_and_due_date_criteria_under_individual_grants
       - office_student_segment_results_use_explicit_pages_with_total_and_last_page_metadata_instead_of_silent_250_record_truncation
       - office_bulk_action_preview_selects_one_explicit_page_with_page_size_limited_to_50_and_returns_total_last_page_metadata
@@ -42,14 +43,13 @@ changed_scope:
       - office_bulk_action_execution_serializes_on_organization_and_commits_preview_domain_effects_per_record_audit_and_report_atomically
       - office_bulk_action_preview_batch_and_result_tables_are_registered_in_stage5_expand_plan_with_manual_review_and_no_automatic_down
       - office_bulk_action_results_write_per_record_success_failure_conflict_or_denial_audit_events
+      - student_course_owner_assignment_feature_test_covers_versioned_update_and_audit
+      - office_bulk_partial_failure_feature_test_covers_success_and_stale_record_conflict
       - weekly_dispatch_resource_lesson_cards_are_native_drag_sources_with_separate_edit_action
       - crm_permission_metadata_exposes_only_explicitly_granted_team_and_student_segment_capabilities
     remaining_runtime:
       - dedicated_parallel_worker_and_forced_process_interruption_integration_tests_for_office_bulk_batches
       - shared_office_panel_for_all_lead_and_student_bulk_actions_with_exact_preview_and_explicit_confirmation
-      - per_record_audit_for_conflict_and_denial_outcomes
-      - durable_idempotency_key_contract_for_office_bulk_action_batches
-      - stage5_office_bulk_action_migration_plan_registration_and_validation
       - complete_combined_office_panel_for_leads_and_students
       - full_chromium_e2e_for_student_segments_and_mixed_bulk_action_outcomes
     acceptance_evidence_in_progress:
