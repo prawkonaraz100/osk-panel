@@ -3791,7 +3791,7 @@ test('office student owner assignment reports mixed per-record outcomes without 
   for (let index = 0; index < studentNames.length; index += 1) {
     const studentResponse = await page.request.post('/api/v1/students', {
       headers: { ...headers, 'Idempotency-Key': randomUUID() },
-      data: { first_name: 'Kursant', last_name: index === 0 ? 'OwnerFirst' : 'OwnerSecond', no_pesel: true },
+      data: { first_name: 'Kursant', last_name: index === 0 ? 'OwnerFirst' : 'OwnerSecond', birth_date: '1990-01-01', no_pesel: true },
     })
     expect(studentResponse.status()).toBe(201)
     const student = await studentResponse.json()
