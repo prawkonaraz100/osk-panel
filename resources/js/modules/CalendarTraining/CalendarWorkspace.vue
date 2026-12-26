@@ -2072,14 +2072,23 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
     ?? (event.target instanceof Element
       ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
       : null)
-  if (availabilityTarget) {
-    // The instructor day is the stable capture boundary for this nested
-    // target. Resolve the published slot here rather than relying on a second
-    // capture listener on the child after the parent has already handled the
-    // same native drop.
+  const hitTestSlot = instructorAvailabilityForDay(instructorId, date)
+    .find(slot => {
+      const element = Array.from(document.querySelectorAll<HTMLElement>('.weekly-dispatch-availability-drop-target'))
+        .find(candidate => candidate.dataset.slotId === slot.id)
+      if (!element) return false
+      const rect = element.getBoundingClientRect()
+      return event.clientX >= rect.left && event.clientX <= rect.right
+        && event.clientY >= rect.top && event.clientY <= rect.bottom
+    })
+  const slotId = availabilityTarget?.dataset.slotId ?? hitTestSlot?.id
+  if (slotId) {
+    // A native drop can be retargeted to the day during capture. Resolve the
+    // actual published availability window from the pointer coordinates as
+    // well as the event target, so the lesson is moved to the slot instant
+    // rather than merely retaining its original wall-clock time.
     event.preventDefault()
     event.stopPropagation()
-    const slotId = availabilityTarget.dataset.slotId
     const slot = instructorAvailabilitySlots.value.find(candidate =>
       candidate.id === slotId && candidate.instructor_id === instructorId)
     if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: instructorId })
