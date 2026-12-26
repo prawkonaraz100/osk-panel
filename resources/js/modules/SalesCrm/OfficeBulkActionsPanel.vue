@@ -306,6 +306,9 @@ watch(action, async () => {
   await loadMembers()
 })
 watch(selectedSegmentId, clearPreview)
+watch(hasSelectedLeadIds, available => {
+  if (!available && selectionMode.value === 'selected') selectionMode.value = 'current_page'
+})
 watch([selectionMode, ownerMembershipId, taskTitle, taskDueAt, taskAssignee, targetLeadStatus, targetCourseStage, reason], clearPreview)
 watch(() => props.active, async active => {
   if (active) await loadSegments()
