@@ -5,8 +5,8 @@ import { api } from '../ResourcesCore/api'
 type SavedSegment = { id: string; subject_type: 'student'; name: string; filters: Record<string, unknown>; owner_membership_id: string; version: number; created_at: string; updated_at: string }
 type StudentRow = { id: string; course_id: string; label: string; category: string; stage: string; started_at: string }
 type StudentPageMeta = { page: number; per_page: number; total: number; last_page: number }
-type InstructorOption = { id: string; label: string }
-type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string; lead_instructor_id?: string }>; selection: StudentPageMeta; expires_at: string }
+type OwnerOption = { id: string; label: string }
+type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string; lead_instructor_id?: string; owner_membership_id?: string | null }>; selection: StudentPageMeta; expires_at: string }
 type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
 const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean }>()
@@ -34,8 +34,8 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const bulkTargetStage = ref('theory')
-const bulkInstructorId = ref('')
-const instructors = ref<InstructorOption[]>([])
+const bulkOwnerMembershipId = ref('')
+const owners = ref<OwnerOption[]>([])
 const bulkReason = ref('')
 const bulkPreview = ref<BulkPreview | null>(null)
 const bulkReport = ref<BulkReport | null>(null)
@@ -63,16 +63,10 @@ function buildFilters(
 }
 const filters = computed(() => buildFilters(overdue.value, noProgress.value, status.value, stage.value, courseId.value, category.value, nextDueBefore.value))
 
-async function loadInstructors() {
+async function loadOwners() {
   if (!props.canAssignOwner) return
-  const first = (await api<{ data: Array<{ id: string; first_name: string; last_name: string; staff_type_codes: string[]; archived_at: string | null }>; meta: { last_page: number } }>('/api/v1/staff?per_page=100&page=1')).data
-  const all = [...first.data]
-  for (let page = 2; page <= first.meta.last_page; page += 1) {
-    const next = (await api<{ data: typeof first.data }>('/api/v1/staff?per_page=100&page=' + page)).data
-    all.push(...next.data)
-  }
-  instructors.value = all.filter(item => item.archived_at === null && item.staff_type_codes.includes('Instructor')).map(item => ({ id: item.id, label: item.first_name + ' ' + item.last_name }))
-  if (!instructors.value.some(item => item.id === bulkInstructorId.value)) bulkInstructorId.value = ''
+  owners.value = (await api<{ data: OwnerOption[] }>('/api/v1/course-owner-members')).data
+  if (!owners.value.some(item => item.id === bulkOwnerMembershipId.value)) bulkOwnerMembershipId.value = ''
 }
 async function loadSaved() {
   const result = (await api<{ data: SavedSegment[] }>('/api/v1/sales/office-segments/saved?subject_type=student')).data
@@ -150,7 +144,7 @@ async function updateSegment() {
       }),
     })
     notice.value = 'Zapisano zmiany segmentu.'
-    await loadInstructors()
+    await loadOwners()
     await loadSaved()
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się zmienić segmentu.'
@@ -205,14 +199,14 @@ async function previewCourseStageBatch() {
 }
 
 async function previewStudentOwnerBatch() {
-  if (!selectedId.value || !props.canAssignOwner || !bulkInstructorId.value.trim() || rows.value.length === 0) return
+  if (!selectedId.value || !props.canAssignOwner || !bulkOwnerMembershipId.value.trim() || rows.value.length === 0) return
   bulkBusy.value = true
   bulkError.value = ''
   bulkReport.value = null
   try {
     const result = (await api<BulkPreview>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions/preview', {
       method: 'POST',
-      body: JSON.stringify({ action: 'assign_student_owner', subject_type: 'student', assigned_instructor_id: bulkInstructorId.value.trim(), selection_page: pageMeta.value.page, selection_per_page: pageMeta.value.per_page }),
+      body: JSON.stringify({ action: 'assign_student_owner', subject_type: 'student', assigned_membership_id: bulkOwnerMembershipId.value.trim(), selection_page: pageMeta.value.page, selection_per_page: pageMeta.value.per_page }),
     })).data
     bulkPreview.value = result
   } catch (caught) {
@@ -232,7 +226,7 @@ async function executeStudentOwnerBatch() {
     const result = (await api<BulkReport>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions', {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify({ preview_token: preview.preview_token, confirm_count: preview.count, assigned_instructor_id: bulkInstructorId.value.trim() }),
+      body: JSON.stringify({ preview_token: preview.preview_token, confirm_count: preview.count, assigned_instructor_id: bulkOwnerMembershipId.value.trim() }),
     })).data
     bulkReport.value = result
     bulkPreview.value = null
@@ -585,14 +579,14 @@ onMounted(async () => {
       aria-label="Masowe przypisanie opiekuna szkolenia"
     >
       <label>
-        Opiekun szkolenia (aktywny instruktor)
+        Właściciel kursanta (aktywny członek OSK)
         <select
-          v-model="bulkInstructorId"
+          v-model="bulkOwnerMembershipId"
           :disabled="bulkBusy"
         >
           <option value="">Wybierz instruktora</option>
           <option
-            v-for="instructor in instructors"
+            v-for="owner in owners"
             :key="instructor.id"
             :value="instructor.id"
           >{{ instructor.label }}</option>
@@ -632,7 +626,7 @@ onMounted(async () => {
           :key="record.course_id"
         >
           <template v-if="bulkPreview.action === 'assign_student_owner'">
-            {{ record.label }} — {{ instructors.find(item => item.id === record.lead_instructor_id)?.label ?? 'Nieznany instruktor' }} → {{ instructors.find(item => item.id === bulkInstructorId)?.label ?? bulkInstructorId }}
+            {{ record.label }} — {{ owners.find(item => item.id === record.owner_membership_id)?.label ?? 'Brak właściciela' }} → {{ instructors.find(item => item.id === bulkInstructorId)?.label ?? bulkInstructorId }}
           </template>
           <template v-else>
             {{ record.label }} — {{ record.stage }} → {{ bulkTargetStage }}
