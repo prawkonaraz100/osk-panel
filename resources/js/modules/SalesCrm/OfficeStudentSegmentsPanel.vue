@@ -666,7 +666,10 @@ onMounted(async () => {
       </label>
       <label>
         Właściciel kursanta (aktywny członek OSK)
-        <span v-if="ownersLoading" role="status">Odświeżanie aktywnych członków OSK…</span>
+        <span
+          v-if="ownersLoading"
+          role="status"
+        >Odświeżanie aktywnych członków OSK…</span>
         <select
           v-model="bulkOwnerMembershipId"
           :disabled="bulkBusy || ownersLoading"
