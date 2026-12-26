@@ -36,7 +36,7 @@
       "phase": "expand",
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000002_create_sales_office_bulk_action_tables.php",
       "migration_name": "2026_12_26_000002_create_sales_office_bulk_action_tables",
-      "file_git_blob": "da514e66f03dd7b71f471d9ec5d2923a1af61b79",
+      "file_git_blob": "9712a00f72d933f2a164a11302de4cd66161785a",
       "restart_classification": "manual_review",
       "safe_down": false
     },
@@ -45,7 +45,7 @@
       "phase": "expand",
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000003_add_idempotency_contract_to_sales_office_bulk_actions.php",
       "migration_name": "2026_12_26_000003_add_idempotency_contract_to_sales_office_bulk_actions",
-      "file_git_blob": "4845ba8c1e9340765cd5c1fdbb8e526514938266",
+      "file_git_blob": "e724b29ddf713afe868a394474e244f34411e11c",
       "restart_classification": "manual_review",
       "safe_down": false
     },
@@ -54,7 +54,7 @@
       "phase": "expand",
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000004_add_distinct_bulk_action_outcome_counts.php",
       "migration_name": "2026_12_26_000004_add_distinct_bulk_action_outcome_counts",
-      "file_git_blob": "23f3f9761c90b4b97d273f3146363a51e4884136",
+      "file_git_blob": "3073e207a0f744831f99eff09bfd143ef80ace8c",
       "restart_classification": "manual_review",
       "safe_down": false
     }
