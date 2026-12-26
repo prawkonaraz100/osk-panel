@@ -206,6 +206,12 @@ paths:
               properties:
                 preview_token: { type: string, maxLength: 20000 }
                 confirm_count: { type: integer, minimum: 1, maximum: 50 }
+                title: { type: string, minLength: 1, maxLength: 160 }
+                due_at: { type: string, format: date-time }
+                priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
+                assigned_membership_id: { type: [string, 'null'], format: uuid }
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: [string, 'null'], maxLength: 64 }
       responses:
         '200': { description: Immutable batch report; repeated idempotency key replays the original result }
         '403': { description: Missing explicit permission }
@@ -369,7 +375,7 @@ paths:
       x-requirement-id: sales.office_segments.bulk_action
       x-permission: [sales_leads.view, crm_office_segment_actions.execute_students]
       x-runtime-status: planned
-      description: Preview captures exactly one explicitly selected page of a saved lead or student segment (selection_page/selection_per_page). Each page is an independently confirmed batch of at most 50 records; clients must iterate the returned selection metadata and may not silently truncate the segment. Runtime currently supports create_follow_up_task only. Each record has an independent outcome and durable report; no messaging, providers, deletion, finance mutation or payment action.
+      description: Preview captures exactly one explicitly selected page of a saved lead or student segment (selection_page/selection_per_page). Each page is an independently confirmed batch of at most 50 records; clients must iterate the returned selection metadata and may not silently truncate the segment. Runtime supports create_follow_up_task for leads/students plus assign_lead_owner and transition_lead_status for leads; student assignment and course-stage transition remain outstanding. Each record has an independent outcome and durable report; no messaging, providers, deletion, finance mutation or payment action.
       parameters:
         - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
@@ -382,7 +388,7 @@ paths:
               additionalProperties: false
               required: [action, record_ids, confirm_count]
               properties:
-                action: { type: string, const: create_follow_up_task }
+                action: { type: string, enum: [create_follow_up_task, assign_lead_owner, transition_lead_status] }
                 subject_type: { type: string, enum: [lead, student] }
                 title: { type: string, minLength: 1, maxLength: 160 }
                 due_at: { type: string, format: date-time }
@@ -390,6 +396,8 @@ paths:
                 assigned_membership_id: { type: [string, 'null'], format: uuid }
                 selection_page: { type: integer, minimum: 1, default: 1 }
                 selection_per_page: { type: integer, minimum: 1, maximum: 50, default: 50 }
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: [string, 'null'], maxLength: 64 }
       responses:
         '200': { description: Per-record partial result report with audit references }
         '403': { description: Missing explicit action or source-data permission }
