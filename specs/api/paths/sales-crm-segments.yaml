@@ -209,7 +209,6 @@ paths:
                 title: { type: string, minLength: 1, maxLength: 160 }
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
-                assigned_membership_id: { type: [string, 'null'], format: uuid }
                 assigned_membership_id: { type: string, format: uuid }
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
                 reason_code: { type: [string, 'null'], maxLength: 64 }
@@ -393,7 +392,6 @@ paths:
                 title: { type: string, minLength: 1, maxLength: 160 }
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
-                assigned_membership_id: { type: [string, 'null'], format: uuid }
                 assigned_membership_id: { type: string, format: uuid }
                 selection_mode: { type: string, enum: [current_page, all_segment], default: current_page }
                 selection_page: { type: integer, minimum: 1, default: 1 }
@@ -439,7 +437,6 @@ paths:
                 title: { type: string, minLength: 1, maxLength: 160 }
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
-                assigned_membership_id: { type: [string, 'null'], format: uuid }
                 assigned_membership_id: { type: string, format: uuid }
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
                 reason_code: { type: [string, 'null'], maxLength: 64 }
