@@ -91,6 +91,49 @@ async function loginCrmOwner(page, owner) {
   await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeVisible()
 }
 
+test('student office segment panel persists private definitions and evaluates saved filters', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-segments'], { cwd: root, env: process.env })
+  await page.context().clearCookies()
+  await loginCrmOwner(page, owner)
+
+  const panel = page.getByRole('region', { name: 'Segmenty kursantów biura' })
+  await expect(panel).toBeVisible()
+  await panel.getByLabel('Nazwa segmentu').fill('Chromium — kursanci bez postępu')
+  await panel.getByLabel('Brak zarejestrowanego postępu').check()
+  const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
+  await panel.getByRole('button', { name: 'Zapisz segment' }).click()
+  expect((await created).status()).toBe(201)
+  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — kursanci bez postępu')
+  await expect(panel).toContainText('Chromium — kursanci bez postępu')
+
+  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const saved = await page.request.get('/api/v1/sales/office-segments/saved?subject_type=student', {
+    headers: { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken },
+  })
+  expect(saved.status()).toBe(200)
+  const definition = (await saved.json()).data[0]
+  expect(definition).toMatchObject({
+    name: 'Chromium — kursanci bez postępu',
+    subject_type: 'student',
+    filters: { no_progress: true },
+    version: 1,
+  })
+
+  const evaluated = await page.request.get('/api/v1/sales/office-segments?subject_type=student&saved_segment_id=' + definition.id, {
+    headers: { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken },
+  })
+  expect(evaluated.status()).toBe(200)
+  expect((await evaluated.json()).subject_type).toBe('student')
+
+  const archived = responseFor(page, '/api/v1/sales/office-segments/' + definition.id + '/archive', 'POST')
+  page.once('dialog', dialog => dialog.accept())
+  await panel.getByRole('button', { name: 'Archiwizuj segment' }).click()
+  expect((await archived).status()).toBe(200)
+  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).not.toContainText('Chromium — kursanci bez postępu')
+})
+
 test('office daily task workspace supports priority, snooze, history and completion in Chromium', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
