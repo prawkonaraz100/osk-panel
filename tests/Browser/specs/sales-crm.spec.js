@@ -93,7 +93,7 @@ async function loginCrmOwner(page, owner) {
 
 test('student office segment panel persists private definitions and evaluates saved filters', async ({ page }) => {
   const owner = await registerOwner(page)
-  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-segments'], { cwd: root, env: process.env })
+  const fixture = JSON.parse(execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-segments'], { cwd: root, env: process.env, encoding: 'utf8' }))
   await page.context().clearCookies()
   await loginCrmOwner(page, owner)
 
@@ -104,14 +104,10 @@ test('student office segment panel persists private definitions and evaluates sa
   await expect(panel).toBeVisible()
   await panel.getByLabel('Nazwa segmentu').fill('Chromium — kursanci bez postępu')
   const createFilters = panel.locator('.sales-form-grid').first()
-  await createFilters.getByLabel('Zaległość finansowa').selectOption('true')
-  await createFilters.getByLabel('Postęp szkolenia').selectOption('true')
-  await createFilters.getByLabel('Statusy kursu').selectOption(['practical'])
-  await createFilters.getByLabel('Etap kursu').selectOption('practical')
+  await createFilters.getByLabel('Statusy kursu').selectOption(['active'])
+  await createFilters.getByLabel('Etap kursu').selectOption('practice')
   await createFilters.getByLabel('Kategoria prawa jazdy').fill('B')
-  const courseId = randomUUID()
-  await createFilters.getByLabel('ID kursu').fill(courseId)
-  await createFilters.getByLabel('Termin jazdy do (ISO 8601)').fill('2027-01-31T23:59:59Z')
+  await createFilters.getByLabel('ID kursu').fill(fixture.course_id)
   const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
   await panel.getByRole('button', { name: 'Zapisz segment' }).click()
   expect((await created).status()).toBe(201)
@@ -128,7 +124,7 @@ test('student office segment panel persists private definitions and evaluates sa
   expect(definition).toMatchObject({
     name: 'Chromium — kursanci bez postępu',
     subject_type: 'student',
-    filters: { overdue: true, no_progress: true, status: ['practical'], stage: 'practical', category: 'B', course_id: courseId, next_due_before: '2027-01-31T23:59:59+00:00' },
+    filters: { status: ['active'], stage: 'practice', category: 'B', course_id: fixture.course_id },
     version: 1,
   })
 
@@ -136,7 +132,11 @@ test('student office segment panel persists private definitions and evaluates sa
     headers: { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken },
   })
   expect(evaluated.status()).toBe(200)
-  expect((await evaluated.json()).subject_type).toBe('student')
+  const evaluatedPayload = await evaluated.json()
+  expect(evaluatedPayload.subject_type).toBe('student')
+  expect(evaluatedPayload.meta.total).toBe(1)
+  expect(evaluatedPayload.data[0]).toMatchObject({ id: fixture.student_id, course_id: fixture.course_id, stage: 'practice' })
+  await expect(panel).toContainText('Kursant SegmentFixture')
 
   const editor = panel.locator('.sales-form-grid').nth(2)
   await editor.getByLabel('Edytuj nazwę segmentu').fill('Chromium — kursanci bez postępu — zmieniony')
