@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Modules\\SalesCrm;
+namespace App\Modules\SalesCrm;
 
-use Illuminate\\Auth\\AuthenticationException;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Validator;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 final class SalesOfficeSegmentController
 {
