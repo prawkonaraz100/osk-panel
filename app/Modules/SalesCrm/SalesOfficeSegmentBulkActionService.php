@@ -20,6 +20,10 @@ final class SalesOfficeSegmentBulkActionService
         private readonly SalesLeadService $leads,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
     public function preview(string $sessionId, string $segmentId, string $action, array $payload, string $requestId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -74,6 +78,10 @@ final class SalesOfficeSegmentBulkActionService
         ];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
     public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $requestId): array
     {
         $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
@@ -153,6 +161,7 @@ final class SalesOfficeSegmentBulkActionService
         return $this->report($membership['organization_id'], $batchId);
     }
 
+    /** @return array<string, mixed> */
     public function reportForActor(string $sessionId, string $batchId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -168,6 +177,7 @@ final class SalesOfficeSegmentBulkActionService
         return $this->report($membership['organization_id'], $batchId);
     }
 
+    /** @return array<string, mixed> */
     private function report(string $organizationId, string $batchId): array
     {
         $batch = DB::table('sales_office_bulk_action_batches')->where('organization_id', $organizationId)->where('id', $batchId)->first();
