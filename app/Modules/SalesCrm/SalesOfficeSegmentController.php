@@ -66,6 +66,10 @@ final class SalesOfficeSegmentController
     {
         $sessionId = $this->sessionId($request);
         $this->segments->authorizeSavedStudentSegmentManagement($sessionId);
+        // Hide archived and other members' definitions before validating the
+        // submitted version or payload; those resources are not addressable
+        // through this membership's private segment namespace.
+        $this->segments->savedStudentSegmentFilters($sessionId, $segmentId);
         $input = Validator::make($request->all(), [
             'name' => ['required', 'string', 'min:1', 'max:80'],
             'filters' => ['required', 'array'],
