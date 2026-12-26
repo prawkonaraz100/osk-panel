@@ -280,12 +280,10 @@ async function dragLessonToTarget(source, targetDay) {
     throw new Error('Źródło i cel przeciągania muszą być jednocześnie widoczne przed rozpoczęciem gestu.')
   }
 
-  // Start on actual card text, not an arbitrary blank part of its box. This
-  // preserves the native draggable ancestor while avoiding text-selection
-  // surfaces produced by nested layout and checkbox affordances.
-  // Probe the visible interior of the draggable itself. A text descendant
-  // can be covered by an overlapping card action or stacking context even
-  // while another point on the draggable button is a valid native drag handle.
+  // Start on the actual native action handle. The unassigned queue exposes
+  // a dedicated draggable button; resource-week containers resolve to their
+  // nested action button above. Probe both endpoints against that exact handle
+  // so a nearby edit control or overlapping card cannot become the drag source.
   const sourceProbe = await draggableSource.evaluate(element => {
     if (!(element instanceof HTMLElement) || element.getAttribute('draggable') !== 'true') return null
     const bounds = element.getBoundingClientRect()
@@ -389,12 +387,16 @@ async function dragLessonToTarget(source, targetDay) {
   // Record the real browser lifecycle. A missing dragstart is a source/gesture
   // failure; a missing drop is a target/gesture failure, not a reason to weaken
   // the ordered native-event assertion.
+  await draggableSource.evaluate(element => {
+    window.__oskExpectedDragSource = element
+  })
   await page.evaluate(() => {
     window.__oskDragLifecycle = []
     window.__oskDragLifecycleListener = event => {
       window.__oskDragLifecycle.push({
         type: event.type,
         target: event.target instanceof Element ? event.target.className.toString() : event.target?.nodeName,
+        source: event.type === 'dragstart' && event.target === window.__oskExpectedDragSource,
         phase: event.eventPhase,
       })
     }
@@ -413,8 +415,8 @@ async function dragLessonToTarget(source, targetDay) {
     // threshold and dispatches dragstart on the source element.
     // Only after dragstart is observed do we traverse to the drop target.
     await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 4 })
-    const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
-    expect(dragStarted, 'native Chromium drag must start from the dedicated lesson action handle before traversing to the target').toBe(true)
+    const dragStartedFromHandle = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart' && event.source))
+    expect(dragStartedFromHandle, 'native Chromium drag must start from the dedicated lesson action handle before traversing to the target').toBe(true)
     await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
   } finally {
     await page.mouse.up()
@@ -424,6 +426,7 @@ async function dragLessonToTarget(source, targetDay) {
     for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
       document.removeEventListener(type, window.__oskDragLifecycleListener, true)
     }
+    delete window.__oskExpectedDragSource
     return window.__oskDragLifecycle
   })
   const eventTypes = lifecycle.map(event => event.type)
