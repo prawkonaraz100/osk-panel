@@ -243,6 +243,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/finance/summary', [StudentFinanceController::class, 'organizationSummary']);
     Route::get('/students/{studentId}/finance-summary', [StudentFinanceController::class, 'summary']);
 
+    Route::get('/course-owner-members', [StudentCourseController::class, 'courseOwnerMembers']);
     Route::get('/students/{studentId}/course-enrollments', [StudentCourseController::class, 'coursesList']);
     Route::post('/students/{studentId}/course-enrollments', [StudentCourseController::class, 'coursesCreate']);
     Route::get('/course-enrollments/{courseEnrollmentId}', [StudentCourseController::class, 'coursesGet']);
