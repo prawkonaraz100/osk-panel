@@ -210,7 +210,7 @@ paths:
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
                 assigned_membership_id: { type: [string, 'null'], format: uuid }
-                assigned_instructor_id: { type: string, format: uuid }
+                assigned_membership_id: { type: string, format: uuid }
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
                 reason_code: { type: [string, 'null'], maxLength: 64 }
       responses:
@@ -394,7 +394,7 @@ paths:
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
                 assigned_membership_id: { type: [string, 'null'], format: uuid }
-                assigned_instructor_id: { type: string, format: uuid }
+                assigned_membership_id: { type: string, format: uuid }
                 selection_page: { type: integer, minimum: 1, default: 1 }
                 selection_per_page: { type: integer, minimum: 1, maximum: 50, default: 50 }
                 selection_ids:
@@ -420,7 +420,7 @@ paths:
       x-requirement-id: sales.office_segments.bulk_action
       x-permission: [sales_leads.view, sales_segments.view, sales_segment_actions.execute, sales_lead_tasks.manage, sales_leads.assign, sales_leads.transition, courses.edit, courses.stage.change, crm_office_segments.view_students, crm_office_segment_actions.execute_students]
       x-runtime-status: implemented
-      description: Executes only a previously previewed and explicitly confirmed action. Lead execution requires sales_segment_actions.execute or its explicitly delegated sales_segment_actions.execute_all alternative, plus the action-specific domain grant. Current runtime supports follow-up task creation for leads and students, lead owner assignment, student course lead-instructor assignment through CourseEnrollmentService, lead status transition, and authorized student course-stage transition. Each record has an independent outcome and durable report. Student owner assignment is scoped to the active CourseEnrollment lead instructor; it is not a student-level membership owner. Batch crash recovery remains transactionally all-or-nothing; no committed partial batch is exposed.
+      description: Executes only a previously previewed and explicitly confirmed action. Lead execution requires sales_segment_actions.execute or its explicitly delegated sales_segment_actions.execute_all alternative, plus the action-specific domain grant. Current runtime supports follow-up task creation for leads and students, lead owner assignment, independent student owner-membership assignment through CourseEnrollmentService, lead status transition, and authorized student course-stage transition. Each record has an independent outcome and durable report. Student owner membership is stored independently from lead_instructor_id and must be an active organization membership; instructor scheduling ownership remains unchanged. Batch crash recovery remains transactionally all-or-nothing; no committed partial batch is exposed.
       parameters:
         - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
@@ -439,7 +439,7 @@ paths:
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
                 assigned_membership_id: { type: [string, 'null'], format: uuid }
-                assigned_instructor_id: { type: string, format: uuid }
+                assigned_membership_id: { type: string, format: uuid }
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
                 reason_code: { type: [string, 'null'], maxLength: 64 }
                 target_stage: { type: string, enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed] }
