@@ -346,6 +346,7 @@ final class SalesOfficeSegmentBulkActionService
             return ['batch_id' => $batchId, 'membership' => $membership, 'preview' => $preview, 'submitted_payload' => $submittedPayload];
         });
 
+        /** @var array{batch_id:string, membership:array<string, mixed>, preview:object{record_context:string, action:string, subject_type:string, segment_id:string}, submitted_payload:array<string, mixed>} $prepared */
         return $this->processBatch(
             $sessionId,
             $prepared['membership'],
@@ -358,6 +359,12 @@ final class SalesOfficeSegmentBulkActionService
 
     /**
      * @param  array<string, mixed>  $membership
+     * @param  array<string, mixed>  $submittedPayload
+     * @return array<string, mixed>
+     */
+    /**
+     * @param  array<string, mixed>  $membership
+     * @param  object{record_context:string, action:string, subject_type:string, segment_id:string}  $preview
      * @param  array<string, mixed>  $submittedPayload
      * @return array<string, mixed>
      */
@@ -512,6 +519,7 @@ final class SalesOfficeSegmentBulkActionService
         return $this->report($membership['organization_id'], $batchId);
     }
 
+    /** @param object{action:string, subject_type:string} $preview */
     private function requireBatchExecutionGrants(string $sessionId, string $organizationId, object $preview): void
     {
         if ($preview->subject_type === 'student') {
@@ -606,6 +614,7 @@ final class SalesOfficeSegmentBulkActionService
         if ($preview === null) {
             abort(409, 'Brak podglądu źródłowego dla wznowienia partii.');
         }
+        /** @var object{record_context:string, action:string, subject_type:string, segment_id:string, action_payload:string} $preview */
         if ($preview->subject_type === 'student') {
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segments.view_students');
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
