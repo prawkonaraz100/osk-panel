@@ -3761,14 +3761,12 @@ test('team-view readers can apply shared views but cannot manage them without th
 })
 
 
-test('student owner assignment section is absent in Chromium when any required grant is missing', async ({ page }) => {
-  const cases = [
-    { mode: 'with-office-student-bulk-actions-without-courses-edit', permission: 'courses.edit' },
-    { mode: 'with-office-student-bulk-actions-without-staff-view', permission: 'staff.view' },
-    { mode: 'with-office-student-bulk-actions-without-execute-students', permission: 'crm_office_segment_actions.execute_students' },
-  ]
-
-  for (const scenario of cases) {
+for (const scenario of [
+  { mode: 'with-office-student-bulk-actions-without-courses-edit', permission: 'courses.edit' },
+  { mode: 'with-office-student-bulk-actions-without-staff-view', permission: 'staff.view' },
+  { mode: 'with-office-student-bulk-actions-without-execute-students', permission: 'crm_office_segment_actions.execute_students' },
+]) {
+  test('student owner assignment section stays hidden without ' + scenario.permission + ' in Chromium', async ({ page }) => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, scenario.mode], { cwd: root, env: process.env })
     await page.context().clearCookies()
@@ -3791,8 +3789,8 @@ test('student owner assignment section is absent in Chromium when any required g
     await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — brak grantu ' + scenario.permission)
     await expect(panel.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
     await expect(panel.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
-  }
-})
+  })
+}
 
 test('office student owner assignment reports mixed per-record outcomes without changing instructors in Chromium', async ({ page }) => {
   const owner = await registerOwner(page)
