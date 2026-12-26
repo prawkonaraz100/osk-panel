@@ -8,7 +8,7 @@ use RecursiveIteratorIterator;
 
 final class Stage5SalesCrmSegmentsMigrationPlan
 {
-    public const PLAN_IDENTITY = 'ddd31411188f6e2762a6c0960b6dfe52b4ace67e';
+    public const PLAN_IDENTITY = '924a0843a1bb2dd976027a6255465cae42222143';
 
     public const EXECUTION_IDENTITY = 'sales-crm-segments-v1-2026-12-26';
 
@@ -16,11 +16,11 @@ final class Stage5SalesCrmSegmentsMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-sales-crm-segments-implementations.json';
 
-    private const REGISTRY_BLOB = 'f3c39277ff723d0db5244860c84aa5c3e05f4bc4';
+    private const REGISTRY_BLOB = '8be401897d05911cad0d349b041fff2ae8716743';
 
     private const AUTHORITY_FILE = 'specs/database/sales-crm-segments.yml';
 
-    private const AUTHORITY_BLOB = 'd6c27dad04d2b3cb74b9ebdccaa92a754da13ee9';
+    private const AUTHORITY_BLOB = '2ea106a7e1c43d071d194f99981645f058e28043';
 
     private const ROOT = 'database/migrations/stage5/sales-crm-segments';
 
