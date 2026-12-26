@@ -40,6 +40,8 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'sales_lead_task.created' => 'resources.lifecycle.v1',
         'sales_office_segment.bulk_action.record_succeeded' => 'resources.lifecycle.v1',
         'sales_office_segment.bulk_action.record_failed' => 'resources.lifecycle.v1',
+        'sales_office_segment.bulk_action.record_conflicted' => 'resources.lifecycle.v1',
+        'sales_office_segment.bulk_action.record_denied' => 'resources.lifecycle.v1',
         'sales_lead_task.completed' => 'resources.lifecycle.v1',
         'sales_lead_task.snoozed' => 'resources.lifecycle.v1',
         'sales_lead_task.cancelled' => 'resources.lifecycle.v1',
