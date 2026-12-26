@@ -398,7 +398,10 @@ async function dragLessonToTarget(source, targetDay) {
       window.__oskDragLifecycle.push({
         type: event.type,
         target: event.target instanceof Element ? event.target.className.toString() : event.target?.nodeName,
-        source: event.type === 'dragstart' && event.target === window.__oskExpectedDragSource,
+        source: event.type === 'dragstart'
+          && (event.target === window.__oskExpectedDragSource
+            || window.__oskExpectedDragSource instanceof Element
+              && window.__oskExpectedDragSource.contains(event.target)),
         phase: event.eventPhase,
       })
     }
