@@ -145,187 +145,191 @@ final class SalesOfficeSegmentBulkActionService
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $idempotencyKey, string $requestId): array
-    {
-        $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
-        $membership = $this->tenant->activeMembershipForSession($sessionId);
-        if (($claims['organization_id'] ?? null) !== $membership['organization_id']
-            || ($claims['actor_membership_id'] ?? null) !== $membership['id']) {
-            throw new AuthorizationException('Podgląd należy do innego członka lub organizacji.');
-        }
-        $preview = DB::table('sales_office_bulk_action_previews')->where('organization_id', $membership['organization_id'])
-            ->where('id', $claims['id'])->lockForUpdate()->first();
-        if ($preview === null || (string) $preview->segment_id !== $segmentId || CarbonImmutable::parse($preview->expires_at)->isPast()) {
-            abort(409, 'Podgląd wygasł lub nie istnieje.');
-        }
-        $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
-        $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
-        if ($preview->action === 'create_follow_up_task' && (! isset($payload['title'], $payload['due_at']))) {
-            throw ValidationException::withMessages(['action' => ['Tytuł i termin zadania są wymagane.']]);
-        }
-        if ($preview->action === 'assign_lead_owner' && ! isset($payload['assigned_membership_id'])) {
-            throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz opiekuna.']]);
-        }
-        if ($preview->action === 'transition_lead_status' && ! isset($payload['target_status'])) {
-            throw ValidationException::withMessages(['target_status' => ['Wybierz status docelowy.']]);
-        }
-        if ($preview->action === 'transition_course_stage' && ! isset($payload['target_stage'])) {
-            throw ValidationException::withMessages(['target_stage' => ['Wybierz etap docelowy.']]);
-        }
-        $submittedPayload = match ((string) $preview->action) {
-            'create_follow_up_task' => [
-                'title' => (string) $payload['title'],
-                'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(),
-                'priority' => (int) ($payload['priority'] ?? 2),
-                'assigned_membership_id' => $payload['assigned_membership_id'] ?? null,
-            ],
-            'assign_lead_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
-            'transition_lead_status' => ['target_status' => (string) ($payload['target_status'] ?? ''), 'reason_code' => $payload['reason_code'] ?? null],
-            'transition_course_stage' => ['target_stage' => (string) ($payload['target_stage'] ?? ''), 'reason' => $payload['reason'] ?? null],
-            default => throw ValidationException::withMessages(['action' => ['Nieobsługiwana akcja.']]),
-        };
-        if ($expectedPayload !== $submittedPayload) {
-            abort(409, 'Dane akcji różnią się od zatwierdzonego podglądu.');
-        }
-        $requestHash = hash('sha256', json_encode([
-            'segment_id' => $segmentId,
-            'preview_selection_hash' => (string) $preview->selection_hash,
-            'payload' => $submittedPayload,
-            'confirm_count' => $confirmCount,
-        ], JSON_THROW_ON_ERROR));
-        $existingByKey = DB::table('sales_office_bulk_action_batches')
-            ->where('organization_id', $membership['organization_id'])
-            ->where('idempotency_key', $idempotencyKey)
-            ->where('actor_membership_id', $membership['id'])
-            ->first();
-        if ($existingByKey !== null) {
-            if (! hash_equals((string) $existingByKey->request_hash, $requestHash)) {
-                abort(409, 'Klucz idempotencji został już użyty dla innego zakresu lub payloadu.');
-            }
+    public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $idempotencyKey, string $requestId): array{
+        return DB::transaction(function () use ($sessionId, $segmentId, $token, $confirmCount, $payload, $idempotencyKey, $requestId): array {
 
-            return $this->report($membership['organization_id'], (string) $existingByKey->id);
-        }
-        if ($confirmCount !== count($ids)) {
-            abort(422, 'Potwierdzona liczba nie odpowiada podglądowi.');
-        }
-        if ($preview->consumed_at !== null) {
-            $existingBatch = DB::table('sales_office_bulk_action_batches')
+            $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+            $membership = $this->tenant->activeMembershipForSession($sessionId);
+                DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
+            if (($claims['organization_id'] ?? null) !== $membership['organization_id']
+                || ($claims['actor_membership_id'] ?? null) !== $membership['id']) {
+                throw new AuthorizationException('Podgląd należy do innego członka lub organizacji.');
+            }
+            $preview = DB::table('sales_office_bulk_action_previews')->where('organization_id', $membership['organization_id'])
+                ->where('id', $claims['id'])->lockForUpdate()->first();
+            if ($preview === null || (string) $preview->segment_id !== $segmentId || CarbonImmutable::parse($preview->expires_at)->isPast()) {
+                abort(409, 'Podgląd wygasł lub nie istnieje.');
+            }
+            $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
+            $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
+            if ($preview->action === 'create_follow_up_task' && (! isset($payload['title'], $payload['due_at']))) {
+                throw ValidationException::withMessages(['action' => ['Tytuł i termin zadania są wymagane.']]);
+            }
+            if ($preview->action === 'assign_lead_owner' && ! isset($payload['assigned_membership_id'])) {
+                throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz opiekuna.']]);
+            }
+            if ($preview->action === 'transition_lead_status' && ! isset($payload['target_status'])) {
+                throw ValidationException::withMessages(['target_status' => ['Wybierz status docelowy.']]);
+            }
+            if ($preview->action === 'transition_course_stage' && ! isset($payload['target_stage'])) {
+                throw ValidationException::withMessages(['target_stage' => ['Wybierz etap docelowy.']]);
+            }
+            $submittedPayload = match ((string) $preview->action) {
+                'create_follow_up_task' => [
+                    'title' => (string) $payload['title'],
+                    'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(),
+                    'priority' => (int) ($payload['priority'] ?? 2),
+                    'assigned_membership_id' => $payload['assigned_membership_id'] ?? null,
+                ],
+                'assign_lead_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
+                'transition_lead_status' => ['target_status' => (string) ($payload['target_status'] ?? ''), 'reason_code' => $payload['reason_code'] ?? null],
+                'transition_course_stage' => ['target_stage' => (string) ($payload['target_stage'] ?? ''), 'reason' => $payload['reason'] ?? null],
+                default => throw ValidationException::withMessages(['action' => ['Nieobsługiwana akcja.']]),
+            };
+            if ($expectedPayload !== $submittedPayload) {
+                abort(409, 'Dane akcji różnią się od zatwierdzonego podglądu.');
+            }
+            $requestHash = hash('sha256', json_encode([
+                'segment_id' => $segmentId,
+                'preview_selection_hash' => (string) $preview->selection_hash,
+                'payload' => $submittedPayload,
+                'confirm_count' => $confirmCount,
+            ], JSON_THROW_ON_ERROR));
+            $existingByKey = DB::table('sales_office_bulk_action_batches')
                 ->where('organization_id', $membership['organization_id'])
-                ->where('preview_id', $preview->id)
+                ->where('idempotency_key', $idempotencyKey)
                 ->where('actor_membership_id', $membership['id'])
                 ->first();
-            if ($existingBatch !== null) {
-                return $this->report($membership['organization_id'], (string) $existingBatch->id);
-            }
-            abort(409, 'Podgląd został wykorzystany bez dostępnego raportu.');
-        }
-        if ($preview->action === 'create_follow_up_task') {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
-        } elseif ($preview->action === 'assign_lead_owner') {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.assign');
-        } elseif ($preview->action === 'transition_lead_status') {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.transition');
-        }
-        if ($preview->subject_type === 'student') {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
-        } else {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_segments.view');
-        }
-        $batchId = (string) Str::uuid7();
-        DB::transaction(function () use ($preview, $batchId, $membership, $ids, $idempotencyKey, $requestHash): void {
-            $affected = DB::table('sales_office_bulk_action_previews')->where('id', $preview->id)
-                ->whereNull('consumed_at')->update(['consumed_at' => now(), 'updated_at' => now()]);
-            if ($affected !== 1) {
-                abort(409, 'Podgląd został już wykorzystany.');
-            }
-            DB::table('sales_office_bulk_action_batches')->insert([
-                'id' => $batchId, 'organization_id' => $membership['organization_id'], 'preview_id' => $preview->id,
-                'actor_membership_id' => $membership['id'], 'subject_type' => $preview->subject_type,
-                'segment_id' => $preview->segment_id, 'action' => $preview->action, 'total_count' => count($ids),
-                'success_count' => 0, 'failure_count' => 0, 'idempotency_key' => $idempotencyKey,
-                'request_hash' => $requestHash, 'executed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
-            ]);
-        });
-        $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
-        $results = [];
-        foreach ($context as $record) {
-            try {
-                if ($preview->action === 'create_follow_up_task') {
-                    $taskInput = [
-                        'title' => (string) $submittedPayload['title'],
-                        'due_at' => (string) $submittedPayload['due_at'],
-                        'priority' => (int) $submittedPayload['priority'],
-                        'assigned_membership_id' => $submittedPayload['assigned_membership_id'],
-                    ];
-                    $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
-                    $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
-                    $effect = ['task_id' => $task['id']];
-                } elseif ($preview->action === 'assign_lead_owner') {
-                    $lead = $this->leads->assign($sessionId, $record['id'], $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
-                    $effect = ['assigned_membership_id' => $lead['assigned_membership_id'] ?? $submittedPayload['assigned_membership_id']];
-                } elseif ($preview->action === 'transition_lead_status') {
-                    $lead = $this->leads->transition($sessionId, $record['id'], $submittedPayload['target_status'], $submittedPayload['reason_code'], $requestId, '"v'.(int) $record['version'].'"');
-                    $effect = ['status' => $lead['status'] ?? $submittedPayload['target_status']];
-                } else {
-                    $course = $this->courses->changeStage($sessionId, $record['course_id'], $submittedPayload['target_stage'], $submittedPayload['reason'], $requestId, '"v'.(int) $record['version'].'"');
-                    $effect = ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
+            if ($existingByKey !== null) {
+                if (! hash_equals((string) $existingByKey->request_hash, $requestHash)) {
+                    abort(409, 'Klucz idempotencji został już użyty dla innego zakresu lub payloadu.');
                 }
-                $resultRecordId = $preview->action === 'transition_course_stage' ? $record['course_id'] : $record['id'];
-                $results[] = ['record_id' => $resultRecordId, 'status' => 'success', 'reason' => null, 'effect' => $effect];
-            } catch (Throwable $error) {
-                $status = 'failed';
-                if ($error instanceof AuthorizationException) {
-                    $status = 'denied';
-                } elseif ($error instanceof HttpExceptionInterface
-                    && $error->getStatusCode() === 409) {
-                    $status = 'conflict';
-                }
-                $resultRecordId = $preview->action === 'transition_course_stage' ? $record['course_id'] : $record['id'];
-                $results[] = ['record_id' => $resultRecordId, 'status' => $status, 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
-            }
-        }
-        DB::transaction(function () use ($results, $batchId, $membership, $preview, $requestId): void {
-            foreach ($results as $result) {
-                DB::table('sales_office_bulk_action_results')->insert([
-                    'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
-                    'batch_id' => $batchId, 'record_id' => $result['record_id'], 'subject_type' => $preview->subject_type,
-                    'status' => $result['status'], 'reason' => $result['reason'],
-                    'effect' => $result['effect'] === null ? null : json_encode($result['effect'], JSON_THROW_ON_ERROR),
-                    'created_at' => now(),
-                ]);
-                $this->audit->recordOrganizationEvent(
-                    $membership['organization_id'],
-                    $membership['id'],
-                    $membership['user_id'],
-                    match ($result['status']) {
-                        'success' => 'sales_office_segment.bulk_action.record_succeeded',
-                        'conflict' => 'sales_office_segment.bulk_action.record_conflicted',
-                        'denied' => 'sales_office_segment.bulk_action.record_denied',
-                        default => 'sales_office_segment.bulk_action.record_failed',
-                    },
-                    $preview->action === 'transition_course_stage' ? 'course_enrollment' : ($preview->subject_type === 'lead' ? 'sales_lead' : 'student'),
-                    $result['record_id'],
-                    $requestId,
-                    ['state' => 'unchanged_before_action'],
-                    ['state' => $result['status'], 'fields' => [
-                        'batch_id' => $batchId,
-                        'segment_id' => (string) $preview->segment_id,
-                        'action' => (string) $preview->action,
-                        'result_status' => (string) $result['status'],
-                        'reason' => $result['reason'],
-                    ], 'archived' => false],
-                );
-            }
-            DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
-                'success_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'success')),
-                'failure_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'failed')),
-                'conflict_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'conflict')),
-                'denied_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'denied')),
-                'updated_at' => now(),
-            ]);
-        });
 
-        return $this->report($membership['organization_id'], $batchId);
+                return $this->report($membership['organization_id'], (string) $existingByKey->id);
+            }
+            if ($confirmCount !== count($ids)) {
+                abort(422, 'Potwierdzona liczba nie odpowiada podglądowi.');
+            }
+            if ($preview->consumed_at !== null) {
+                $existingBatch = DB::table('sales_office_bulk_action_batches')
+                    ->where('organization_id', $membership['organization_id'])
+                    ->where('preview_id', $preview->id)
+                    ->where('actor_membership_id', $membership['id'])
+                    ->first();
+                if ($existingBatch !== null) {
+                    return $this->report($membership['organization_id'], (string) $existingBatch->id);
+                }
+                abort(409, 'Podgląd został wykorzystany bez dostępnego raportu.');
+            }
+            if ($preview->action === 'create_follow_up_task') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+            } elseif ($preview->action === 'assign_lead_owner') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.assign');
+            } elseif ($preview->action === 'transition_lead_status') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.transition');
+            }
+            if ($preview->subject_type === 'student') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
+            } else {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_segments.view');
+            }
+            $batchId = (string) Str::uuid7();
+            DB::transaction(function () use ($preview, $batchId, $membership, $ids, $idempotencyKey, $requestHash): void {
+                $affected = DB::table('sales_office_bulk_action_previews')->where('id', $preview->id)
+                    ->whereNull('consumed_at')->update(['consumed_at' => now(), 'updated_at' => now()]);
+                if ($affected !== 1) {
+                    abort(409, 'Podgląd został już wykorzystany.');
+                }
+                DB::table('sales_office_bulk_action_batches')->insert([
+                    'id' => $batchId, 'organization_id' => $membership['organization_id'], 'preview_id' => $preview->id,
+                    'actor_membership_id' => $membership['id'], 'subject_type' => $preview->subject_type,
+                    'segment_id' => $preview->segment_id, 'action' => $preview->action, 'total_count' => count($ids),
+                    'success_count' => 0, 'failure_count' => 0, 'idempotency_key' => $idempotencyKey,
+                    'request_hash' => $requestHash, 'executed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            });
+            $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
+            $results = [];
+            foreach ($context as $record) {
+                try {
+                    if ($preview->action === 'create_follow_up_task') {
+                        $taskInput = [
+                            'title' => (string) $submittedPayload['title'],
+                            'due_at' => (string) $submittedPayload['due_at'],
+                            'priority' => (int) $submittedPayload['priority'],
+                            'assigned_membership_id' => $submittedPayload['assigned_membership_id'],
+                        ];
+                        $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
+                        $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
+                        $effect = ['task_id' => $task['id']];
+                    } elseif ($preview->action === 'assign_lead_owner') {
+                        $lead = $this->leads->assign($sessionId, $record['id'], $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
+                        $effect = ['assigned_membership_id' => $lead['assigned_membership_id'] ?? $submittedPayload['assigned_membership_id']];
+                    } elseif ($preview->action === 'transition_lead_status') {
+                        $lead = $this->leads->transition($sessionId, $record['id'], $submittedPayload['target_status'], $submittedPayload['reason_code'], $requestId, '"v'.(int) $record['version'].'"');
+                        $effect = ['status' => $lead['status'] ?? $submittedPayload['target_status']];
+                    } else {
+                        $course = $this->courses->changeStage($sessionId, $record['course_id'], $submittedPayload['target_stage'], $submittedPayload['reason'], $requestId, '"v'.(int) $record['version'].'"');
+                        $effect = ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
+                    }
+                    $resultRecordId = $preview->action === 'transition_course_stage' ? $record['course_id'] : $record['id'];
+                    $results[] = ['record_id' => $resultRecordId, 'status' => 'success', 'reason' => null, 'effect' => $effect];
+                } catch (Throwable $error) {
+                    $status = 'failed';
+                    if ($error instanceof AuthorizationException) {
+                        $status = 'denied';
+                    } elseif ($error instanceof HttpExceptionInterface
+                        && $error->getStatusCode() === 409) {
+                        $status = 'conflict';
+                    }
+                    $resultRecordId = $preview->action === 'transition_course_stage' ? $record['course_id'] : $record['id'];
+                    $results[] = ['record_id' => $resultRecordId, 'status' => $status, 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
+                }
+            }
+            DB::transaction(function () use ($results, $batchId, $membership, $preview, $requestId): void {
+                foreach ($results as $result) {
+                    DB::table('sales_office_bulk_action_results')->insert([
+                        'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
+                        'batch_id' => $batchId, 'record_id' => $result['record_id'], 'subject_type' => $preview->subject_type,
+                        'status' => $result['status'], 'reason' => $result['reason'],
+                        'effect' => $result['effect'] === null ? null : json_encode($result['effect'], JSON_THROW_ON_ERROR),
+                        'created_at' => now(),
+                    ]);
+                    $this->audit->recordOrganizationEvent(
+                        $membership['organization_id'],
+                        $membership['id'],
+                        $membership['user_id'],
+                        match ($result['status']) {
+                            'success' => 'sales_office_segment.bulk_action.record_succeeded',
+                            'conflict' => 'sales_office_segment.bulk_action.record_conflicted',
+                            'denied' => 'sales_office_segment.bulk_action.record_denied',
+                            default => 'sales_office_segment.bulk_action.record_failed',
+                        },
+                        $preview->action === 'transition_course_stage' ? 'course_enrollment' : ($preview->subject_type === 'lead' ? 'sales_lead' : 'student'),
+                        $result['record_id'],
+                        $requestId,
+                        ['state' => 'unchanged_before_action'],
+                        ['state' => $result['status'], 'fields' => [
+                            'batch_id' => $batchId,
+                            'segment_id' => (string) $preview->segment_id,
+                            'action' => (string) $preview->action,
+                            'result_status' => (string) $result['status'],
+                            'reason' => $result['reason'],
+                        ], 'archived' => false],
+                    );
+                }
+                DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
+                    'success_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'success')),
+                    'failure_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'failed')),
+                    'conflict_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'conflict')),
+                    'denied_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'denied')),
+                    'updated_at' => now(),
+                ]);
+            });
+
+            return $this->report($membership['organization_id'], $batchId);
+        
+        });
     }
 
     /** @return array<string, mixed> */
