@@ -376,7 +376,7 @@ paths:
       x-requirement-id: sales.office_segments.bulk_action.preview
       x-permission: [sales_segments.view, sales_leads.assign, sales_leads.transition, courses.edit, courses.stage.change, crm_office_segments.view_students, crm_office_segment_actions.execute_students]
       x-runtime-status: implemented
-      description: Creates a short-lived encrypted preview for one explicitly selected page (1–50 records) from a saved lead or student segment. The server checks the action-specific grant and source-data visibility; unsupported subject/action pairs are rejected.
+      description: Creates a short-lived encrypted preview for either one explicitly selected page (1–50 records) or an explicit unique selection of up to 50 lead IDs from a saved segment. Every supplied lead ID is revalidated against current segment membership; student previews remain page-scoped. The server checks the action-specific grant and source-data visibility; unsupported subject/action pairs are rejected.
       parameters:
         - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -396,7 +396,13 @@ paths:
                 assigned_membership_id: { type: [string, 'null'], format: uuid }
                 assigned_instructor_id: { type: string, format: uuid }
                 selection_page: { type: integer, minimum: 1, default: 1 }
-                selection_per_page: { type: integer, minimum: 1, maximum: 50, default: 50 }
+                selection_per_page: { type: integer, minimum: 1, maximum: 50, default: 50 },
+                selection_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
                 reason_code: { type: [string, 'null'], maxLength: 64 }
                 target_stage: { type: string, enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed] }
