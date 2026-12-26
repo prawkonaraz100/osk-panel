@@ -74,9 +74,11 @@ changed_scope:
       - uncertain_lead_bulk_execution_preserves_the_original_idempotency_key_for_safe_result_replay
       - shared_office_bulk_actions_panel_unifies_lead_and_student_preview_confirmation_execution_with_separate_default_deny_permission_scopes
       - shared_office_bulk_panel_preserves_explicit_lead_selection_and_server_side_all_segment_modes
+      - shared_office_bulk_panel_exposes_allowed_lead_status_and_student_course_stage_transitions_with_reason_and_domain_audit
       - lead_office_panel_exposes_explicit_all_segment_preview_and_confirmed_server_chunks_for_owner_status_and_follow_up_actions
       - chromium_office_lead_panel_executes_whole_segment_follow_up_task_with_exact_preview_and_single_durable_report
       - chromium_shared_office_bulk_panel_selects_lead_or_student_and_uses_one_preview_confirmation_report_flow
+      - chromium_shared_office_bulk_panel_runs_lead_status_and_student_stage_transitions_with_server_validation_and_per_record_audit
     remaining_runtime: []
     acceptance_evidence:
       - tests/Feature/SalesCrmSegmentsApiTest.php
