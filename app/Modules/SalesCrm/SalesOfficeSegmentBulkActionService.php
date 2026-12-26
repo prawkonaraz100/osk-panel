@@ -65,7 +65,7 @@ final class SalesOfficeSegmentBulkActionService
         }
         $dueAt = CarbonImmutable::parse((string) ($payload['due_at'] ?? ''))->utc();
         $assignee = $payload['assigned_membership_id'] ?? null;
-        $recordIds = array_values(array_map(static fn (array $row): string => $row['id'], $context));
+        $recordIds = array_map(static fn (array $row): string => $row['id'], $context);
         $previewId = (string) Str::uuid7();
         $expiresAt = now()->addMinutes(10);
         DB::table('sales_office_bulk_action_previews')->insert([
