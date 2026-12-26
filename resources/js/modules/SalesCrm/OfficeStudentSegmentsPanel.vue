@@ -592,7 +592,10 @@ onMounted(async () => {
     >
       <label>
         Zakres operacji
-        <select v-model="bulkSelectionMode" :disabled="bulkBusy">
+        <select
+          v-model="bulkSelectionMode"
+          :disabled="bulkBusy"
+        >
           <option value="current_page">Bieżąca partia (maks. 50)</option>
           <option value="all_segment">Cały segment — jawne partie po 50</option>
         </select>
