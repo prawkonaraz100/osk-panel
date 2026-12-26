@@ -454,9 +454,9 @@ paths:
       tags: [SalesCRM]
       operationId: salesOfficeSegmentsBulkActionReport
       x-requirement-id: sales.office_segments.bulk_action.report
-      x-permission: sales_lead_tasks.view
+      x-permission: [sales_leads.view, sales_segments.view, crm_office_segments.view_students, sales_lead_tasks.manage]
       x-runtime-status: implemented
-      description: Returns the durable report for a batch to its actor or an explicitly authorized office manager in the same organization.
+      description: Returns the durable report to its actor with subject-specific read grants (lead and segment visibility, or student-segment visibility), or to an explicitly authorized office manager with sales_lead_tasks.manage in the same organization.
       parameters:
         - { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -469,9 +469,9 @@ paths:
       tags: [SalesCRM]
       operationId: salesOfficeSegmentsBulkActionPause
       x-requirement-id: sales.office_segments.bulk_action.pause
-      x-permission: sales_lead_tasks.view
+      x-permission: [sales_leads.view, sales_segments.view, crm_office_segments.view_students, sales_lead_tasks.manage]
       x-runtime-status: implemented
-      description: Sets a durable stop request for the batch. The current record transaction completes atomically and the worker stops before the next record; already committed outcomes remain in the aggregate report.
+      description: Sets a durable stop request for the actor-visible batch or an office-manager-visible batch. The current record transaction completes atomically and the worker stops before the next record; already committed outcomes remain in the aggregate report.
       parameters:
         - { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -484,9 +484,9 @@ paths:
       tags: [SalesCRM]
       operationId: salesOfficeSegmentsBulkActionResume
       x-requirement-id: sales.office_segments.bulk_action.resume
-      x-permission: sales_lead_tasks.view
+      x-permission: [sales_leads.view, sales_segments.view, crm_office_segments.view_students, sales_lead_tasks.manage]
       x-runtime-status: implemented
-      description: Revalidates current grants and resumes the next explicit server chunk of up to 50 records. Previously committed record outcomes are skipped and never repeated.
+      description: Requires subject-specific batch visibility and revalidates the current action and source-data grants before resuming the next explicit server chunk of up to 50 records. Previously committed record outcomes are skipped and never repeated.
       parameters:
         - { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
