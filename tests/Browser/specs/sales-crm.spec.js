@@ -3852,8 +3852,10 @@ test('office student owner assignment reports mixed per-record outcomes without 
   const report = await executionResponse.json()
   expect(report).toMatchObject({ total_count: 2, success_count: 1, conflict_count: 1, status: 'completed', processed_count: 2 })
   expect(report.results.map(result => result.status).sort()).toEqual(['conflict', 'success'])
-  await expect(panel.getByRole('status')).toContainText('sukces: 1')
-  await expect(panel.getByRole('status')).toContainText('konflikty: 1')
+  const reportStatus = panel.locator('section.sales-card[role="status"]')
+  await expect(reportStatus).toHaveCount(1)
+  await expect(reportStatus).toContainText('sukces: 1')
+  await expect(reportStatus).toContainText('konflikty: 1')
 
   const firstCourse = await page.request.get('/api/v1/course-enrollments/' + courseIds[0], { headers })
   const secondCourse = await page.request.get('/api/v1/course-enrollments/' + courseIds[1], { headers })
