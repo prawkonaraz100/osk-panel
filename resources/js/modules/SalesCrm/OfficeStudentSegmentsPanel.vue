@@ -5,7 +5,7 @@ import { api } from '../ResourcesCore/api'
 type SavedSegment = { id: string; subject_type: 'student'; name: string; filters: Record<string, unknown>; owner_membership_id: string; version: number; created_at: string; updated_at: string }
 type StudentRow = { id: string; course_id: string; label: string; category: string; stage: string; started_at: string }
 type StudentPageMeta = { page: number; per_page: number; total: number; last_page: number }
-type BulkPreview = { preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string }>; selection: StudentPageMeta; expires_at: string }
+type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string }>; selection: StudentPageMeta; expires_at: string }
 type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
 const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean }>()
@@ -592,7 +592,7 @@ onMounted(async () => {
       aria-labelledby="student-bulk-preview-title"
     >
       <h3 id="student-bulk-preview-title">
-        Potwierdzenie zmiany etapu
+        Potwierdzenie operacji na kursach
       </h3>
       <p>
         Dokładny zakres: {{ bulkPreview.count }} kursów · strona {{ bulkPreview.selection.page }} z {{ bulkPreview.selection.last_page }}.
