@@ -3762,3 +3762,52 @@ test('team-view readers can apply shared views but cannot manage them without th
   await expect(page.getByRole('button', { name: 'Zastąp nazwę i filtry' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Usuń widok' })).toHaveCount(0)
 })
+
+
+test('office lead owner assignment reports mixed per-record outcomes in the real CRM panel', async ({ page }) => {
+  const owner = await registerOwner(page)
+  const fixture = JSON.parse(execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-bulk-actions'], { cwd: root, env: process.env, encoding: 'utf8' }))
+  await page.context().clearCookies()
+  await loginCrmOwner(page, owner)
+
+  await page.getByRole('button', { name: 'Segmentacja biura', exact: true }).click()
+  const panel = page.getByTestId('crm-private-segments')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Chromium — mieszane wyniki biura/ })).toBeVisible()
+  await expect(panel.getByLabel('Wybierz Ada OfficeBulkFirst')).toBeVisible()
+  await expect(panel.getByLabel('Wybierz Ewa OfficeBulkSecond')).toBeVisible()
+
+  await panel.getByLabel('Wybierz Ada OfficeBulkFirst').check()
+  await panel.getByLabel('Wybierz Ewa OfficeBulkSecond').check()
+  await panel.getByLabel('Operacja').selectOption('assign_owner')
+  const ownerPicker = panel.getByLabel('Nowy właściciel')
+  await expect(ownerPicker.locator('option').nth(1)).toBeAttached()
+  await ownerPicker.selectOption({ index: 1 })
+
+  const preview = responseFor(page, '/api/v1/sales/office-segments/' + fixture.segment_id + '/bulk-actions/preview', 'POST')
+  await panel.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
+  expect((await preview).status()).toBe(200)
+  await expect(panel.getByRole('heading', { name: 'Podgląd: 2 leadów' })).toBeVisible()
+
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'bump-lead-version', fixture.second_lead_id], { cwd: root, env: process.env })
+  await panel.getByRole('checkbox').last().check()
+  const executed = responseFor(page, '/api/v1/sales/office-segments/' + fixture.segment_id + '/bulk-actions', 'POST')
+  await panel.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
+  expect((await executed).status()).toBe(200)
+  await expect(panel.getByRole('status')).toContainText('sukces 1, błędy 0, konflikty 1, odmowy 0')
+  await expect(panel.getByRole('region', { name: 'Trwały raport masowej akcji' })).toContainText('success')
+  await expect(panel.getByRole('region', { name: 'Trwały raport masowej akcji' })).toContainText('conflict')
+
+  const notice = await panel.getByRole('status').innerText()
+  const batchId = notice.match(/Raport: ([0-9a-f-]{36})/)?.[1]
+  expect(batchId).toBeTruthy()
+  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const reportResponse = await page.request.get('/api/v1/sales/office-segments/bulk-action-reports/' + batchId, {
+    headers: { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken },
+  })
+  expect(reportResponse.status()).toBe(200)
+  const report = await reportResponse.json()
+  expect(report).toMatchObject({ total_count: 2, success_count: 1, conflict_count: 1, failure_count: 0, denied_count: 0 })
+  expect(report.results.map(result => result.status).sort()).toEqual(['conflict', 'success'])
+})
