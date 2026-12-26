@@ -439,11 +439,25 @@ onMounted(async () => {
         {{ row.label }} — {{ row.category }} — {{ row.stage }}
       </li>
     </ul>
-    <div v-if="selected && pageMeta.last_page > 1" class="view-scope-actions" aria-label="Stronicowanie segmentu">
-      <button type="button" class="button ghost" :disabled="busy || pageMeta.page <= 1" @click="loadRows(pageMeta.page - 1)">
+    <div
+      v-if="selected && pageMeta.last_page > 1"
+      class="view-scope-actions"
+      aria-label="Stronicowanie segmentu"
+    >
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="busy || pageMeta.page <= 1"
+        @click="loadRows(pageMeta.page - 1)"
+      >
         Poprzednia partia
       </button>
-      <button type="button" class="button ghost" :disabled="busy || pageMeta.page >= pageMeta.last_page" @click="loadRows(pageMeta.page + 1)">
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="busy || pageMeta.page >= pageMeta.last_page"
+        @click="loadRows(pageMeta.page + 1)"
+      >
         Następna partia
       </button>
     </div>
