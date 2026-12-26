@@ -5134,16 +5134,16 @@ function handleError(caught: unknown): void {
                       <article
                         class="weekly-dispatch-lesson"
                         :data-lesson-id="item.source_id"
-                        :draggable="isFormalLesson(item) && item.status === 'planned'"
-                        @dragstart="startLessonDrag($event, item)"
-                        @dragend="finishLessonDrag($event)"
                       >
-                        <!-- The lesson card is the single native drag source; its nested button remains the explicit edit action. -->
+                        <!-- The visible action button is the native drag source; it also remains the explicit editor action. -->
                         <button
                           type="button"
                           class="weekly-dispatch-lesson-open"
                           :aria-label="eventAccessibleLabel(item)"
                           :data-lesson-id="item.source_id"
+                          :draggable="isFormalLesson(item) && item.status === 'planned'"
+                          @dragstart="startLessonDrag($event, item)"
+                          @dragend="finishLessonDrag($event)"
                           @click="openLesson(item)"
                         >
                           <strong>{{ eventMeta(item) }}</strong>
@@ -5332,16 +5332,16 @@ function handleError(caught: unknown): void {
                       <article
                         class="weekly-dispatch-lesson"
                         :data-lesson-id="item.source_id"
-                        :draggable="isFormalLesson(item) && item.status === 'planned'"
-                        @dragstart="startLessonDrag($event, item)"
-                        @dragend="finishLessonDrag($event)"
                       >
-                        <!-- The lesson card is the single native drag source; its nested button remains the explicit edit action. -->
+                        <!-- The visible action button is the native drag source; it also remains the explicit editor action. -->
                         <button
                           type="button"
                           class="weekly-dispatch-lesson-open"
                           :aria-label="eventAccessibleLabel(item)"
                           :data-lesson-id="item.source_id"
+                          :draggable="isFormalLesson(item) && item.status === 'planned'"
+                          @dragstart="startLessonDrag($event, item)"
+                          @dragend="finishLessonDrag($event)"
                           @click="openLesson(item)"
                         >
                           <strong>{{ eventMeta(item) }}</strong>
