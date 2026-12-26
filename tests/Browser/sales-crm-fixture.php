@@ -81,6 +81,7 @@ $officeStudentBulkPermissionDenials = [
 $officeStudentBulkMode = (string) ($argv[2] ?? '');
 $withOfficeStudentBulkActions = $officeStudentBulkMode === 'with-office-student-bulk-actions'
     || array_key_exists($officeStudentBulkMode, $officeStudentBulkPermissionDenials);
+$deniedStudentBulkPermission = $officeStudentBulkPermissionDenials[$officeStudentBulkMode] ?? null;
 if ($withStudentAttention) {
     $argumentOffset = 3;
 }
@@ -155,7 +156,7 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     DB::table('organizations')->where('id', $membership->organization_id)->update(['timezone' => $timezone]);
     $argumentOffset = 3;
 }
-DB::transaction(function () use ($membership, $withStudentAttention, $withTeamViews, $withTeamViewOnly, $withOfficeSegments, $withOfficeBulkActions, $withOfficeStudentBulkActions): void {
+DB::transaction(function () use ($membership, $withStudentAttention, $withTeamViews, $withTeamViewOnly, $withOfficeSegments, $withOfficeBulkActions, $withOfficeStudentBulkActions, $deniedStudentBulkPermission): void {
     $permissions = ['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'crm_notes.view', 'crm_notes.manage', 'crm_attachments.view', 'crm_attachments.manage', 'crm_communication_templates.view', 'crm_communication_templates.manage', 'training_sessions.create', 'courses.create'];
     if ($withStudentAttention) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'];
@@ -191,7 +192,6 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
     foreach ($permissions as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
-    $deniedStudentBulkPermission = $officeStudentBulkPermissionDenials[(string) ($GLOBALS['argv'][2] ?? '')] ?? null;
     if (is_string($deniedStudentBulkPermission)) {
         DB::table('membership_permissions')
             ->where('membership_id', (string) $membership->id)
