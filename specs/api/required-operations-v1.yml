@@ -525,6 +525,8 @@ operations:
     - { id: sales.office_segments.bulk_action.preview, method: POST, path: '/sales/office-segments/{segmentId}/bulk-actions/preview' }
     - { id: sales.office_segments.bulk_action, method: POST, path: '/sales/office-segments/{segmentId}/bulk-actions' }
     - { id: sales.office_segments.bulk_action.report, method: GET, path: '/sales/office-segments/bulk-action-reports/{batchId}' }
+    - { id: sales.office_segments.bulk_action.pause, method: POST, path: '/sales/office-segments/bulk-action-reports/{batchId}/pause' }
+    - { id: sales.office_segments.bulk_action.resume, method: POST, path: '/sales/office-segments/bulk-action-reports/{batchId}/resume' }
     - { id: sales.contacts.list, method: GET, path: '/sales/leads/{leadId}/contacts' }
     - { id: sales.contacts.record, method: POST, path: '/sales/leads/{leadId}/contacts' }
     - { id: sales.leads.list, method: GET, path: /sales/leads }
@@ -562,13 +564,13 @@ operations:
 coverage_status:
   stage3_contract_gate: PASS
   frozen_at: 2026-12-26
-  coverage_change_note: 'Intentional additions: two office bulk-action HTTP capabilities (preview and durable batch report) and the active course-owner membership picker. Each has a canonical operation and requirement row; existing execute remains one operation.'
+  coverage_change_note: 'Intentional additions: four office bulk-action HTTP capabilities (preview, durable batch report, pause and resume) and the active course-owner membership picker. Each has a canonical operation and requirement row; existing execute remains one operation.'
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 337
-  unique_openapi_path_method_operations_required: 323
+  http_requirement_rows: 339
+  unique_openapi_path_method_operations_required: 325
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 313
+  direct_and_shared_http_requirements_with_operationId_mapping: 315
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
