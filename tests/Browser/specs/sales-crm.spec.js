@@ -99,7 +99,7 @@ test('student office segment panel persists private definitions and evaluates sa
 
   const panel = page.getByRole('region', { name: 'Segmenty kursantów biura' })
   await expect(panel).toBeVisible()
-  await panel.getByLabel('Nazwa segmentu').fill('Chromium — pełne kryteria kursantów')
+  await panel.getByLabel('Nazwa segmentu').fill('Chromium — kursanci bez postępu')
   const createFilters = panel.locator('.sales-form-grid').first()
   await createFilters.getByLabel('Zaległość finansowa').selectOption('true')
   await createFilters.getByLabel('Postęp szkolenia').selectOption('true')
@@ -112,7 +112,7 @@ test('student office segment panel persists private definitions and evaluates sa
   const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
   await panel.getByRole('button', { name: 'Zapisz segment' }).click()
   expect((await created).status()).toBe(201)
-  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — pełne kryteria kursantów')
+  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — kursanci bez postępu')
   await expect(panel).toContainText('Chromium — kursanci bez postępu')
 
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
