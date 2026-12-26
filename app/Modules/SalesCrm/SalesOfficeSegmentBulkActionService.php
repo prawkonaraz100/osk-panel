@@ -573,7 +573,9 @@ final class SalesOfficeSegmentBulkActionService
         if ($preview->subject_type === 'student') {
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segments.view_students');
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
-            if ($preview->action === 'assign_student_owner') {
+            if ($preview->action === 'create_follow_up_task') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+            } elseif ($preview->action === 'assign_student_owner') {
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
             } elseif ($preview->action === 'transition_course_stage') {
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.stage.change');
