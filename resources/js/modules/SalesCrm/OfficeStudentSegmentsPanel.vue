@@ -587,9 +587,9 @@ onMounted(async () => {
           <option value="">Wybierz właściciela</option>
           <option
             v-for="owner in owners"
-            :key="instructor.id"
-            :value="instructor.id"
-          >{{ instructor.label }}</option>
+            :key="owner.id"
+            :value="owner.id"
+          >{{ owner.label }}</option>
         </select>
       </label>
       <button
