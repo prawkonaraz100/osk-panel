@@ -1364,7 +1364,6 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :can-stage="can('courses.stage.change') && can('crm_office_segment_actions.execute_students')"
           :can-assign-owner="can('courses.edit') && can('staff.view') && can('crm_office_segment_actions.execute_students')"
         />
-
       </section>
       <section
         v-if="importOpen"
