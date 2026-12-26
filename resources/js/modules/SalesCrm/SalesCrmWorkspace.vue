@@ -1371,7 +1371,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         <OfficeBulkActionsPanel
           v-if="segmentsOpen || (can('crm_office_segments.view_students') && can('students.view') && can('courses.view'))"
           :active="segmentsOpen || (can('crm_office_segments.view_students') && can('students.view') && can('courses.view'))"
-          :can-lead-view="segmentsOpen && can('sales_segments.view')"
+          :can-lead-view="segmentsOpen && can('sales_segments.view') && can('sales_leads.view')"
           :can-lead-assign="can('sales_leads.assign')"
           :can-lead-task="can('sales_lead_tasks.manage')"
           :can-lead-transition="can('sales_leads.transition')"
