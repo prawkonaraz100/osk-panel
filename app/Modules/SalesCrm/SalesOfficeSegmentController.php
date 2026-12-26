@@ -44,6 +44,8 @@ final class SalesOfficeSegmentController
 
     public function store(Request $request): JsonResponse
     {
+        $sessionId = $this->sessionId($request);
+        $this->segments->authorizeSavedStudentSegmentManagement($sessionId);
         $input = Validator::make($request->all(), [
             'subject_type' => ['required', 'in:student'],
             'name' => ['required', 'string', 'min:1', 'max:80'],
@@ -51,7 +53,7 @@ final class SalesOfficeSegmentController
         ])->validate();
 
         $created = $this->segments->createSavedStudentSegment(
-            $this->sessionId($request),
+            $sessionId,
             $input['name'],
             $input['filters'],
             (string) $request->attributes->get('request_id'),
@@ -62,6 +64,8 @@ final class SalesOfficeSegmentController
 
     public function update(Request $request, string $segmentId): JsonResponse
     {
+        $sessionId = $this->sessionId($request);
+        $this->segments->authorizeSavedStudentSegmentManagement($sessionId);
         $input = Validator::make($request->all(), [
             'name' => ['required', 'string', 'min:1', 'max:80'],
             'filters' => ['required', 'array'],
@@ -69,7 +73,7 @@ final class SalesOfficeSegmentController
         $version = $this->expectedVersion($request);
 
         return response()->json($this->segments->updateSavedStudentSegment(
-            $this->sessionId($request),
+            $sessionId,
             $segmentId,
             $version,
             $input['name'],
