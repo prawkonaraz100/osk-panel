@@ -169,8 +169,8 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
         Zastąp nazwę i filtry
       </button>
       <button
-        type="button"
         v-if="!team || canManageTeam"
+        type="button"
         class="button ghost"
         :disabled="selected < 0"
         @click="run('delete')"
