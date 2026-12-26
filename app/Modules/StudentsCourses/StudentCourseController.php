@@ -177,7 +177,7 @@ final class StudentCourseController
         $sessionId = $this->sessionId($request);
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
-        $members = \\Illuminate\\Support\\Facades\\DB::table('organization_memberships as m')
+        $members = \Illuminate\\Support\\Facades\\DB::table('organization_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.organization_id', $membership['organization_id'])
             ->where('m.status', 'active')
