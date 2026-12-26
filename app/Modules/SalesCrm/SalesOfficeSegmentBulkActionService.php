@@ -338,7 +338,7 @@ final class SalesOfficeSegmentBulkActionService
                     'id' => $batchId, 'organization_id' => $membership['organization_id'], 'preview_id' => $preview->id,
                     'actor_membership_id' => $membership['id'], 'subject_type' => $preview->subject_type,
                     'segment_id' => $preview->segment_id, 'action' => $preview->action, 'total_count' => count($ids),
-                    'success_count' => 0, 'failure_count' => 0, 'idempotency_key' => $idempotencyKey,
+                    'success_count' => 0, 'failure_count' => 0, 'status' => 'queued', 'next_offset' => 0, 'idempotency_key' => $idempotencyKey,
                     'request_hash' => $requestHash, 'executed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);
             });
@@ -379,6 +379,7 @@ final class SalesOfficeSegmentBulkActionService
             return ! isset($existingLookup[$recordId]);
         }));
         $chunk = array_slice($pending, 0, 50);
+        DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->whereNull('stop_requested_at')->where('status', '!=', 'completed')->update(['status' => 'running', 'updated_at' => now()]);
 
         foreach ($chunk as $record) {
             DB::transaction(function () use ($sessionId, $membership, $preview, $batchId, $submittedPayload, $requestId, $record): void {
@@ -516,6 +517,90 @@ final class SalesOfficeSegmentBulkActionService
     }
 
     /** @return array<string, mixed> */
+    public function pauseForActor(string $sessionId, string $batchId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.view');
+        DB::transaction(function () use ($membership, $batchId): void {
+            $batch = DB::table('sales_office_bulk_action_batches')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $batchId)
+                ->lockForUpdate()
+                ->first();
+            if ($batch === null) {
+                abort(404);
+            }
+            if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
+                $this->tenant->requireOrganizationPermission($this->tenant->sessionForMembership($membership['id']), $membership['organization_id'], 'sales_lead_tasks.manage');
+            }
+            if ($batch->status !== 'completed') {
+                DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
+                    'status' => 'paused',
+                    'stop_requested_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        return $this->report($membership['organization_id'], $batchId);
+    }
+
+    /** @return array<string, mixed> */
+    public function resumeForActor(string $sessionId, string $batchId, string $requestId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.view');
+        $batch = DB::table('sales_office_bulk_action_batches')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $batchId)
+            ->first();
+        if ($batch === null) {
+            abort(404);
+        }
+        if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+        }
+        if ($batch->status === 'completed') {
+            return $this->report($membership['organization_id'], $batchId);
+        }
+        $preview = DB::table('sales_office_bulk_action_previews')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $batch->preview_id)
+            ->first();
+        if ($preview === null) {
+            abort(409, 'Brak podglądu źródłowego dla wznowienia partii.');
+        }
+        if ($preview->subject_type === 'student') {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segments.view_students');
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
+            if ($preview->action === 'assign_student_owner') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
+            } elseif ($preview->action === 'transition_course_stage') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.stage.change');
+            }
+        } else {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.view');
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_segments.view');
+            $this->requireLeadBulkExecutionGrant($sessionId, $membership['organization_id']);
+            if ($preview->action === 'assign_lead_owner') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.assign');
+            } elseif ($preview->action === 'transition_lead_status') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.transition');
+            } elseif ($preview->action === 'create_follow_up_task') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+            }
+        }
+        $payload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
+        DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
+            'status' => 'queued',
+            'stop_requested_at' => null,
+            'updated_at' => now(),
+        ]);
+
+        return $this->processBatch($sessionId, $membership, $preview, $batchId, $payload, $requestId);
+    }
+
+    /** @return array<string, mixed> */
     public function reportForActor(string $sessionId, string $batchId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -544,6 +629,10 @@ final class SalesOfficeSegmentBulkActionService
             'batch_id' => (string) $batch->id, 'subject_type' => (string) $batch->subject_type,
             'segment_id' => (string) $batch->segment_id, 'action' => (string) $batch->action,
             'total_count' => (int) $batch->total_count, 'success_count' => (int) $batch->success_count,
+            'status' => (string) $batch->status, 'processed_count' => (int) $batch->next_offset,
+            'remaining_count' => max(0, (int) $batch->total_count - (int) $batch->next_offset),
+            'can_resume' => (string) $batch->status === 'paused' && (int) $batch->next_offset < (int) $batch->total_count,
+            'stop_requested' => $batch->stop_requested_at !== null,
             'failure_count' => (int) $batch->failure_count,
             'conflict_count' => (int) ($batch->conflict_count ?? 0),
             'denied_count' => (int) ($batch->denied_count ?? 0),
