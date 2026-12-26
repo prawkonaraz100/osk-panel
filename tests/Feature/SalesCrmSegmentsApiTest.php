@@ -186,7 +186,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
     public function test_office_bulk_preview_selects_an_explicit_page_without_truncating_the_segment(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
-        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'sales_segment_actions.execute'] as $permission) {
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $service = app(SalesLeadService::class);
