@@ -30,7 +30,7 @@ final class SalesOfficeSegmentBulkActionService
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    public function preview(string $sessionId, string $segmentId, string $action, array $payload, string $requestId, int $selectionPage = 1, int $selectionPerPage = 50): array
+    public function preview(string $sessionId, string $segmentId, string $action, array $payload, string $requestId, int $selectionPage = 1, int $selectionPerPage = 50, ?array $selectionIds = null): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
@@ -57,9 +57,33 @@ final class SalesOfficeSegmentBulkActionService
         if ($subjectType === 'lead') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segments.view');
-            $page = $this->leadSegments->leads($sessionId, $segmentId, $selectionPage, $selectionPerPage);
-            $members = $page['data'];
-            $selectionMeta = $page['meta'];
+            if ($selectionIds !== null) {
+                $requestedIds = array_values(array_unique(array_map('strval', $selectionIds)));
+                if ($requestedIds === [] || count($requestedIds) > 50 || count($requestedIds) !== count($selectionIds)) {
+                    throw ValidationException::withMessages(['selection_ids' => ['Wybór musi zawierać od 1 do 50 unikalnych leadów.']]);
+                }
+                $firstPage = $this->leadSegments->leads($sessionId, $segmentId, 1, 50);
+                $requested = array_fill_keys($requestedIds, true);
+                $found = [];
+                for ($pageNumber = 1; $pageNumber <= (int) $firstPage['meta']['last_page']; $pageNumber++) {
+                    $candidatePage = $pageNumber === 1 ? $firstPage : $this->leadSegments->leads($sessionId, $segmentId, $pageNumber, 50);
+                    foreach ($candidatePage['data'] as $candidate) {
+                        $candidateId = (string) ($candidate['id'] ?? '');
+                        if (isset($requested[$candidateId])) {
+                            $found[$candidateId] = $candidate;
+                        }
+                    }
+                }
+                if (count($found) !== count($requestedIds)) {
+                    throw ValidationException::withMessages(['selection_ids' => ['Co najmniej jeden wskazany lead nie należy już do bieżącego segmentu. Odśwież wybór.']]);
+                }
+                $members = array_map(static fn (string $id): array => $found[$id], $requestedIds);
+                $selectionMeta = ['page' => 1, 'per_page' => count($members), 'total' => count($members), 'last_page' => 1];
+            } else {
+                $page = $this->leadSegments->leads($sessionId, $segmentId, $selectionPage, $selectionPerPage);
+                $members = $page['data'];
+                $selectionMeta = $page['meta'];
+            }
             $context = array_map([self::class, 'leadPreviewRecord'], $members);
         } else {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
