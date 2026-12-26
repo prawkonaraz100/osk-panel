@@ -242,4 +242,66 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('permission_code', 'crm_saved_views.manage_team')
             ->where('granted', true)->count());
     }
+
+    public function test_student_office_segment_definitions_are_persisted_versioned_private_and_audited(): void
+    {
+        $owner = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($owner['membership_id'], 'crm_office_segments.view_students', ['organization']);
+        FoundationSchema::grant($owner['membership_id'], 'crm_office_segments.manage_students', ['organization']);
+        $session = ['auth_session_id' => $owner['session_id']];
+
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments/saved?subject_type=student')->assertOk()->assertJsonPath('data', []);
+        $created = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student',
+            'name' => 'Kursanci bez postępu',
+            'filters' => ['no_progress' => true],
+        ])->assertCreated()->assertJsonPath('subject_type', 'student')->assertJsonPath('version', 1)->json();
+
+        $listed = $this->withSession($session)->getJson('/api/v1/sales/office-segments/saved?subject_type=student')
+            ->assertOk()->assertJsonPath('data.0.id', $created['id'])->assertJsonPath('data.0.filters.no_progress', true)->json();
+        $this->assertSame(1, $listed['revision']);
+        $stored = DB::table('organization_settings')->where('organization_id', $owner['organization_id'])->value('preferences');
+        $this->assertSame($created['id'], json_decode((string) $stored, true, 512, JSON_THROW_ON_ERROR)['office_segments']['student'][$created['id']]['id']);
+
+        $updated = $this->withSession($session)->patchJson('/api/v1/sales/office-segments/'.$created['id'], [
+            'name' => 'Kursanci bez jazd',
+            'filters' => ['no_progress' => true, 'next_due_before' => '2027-01-31T23:59:59Z'],
+        ], ['If-Match' => '"v1"'])->assertOk()->assertJsonPath('version', 2)->json();
+
+        $this->withSession($session)->patchJson('/api/v1/sales/office-segments/'.$created['id'], [
+            'name' => 'Nieaktualna wersja',
+            'filters' => ['no_progress' => false],
+        ], ['If-Match' => '"v1"'])->assertStatus(409);
+
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$created['id'].'/archive', [], [
+            'If-Match' => '"v2"',
+        ])->assertOk()->assertJsonPath('version', 3);
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments/saved?subject_type=student')
+            ->assertOk()->assertJsonPath('data', []);
+
+        $other = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($other['membership_id'], 'crm_office_segments.view_students', ['organization']);
+        FoundationSchema::grant($other['membership_id'], 'crm_office_segments.manage_students', ['organization']);
+        $this->withSession(['auth_session_id' => $other['session_id']])
+            ->getJson('/api/v1/sales/office-segments/saved?subject_type=student')->assertOk()->assertJsonPath('data', []);
+        $this->withSession(['auth_session_id' => $other['session_id']])
+            ->patchJson('/api/v1/sales/office-segments/'.$created['id'], [
+                'name' => 'Nie moje', 'filters' => [],
+            ], ['If-Match' => '"v3"'])->assertNotFound();
+
+        $this->assertGreaterThanOrEqual(3, DB::table('audit_logs')->where('organization_id', $owner['organization_id'])
+            ->where('action', 'organization.settings.updated')->count());
+        $this->assertSame(2, $updated['version']);
+    }
+
+    public function test_student_office_segment_management_is_default_deny(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $session = ['auth_session_id' => $actor['session_id']];
+
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments/saved?subject_type=student')->assertForbidden();
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Bez grantu', 'filters' => [],
+        ])->assertForbidden();
+    }
 }
