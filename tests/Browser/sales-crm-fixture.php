@@ -82,7 +82,7 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     DB::table('organizations')->where('id', $membership->organization_id)->update(['timezone' => $timezone]);
     $argumentOffset = 3;
 }
-DB::transaction(function () use ($membership, $withStudentAttention, $withTeamViews): void {
+DB::transaction(function () use ($membership, $withStudentAttention, $withTeamViews, $withOfficeSegments): void {
     DB::table('organization_feature_access')->updateOrInsert(
         ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
         ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
