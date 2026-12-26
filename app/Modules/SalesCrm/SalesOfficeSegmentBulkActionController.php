@@ -33,7 +33,11 @@ final class SalesOfficeSegmentBulkActionController
         $subject = $input['subject_type'];
         unset($input['subject_type']);
 
-        return response()->json($this->actions->preview($this->sessionId($request), $segmentId, $input['action'], ['subject_type' => $subject, ...$input], (string) $request->attributes->get('request_id'), (int) ($input['selection_page'] ?? 1), (int) ($input['selection_per_page'] ?? 50), is_array($input['selection_ids'] ?? null) ? $input['selection_ids'] : null))
+        $selectionIds = isset($input['selection_ids']) && is_array($input['selection_ids'])
+            ? array_values(array_map(static fn (mixed $id): string => (string) $id, $input['selection_ids']))
+            : null;
+
+        return response()->json($this->actions->preview($this->sessionId($request), $segmentId, $input['action'], ['subject_type' => $subject, ...$input], (string) $request->attributes->get('request_id'), (int) ($input['selection_page'] ?? 1), (int) ($input['selection_per_page'] ?? 50), $selectionIds))
             ->header('Cache-Control', 'private, no-store');
     }
 
