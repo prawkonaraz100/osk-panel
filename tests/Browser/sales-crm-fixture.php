@@ -65,6 +65,7 @@ $membership = DB::table('organization_memberships as m')
 $argumentOffset = 2;
 $withStudentAttention = ($argv[2] ?? '') === 'with-student-attention';
 $withTeamViews = ($argv[2] ?? '') === 'with-team-views';
+$withTeamViewOnly = ($argv[2] ?? '') === 'with-team-view-only';
 $withOfficeSegments = ($argv[2] ?? '') === 'with-office-segments';
 if ($withStudentAttention) {
     $argumentOffset = 3;
@@ -82,7 +83,7 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     DB::table('organizations')->where('id', $membership->organization_id)->update(['timezone' => $timezone]);
     $argumentOffset = 3;
 }
-DB::transaction(function () use ($membership, $withStudentAttention, $withTeamViews, $withOfficeSegments): void {
+DB::transaction(function () use ($membership, $withStudentAttention, $withTeamViews, $withTeamViewOnly, $withOfficeSegments): void {
     DB::table('organization_feature_access')->updateOrInsert(
         ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
         ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
@@ -93,6 +94,8 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
     }
     if ($withTeamViews) {
         $permissions = [...$permissions, 'crm_saved_views.view_team', 'crm_saved_views.manage_team'];
+    } elseif ($withTeamViewOnly) {
+        $permissions = [...$permissions, 'crm_saved_views.view_team'];
     }
     if ($withOfficeSegments) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'student_finance.view', 'students.progress.view', 'calendar.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'];
