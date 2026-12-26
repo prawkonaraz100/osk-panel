@@ -6,7 +6,7 @@ type SavedSegment = { id: string; subject_type: 'student'; name: string; filters
 type StudentRow = { id: string; course_id: string; label: string; category: string; stage: string; started_at: string }
 type StudentPageMeta = { page: number; per_page: number; total: number; last_page: number }
 type InstructorOption = { id: string; label: string }
-type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string }>; selection: StudentPageMeta; expires_at: string }
+type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string; lead_instructor_id?: string }>; selection: StudentPageMeta; expires_at: string }
 type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
 const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean }>()
@@ -619,7 +619,12 @@ onMounted(async () => {
           v-for="record in bulkPreview.records"
           :key="record.course_id"
         >
-          {{ record.label }} — {{ record.stage }} → {{ bulkTargetStage }}
+          <template v-if="bulkPreview.action === 'assign_student_owner'">
+            {{ record.label }} — {{ instructors.find(item => item.id === record.lead_instructor_id)?.label ?? 'Nieznany instruktor' }} → {{ instructors.find(item => item.id === bulkInstructorId)?.label ?? bulkInstructorId }}
+          </template>
+          <template v-else>
+            {{ record.label }} — {{ record.stage }} → {{ bulkTargetStage }}
+          </template>
         </li>
       </ul>
       <button
