@@ -44,6 +44,7 @@ changed_scope:
       - student_owner_membership_is_independent_from_lead_instructor_and_requires_active_same_tenant_membership
       - course_owner_members_picker_requires_courses_edit_and_staff_view_and_returns_active_memberships_only
       - staff_view_is_default_deny_for_student_owner_preview_execution_and_resume
+      - chromium_student_owner_assignment_controls_are_absent_after_segment_selection_when_any_required_grant_is_missing
       - student_owner_assignment_uses_independent_course_enrollment_owner_membership_with_tenant_fk_active_membership_validation_and_version_precondition
       - office_bulk_action_replay_returns_the_existing_durable_batch_report_for_a_consumed_preview
       - office_bulk_action_all_segment_mode_enumerates_all_server_pages_of_50_and_returns_one_aggregate_report
@@ -84,5 +85,6 @@ changed_scope:
       - chromium_student_office_segment_persists_and_evaluates_active_lifecycle_and_training_stage_filters_against_authorized_course_fixture
       - chromium_team_saved_views_are_separate_from_personal_views_and_reader_grants_are_enforced
       - chromium_student_owner_assignment_reports_mixed_per_record_outcomes_without_changing_instructors
+      - chromium_student_owner_assignment_section_hidden_without_courses_edit_staff_view_or_execute_students
       - chromium_shared_office_workspace_renders_lead_and_student_segment_panels_together
       - chromium_office_lead_panel_executes_whole_segment_follow_up_task_with_exact_preview_and_single_durable_report
