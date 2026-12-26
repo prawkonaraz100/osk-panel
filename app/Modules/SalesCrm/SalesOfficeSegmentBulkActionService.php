@@ -46,6 +46,7 @@ final class SalesOfficeSegmentBulkActionService
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.transition');
         } elseif ($action === 'assign_student_owner') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.edit');
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
         } elseif ($action === 'transition_course_stage') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
         }
@@ -314,6 +315,7 @@ final class SalesOfficeSegmentBulkActionService
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.assign');
             } elseif ($preview->action === 'assign_student_owner') {
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'staff.view');
             } elseif ($preview->action === 'transition_lead_status') {
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.transition');
             } elseif ($preview->action === 'transition_course_stage') {
@@ -542,6 +544,7 @@ final class SalesOfficeSegmentBulkActionService
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
             } elseif ($preview->action === 'assign_student_owner') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.edit');
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
             } elseif ($preview->action === 'transition_course_stage') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
             }
