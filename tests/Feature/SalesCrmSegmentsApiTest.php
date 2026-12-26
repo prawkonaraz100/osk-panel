@@ -844,7 +844,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         for ($index = 0; $index < 2; $index++) {
             $student = app(StudentService::class)->create($actor['session_id'], [
                 'first_name' => 'Kursant', 'last_name' => 'Konflikt '.$index,
-                'pesel' => $index === 0 ? '02070803628' : '03270803629',
+                'birth_date' => '1990-01-01', 'no_pesel' => true,
             ], (string) Str::uuid7());
             $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
                 'training_type' => 'basic', 'driving_category_code' => 'B',
