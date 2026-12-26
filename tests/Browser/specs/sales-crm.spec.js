@@ -3761,6 +3761,39 @@ test('team-view readers can apply shared views but cannot manage them without th
 })
 
 
+test('student owner assignment section is absent in Chromium when any required grant is missing', async ({ page }) => {
+  const cases = [
+    { mode: 'with-office-student-bulk-actions-without-courses-edit', permission: 'courses.edit' },
+    { mode: 'with-office-student-bulk-actions-without-staff-view', permission: 'staff.view' },
+    { mode: 'with-office-student-bulk-actions-without-execute-students', permission: 'crm_office_segment_actions.execute_students' },
+  ]
+
+  for (const scenario of cases) {
+    const owner = await registerOwner(page)
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, scenario.mode], { cwd: root, env: process.env })
+    await page.context().clearCookies()
+    await loginCrmOwner(page, owner)
+
+    const permissions = (await page.locator('meta[name="sales-permissions"]').getAttribute('content') ?? '').split(',')
+    expect(permissions).not.toContain(scenario.permission)
+    for (const required of ['courses.edit', 'staff.view', 'crm_office_segment_actions.execute_students']) {
+      if (required !== scenario.permission) expect(permissions).toContain(required)
+    }
+
+    await page.getByRole('button', { name: 'Segmentacja biura', exact: true }).click()
+    const officeWorkspace = page.getByRole('region', { name: 'Warsztat segmentacji biura' })
+    const panel = officeWorkspace.getByRole('region', { name: 'Segmenty kursantów biura' })
+    await expect(panel).toBeVisible()
+    await panel.getByLabel('Nazwa segmentu').fill('Chromium — brak grantu ' + scenario.permission)
+    const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
+    await panel.getByRole('button', { name: 'Zapisz segment' }).click()
+    expect((await created).status()).toBe(201)
+    await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — brak grantu ' + scenario.permission)
+    await expect(panel.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
+    await expect(panel.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
+  }
+})
+
 test('office student owner assignment reports mixed per-record outcomes without changing instructors in Chromium', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-student-bulk-actions'], { cwd: root, env: process.env })
