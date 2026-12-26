@@ -9638,6 +9638,9 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
     const loaded = responseFor(timezonePage, '/api/v1/calendar/events')
     await timezonePage.goto('/kalendarz')
     expect((await loaded).status()).toBe(200)
+    // The calendar context, not the browser locale, is the source of truth for
+    // civil-time rendering after the organization timezone mutation.
+    expect((await getJson(timezonePage, '/api/v1/calendar/context')).timezone).toBe('Europe/Warsaw')
     await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
     const board = timezonePage.getByTestId('calendar-weekly-dispatch')
     const queueCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + unassigned.id + '"]')
