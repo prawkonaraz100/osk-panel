@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @php
-        $learnerBookingAccess = app(\\App\\Modules\\CalendarTraining\\LearnerBookingFeatureAccess::class);
+        $learnerBookingAccess = app(\App\Modules\CalendarTraining\LearnerBookingFeatureAccess::class);
         $learnerBookingSessionId = session()->get('auth_session_id');
         $learnerBookingSessionId = is_string($learnerBookingSessionId) ? $learnerBookingSessionId : null;
         $learnerBookingHasSession = $learnerBookingAccess->hasAuthenticatedSession(
@@ -37,13 +37,13 @@
         $coursePermissions = [];
         $ownerCockpitVisible = false;
         if ($learnerBookingHasSession && $learnerBookingSessionId !== null) {
-            $authorizer = app(\\App\\Modules\\IdentityTenant\\TenantAuthorizer::class);
+            $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
             try {
                 $membership = $authorizer->activeMembershipForSession($learnerBookingSessionId);
                 if (request()->is('/', 'raporty-finansowe', 'raporty/wlasciciela', 'sprzedaz', 'zapytania', 'kursanci', 'kursanci/*')) {
                     $officeContext = $authorizer::officeContext($membership);
                 }
-                $salesCrmEnabled = \\Illuminate\\Support\\Facades\\DB::table('organization_feature_access')
+                $salesCrmEnabled = \Illuminate\Support\Facades\DB::table('organization_feature_access')
                     ->where('organization_id', $membership['organization_id'])
                     ->where('feature_code', 'sales_crm')
                     ->where('enabled', true)
@@ -74,7 +74,7 @@
                 }
                 $ownerCockpitVisible = (in_array('sales_leads.view', $salesPermissions, true) && in_array('sales_lead_tasks.view', $salesPermissions, true))
                     || (in_array('student_finance.view', $financePermissions, true) && in_array('organization_expenses.view', $financePermissions, true));
-            } catch (\\Illuminate\\Auth\\Access\\AuthorizationException | \\Illuminate\\Auth\\AuthenticationException) {
+            } catch (\Illuminate\Auth\Access\AuthorizationException | \Illuminate\Auth\AuthenticationException) {
                 $salesPermissions = [];
                 $financePermissions = [];
                 $coursePermissions = [];
