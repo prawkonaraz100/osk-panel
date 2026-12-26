@@ -251,7 +251,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         }
         $session = ['auth_session_id' => $actor['session_id']];
         $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
-            'name' => 'Pełny segment 251', 'criteria' => ['source_code' => 'all-segment-51'],
+            'name' => 'Pełny segment 251', 'criteria' => ['source_code' => 'all-segment-251'],
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
 
         $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
