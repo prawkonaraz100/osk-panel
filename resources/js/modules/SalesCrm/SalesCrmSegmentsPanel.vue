@@ -375,7 +375,10 @@ async function executeAction() {
           body: JSON.stringify({ preview_token: preview.value.preview_token, confirm_count: preview.value.count, ...officePayload }),
         },
       )).data
-      notice.value = 'Zakończono operację dla ' + officeReport.value.total_count + ' leadów: sukces ' + officeReport.value.success_count + ', błędy ' + officeReport.value.failure_count + ', konflikty ' + officeReport.value.conflict_count + ', odmowy ' + officeReport.value.denied_count + '. Raport: ' + officeReport.value.batch_id
+      notice.value = (officeReport.value.status === 'completed'
+        ? 'Zakończono cały segment: '
+        : 'Zapisano raport partii; wykonano ' + officeReport.value.processed_count + ', pozostało ' + officeReport.value.remaining_count + '. Wznów, aby kontynuować. ') +
+        officeReport.value.total_count + ' leadów: sukces ' + officeReport.value.success_count + ', błędy ' + officeReport.value.failure_count + ', konflikty ' + officeReport.value.conflict_count + ', odmowy ' + officeReport.value.denied_count + '. Raport: ' + officeReport.value.batch_id
     } else {
       const result = (await api<{ batch_id: string; action: Action; count: number; atomic: boolean }>(
         '/api/v1/sales/segments/' + segment.id + '/bulk-actions/execute',
