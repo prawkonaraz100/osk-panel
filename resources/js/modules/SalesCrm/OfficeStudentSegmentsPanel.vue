@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '../ResourcesCore/api'
 
 type SavedSegment = { id: string; subject_type: 'student'; name: string; filters: Record<string, unknown>; owner_membership_id: string; version: number; created_at: string; updated_at: string }
@@ -9,7 +9,7 @@ type OwnerOption = { id: string; label: string }
 type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string; lead_instructor_id?: string; owner_membership_id?: string | null }>; selection: StudentPageMeta; expires_at: string }
 type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; status: 'queued' | 'running' | 'paused' | 'completed'; processed_count: number; remaining_count: number; can_resume: boolean; stop_requested: boolean; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
-const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean }>()
+const props = defineProps<{ active: boolean; canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean }>()
 const saved = ref<SavedSegment[]>([])
 const selectedId = ref('')
 const rows = ref<StudentRow[]>([])
@@ -37,6 +37,8 @@ const bulkTargetStage = ref('theory')
 const bulkSelectionMode = ref<'current_page' | 'all_segment'>('current_page')
 const bulkOwnerMembershipId = ref('')
 const owners = ref<OwnerOption[]>([])
+const ownersLoading = ref(false)
+let ownersRequestSequence = 0
 const bulkReason = ref('')
 const bulkPreview = ref<BulkPreview | null>(null)
 const bulkReport = ref<BulkReport | null>(null)
@@ -65,9 +67,28 @@ function buildFilters(
 const filters = computed(() => buildFilters(overdue.value, noProgress.value, status.value, stage.value, courseId.value, category.value, nextDueBefore.value))
 
 async function loadOwners() {
-  if (!props.canAssignOwner) return
-  owners.value = (await api<{ data: OwnerOption[] }>('/api/v1/course-owner-members')).data.data
-  if (!owners.value.some(item => item.id === bulkOwnerMembershipId.value)) bulkOwnerMembershipId.value = ''
+  const request = ++ownersRequestSequence
+  if (!props.active || !props.canAssignOwner) {
+    owners.value = []
+    ownersLoading.value = false
+    return
+  }
+
+  ownersLoading.value = true
+  bulkError.value = ''
+  try {
+    const result = await api<{ data: OwnerOption[] }>('/api/v1/course-owner-members')
+    if (request !== ownersRequestSequence) return
+    owners.value = result.data.data
+    if (!owners.value.some(item => item.id === bulkOwnerMembershipId.value)) bulkOwnerMembershipId.value = ''
+  } catch (caught) {
+    if (request === ownersRequestSequence) {
+      owners.value = []
+      bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się pobrać aktywnych właścicieli kursantów.'
+    }
+  } finally {
+    if (request === ownersRequestSequence) ownersLoading.value = false
+  }
 }
 async function loadSaved() {
   const result = (await api<{ data: SavedSegment[] }>('/api/v1/sales/office-segments/saved?subject_type=student')).data
@@ -145,7 +166,6 @@ async function updateSegment() {
       }),
     })
     notice.value = 'Zapisano zmiany segmentu.'
-    await loadOwners()
     await loadSaved()
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się zmienić segmentu.'
@@ -297,10 +317,23 @@ async function executeCourseStageBatch() {
   }
 }
 
+watch(() => props.active, active => {
+  if (active) {
+    void loadOwners()
+  } else {
+    // Invalidate any in-flight request so a late response from the previous
+    // office context cannot repopulate the picker after the panel is closed.
+    ownersRequestSequence++
+    owners.value = []
+    ownersLoading.value = false
+    bulkOwnerMembershipId.value = ''
+  }
+})
+
 onMounted(async () => {
   if (!props.canView) return
   try {
-    await Promise.all([loadSaved(), loadOwners()])
+    await loadSaved()
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się pobrać segmentów kursantów.'
   }
@@ -633,9 +666,11 @@ onMounted(async () => {
       </label>
       <label>
         Właściciel kursanta (aktywny członek OSK)
+        <span v-if="ownersLoading" role="status">Odświeżanie aktywnych członków OSK…</span>
         <select
           v-model="bulkOwnerMembershipId"
-          :disabled="bulkBusy"
+          :disabled="bulkBusy || ownersLoading"
+          :aria-busy="ownersLoading"
         >
           <option value="">Wybierz właściciela</option>
           <option
