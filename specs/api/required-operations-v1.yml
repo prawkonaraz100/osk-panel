@@ -134,6 +134,7 @@ operations:
       requirement: plaintext_password_never_persisted_and_old_password_never_recoverable
 
   courses:
+    - { id: courses.owner_members.list, method: GET, path: /course-owner-members }
     - { id: course_enrollments.list_for_student, method: GET, path: '/students/{studentId}/course-enrollments' }
     - { id: course_enrollments.create, method: POST, path: '/students/{studentId}/course-enrollments' }
     - { id: course_enrollments.get, method: GET, path: '/course-enrollments/{courseEnrollmentId}' }
