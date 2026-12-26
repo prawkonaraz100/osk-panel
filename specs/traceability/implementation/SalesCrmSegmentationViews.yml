@@ -49,6 +49,7 @@ changed_scope:
       - office_bulk_action_checkpoint_next_offset_survives_process_interruption_and_resumes_remaining_records
       - office_bulk_action_pause_and_resume_revalidate_current_grants_and_skip_committed_records
       - office_bulk_action_parallel_same_key_execution_serializes_on_organization_and_batch_rows_and_creates_one_effect_per_record
+      - office_bulk_action_interrupted_running_checkpoint_is_recovered_without_repeating_committed_effects
       - office_bulk_action_execution_serializes_on_organization_and_commits_preview_domain_effects_per_record_audit_and_report_atomically
       - office_bulk_action_preview_batch_and_result_tables_are_registered_in_stage5_expand_plan_with_manual_review_and_no_automatic_down
       - office_bulk_action_results_write_per_record_success_failure_conflict_or_denial_audit_events
@@ -62,7 +63,6 @@ changed_scope:
       - uncertain_lead_bulk_execution_preserves_the_original_idempotency_key_for_safe_result_replay
       - shared_office_workspace_groups_lead_and_student_segment_panels_without_combining_their_authorization_scopes
     remaining_runtime:
-      - dedicated_parallel_worker_and_forced_process_interruption_integration_tests_for_office_bulk_batches
       - shared_office_panel_for_all_lead_and_student_bulk_actions_with_exact_preview_and_explicit_confirmation
       - complete_combined_office_panel_for_leads_and_students
       - full_chromium_e2e_for_student_segments_and_mixed_bulk_action_outcomes
