@@ -222,7 +222,7 @@ final class SalesOfficeSegmentBulkActionService
      */
     public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $idempotencyKey, string $requestId): array
     {
-        return DB::transaction(function () use ($sessionId, $segmentId, $token, $confirmCount, $payload, $idempotencyKey, $requestId): array {
+        $prepared = DB::transaction(function () use ($sessionId, $segmentId, $token, $confirmCount, $payload, $idempotencyKey, $requestId): array {
 
             $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
             $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -290,7 +290,9 @@ final class SalesOfficeSegmentBulkActionService
                     abort(409, 'Klucz idempotencji został już użyty dla innego wykonawcy, zakresu lub payloadu.');
                 }
 
-                return $this->report($membership['organization_id'], (string) $existingByKey->id);
+                $originalPreview = DB::table('sales_office_bulk_action_previews')->where('id', $existingByKey->preview_id)->firstOrFail();
+
+                return ['batch_id' => (string) $existingByKey->id, 'membership' => $membership, 'preview' => $originalPreview, 'submitted_payload' => $submittedPayload];
             }
             if ($confirmCount !== count($ids)) {
                 abort(422, 'Potwierdzona liczba nie odpowiada podglądowi.');
@@ -302,7 +304,7 @@ final class SalesOfficeSegmentBulkActionService
                     ->where('actor_membership_id', $membership['id'])
                     ->first();
                 if ($existingBatch !== null) {
-                    return $this->report($membership['organization_id'], (string) $existingBatch->id);
+                    return ['batch_id' => (string) $existingBatch->id, 'membership' => $membership, 'preview' => $preview, 'submitted_payload' => $submittedPayload];
                 }
                 abort(409, 'Podgląd został wykorzystany bez dostępnego raportu.');
             }
@@ -340,93 +342,168 @@ final class SalesOfficeSegmentBulkActionService
                     'request_hash' => $requestHash, 'executed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);
             });
-            $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
-            /** @var list<array<string, mixed>> $context */
-            $results = [];
-            foreach (array_chunk($context, 50) as $recordChunk) {
-                foreach ($recordChunk as $record) {
-                    try {
-                        if ($preview->action === 'create_follow_up_task') {
-                            $taskInput = [
-                                'title' => (string) $submittedPayload['title'],
-                                'due_at' => (string) $submittedPayload['due_at'],
-                                'priority' => (int) $submittedPayload['priority'],
-                                'assigned_membership_id' => is_string($submittedPayload['assigned_membership_id'] ?? null) ? $submittedPayload['assigned_membership_id'] : null,
-                            ];
-                            $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
-                            $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
-                            $effect = ['task_id' => $task['id']];
-                        } elseif ($preview->action === 'assign_lead_owner') {
-                            $lead = $this->leads->assign($sessionId, (string) $record['id'], (string) $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
-                            $effect = ['assigned_membership_id' => $lead['assigned_membership_id'] ?? $submittedPayload['assigned_membership_id']];
-                        } elseif ($preview->action === 'transition_lead_status') {
-                            $lead = $this->leads->transition($sessionId, (string) $record['id'], (string) $submittedPayload['target_status'], is_string($submittedPayload['reason_code'] ?? null) ? $submittedPayload['reason_code'] : null, $requestId, '"v'.(int) $record['version'].'"');
-                            $effect = ['status' => $lead['status'] ?? $submittedPayload['target_status']];
-                        } elseif ($preview->action === 'transition_course_stage') {
-                            $course = $this->courses->changeStage($sessionId, (string) $record['course_id'], (string) $submittedPayload['target_stage'], is_string($submittedPayload['reason'] ?? null) ? $submittedPayload['reason'] : null, $requestId, '"v'.(int) $record['version'].'"');
-                            $effect = ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
-                        } else {
-                            $course = $this->courses->update($sessionId, (string) $record['course_id'], ['owner_membership_id' => (string) $submittedPayload['assigned_membership_id']], $requestId, '"v'.(int) $record['version'].'"');
-                            $effect = ['course_id' => $record['course_id'], 'owner_membership_id' => $course['owner_membership_id'] ?? $submittedPayload['assigned_membership_id']];
-                        }
-                        $resultRecordId = (string) (in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id']);
-                        $results[] = ['record_id' => $resultRecordId, 'status' => 'success', 'reason' => null, 'effect' => $effect];
-                    } catch (Throwable $error) {
-                        $status = 'failed';
-                        if ($error instanceof AuthorizationException) {
-                            $status = 'denied';
-                        } elseif (($error instanceof ResourceDomainException && $error->httpStatus === 409)
-                            || ($error instanceof HttpExceptionInterface && $error->getStatusCode() === 409)) {
-                            $status = 'conflict';
-                        }
-                        $resultRecordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id'];
-                        $results[] = ['record_id' => $resultRecordId, 'status' => $status, 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
+            return ['batch_id' => $batchId, 'membership' => $membership, 'preview' => $preview, 'submitted_payload' => $submittedPayload];
+        });
+
+        return $this->processBatch(
+            $sessionId,
+            $prepared['membership'],
+            $prepared['preview'],
+            $prepared['batch_id'],
+            $prepared['submitted_payload'],
+            $requestId,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $membership
+     * @param  array<string, mixed>  $submittedPayload
+     * @return array<string, mixed>
+     */
+    private function processBatch(string $sessionId, array $membership, object $preview, string $batchId, array $submittedPayload, string $requestId): array
+    {
+        /** @var list<array<string, mixed>> $context */
+        $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
+        $existingIds = DB::table('sales_office_bulk_action_results')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('batch_id', $batchId)
+            ->pluck('record_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
+        $existingLookup = array_fill_keys($existingIds, true);
+        $pending = array_values(array_filter($context, static function (array $record) use ($preview, $existingLookup): bool {
+            $recordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true)
+                ? (string) $record['course_id']
+                : (string) $record['id'];
+
+            return ! isset($existingLookup[$recordId]);
+        }));
+        $chunk = array_slice($pending, 0, 50);
+
+        foreach ($chunk as $record) {
+            DB::transaction(function () use ($sessionId, $membership, $preview, $batchId, $submittedPayload, $requestId, $record): void {
+                $batch = DB::table('sales_office_bulk_action_batches')
+                    ->where('organization_id', $membership['organization_id'])
+                    ->where('id', $batchId)
+                    ->lockForUpdate()
+                    ->first();
+                if ($batch === null) {
+                    abort(404);
+                }
+                if ($batch->stop_requested_at !== null) {
+                    DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update(['status' => 'paused', 'updated_at' => now()]);
+                    return;
+                }
+                $resultRecordId = (string) (in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id']);
+                if (DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('record_id', $resultRecordId)->exists()) {
+                    return;
+                }
+
+                try {
+                    if ($preview->action === 'create_follow_up_task') {
+                        $taskInput = [
+                            'title' => (string) $submittedPayload['title'],
+                            'due_at' => (string) $submittedPayload['due_at'],
+                            'priority' => (int) $submittedPayload['priority'],
+                            'assigned_membership_id' => is_string($submittedPayload['assigned_membership_id'] ?? null) ? $submittedPayload['assigned_membership_id'] : null,
+                        ];
+                        $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
+                        $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
+                        $effect = ['task_id' => $task['id']];
+                    } elseif ($preview->action === 'assign_lead_owner') {
+                        $lead = $this->leads->assign($sessionId, (string) $record['id'], (string) $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
+                        $effect = ['assigned_membership_id' => $lead['assigned_membership_id'] ?? $submittedPayload['assigned_membership_id']];
+                    } elseif ($preview->action === 'transition_lead_status') {
+                        $lead = $this->leads->transition($sessionId, (string) $record['id'], (string) $submittedPayload['target_status'], is_string($submittedPayload['reason_code'] ?? null) ? $submittedPayload['reason_code'] : null, $requestId, '"v'.(int) $record['version'].'"');
+                        $effect = ['status' => $lead['status'] ?? $submittedPayload['target_status']];
+                    } elseif ($preview->action === 'transition_course_stage') {
+                        $course = $this->courses->changeStage($sessionId, (string) $record['course_id'], (string) $submittedPayload['target_stage'], is_string($submittedPayload['reason'] ?? null) ? $submittedPayload['reason'] : null, $requestId, '"v'.(int) $record['version'].'"');
+                        $effect = ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
+                    } else {
+                        $course = $this->courses->update($sessionId, (string) $record['course_id'], ['owner_membership_id' => (string) $submittedPayload['assigned_membership_id']], $requestId, '"v'.(int) $record['version'].'"');
+                        $effect = ['course_id' => $record['course_id'], 'owner_membership_id' => $course['owner_membership_id'] ?? $submittedPayload['assigned_membership_id']];
                     }
+                    $status = 'success';
+                    $reason = null;
+                } catch (Throwable $error) {
+                    $status = 'failed';
+                    if ($error instanceof AuthorizationException) {
+                        $status = 'denied';
+                    } elseif (($error instanceof ResourceDomainException && $error->httpStatus === 409)
+                        || ($error instanceof HttpExceptionInterface && $error->getStatusCode() === 409)) {
+                        $status = 'conflict';
+                    }
+                    $reason = mb_substr($error->getMessage(), 0, 500);
+                    $effect = null;
                 }
-            }
-            DB::transaction(function () use ($results, $batchId, $membership, $preview, $requestId): void {
-                foreach ($results as $result) {
-                    DB::table('sales_office_bulk_action_results')->insert([
-                        'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
-                        'batch_id' => $batchId, 'record_id' => $result['record_id'], 'subject_type' => $preview->subject_type,
-                        'status' => $result['status'], 'reason' => $result['reason'],
-                        'effect' => $result['effect'] === null ? null : json_encode($result['effect'], JSON_THROW_ON_ERROR),
-                        'created_at' => now(),
-                    ]);
-                    $this->audit->recordOrganizationEvent(
-                        $membership['organization_id'],
-                        $membership['id'],
-                        $membership['user_id'],
-                        match ($result['status']) {
-                            'success' => 'sales_office_segment.bulk_action.record_succeeded',
-                            'conflict' => 'sales_office_segment.bulk_action.record_conflicted',
-                            'denied' => 'sales_office_segment.bulk_action.record_denied',
-                            default => 'sales_office_segment.bulk_action.record_failed',
-                        },
-                        in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? 'course_enrollment' : ($preview->subject_type === 'lead' ? 'sales_lead' : 'student'),
-                        $result['record_id'],
-                        $requestId,
-                        ['state' => 'unchanged_before_action'],
-                        ['state' => $result['status'], 'fields' => [
-                            'batch_id' => $batchId,
-                            'segment_id' => (string) $preview->segment_id,
-                            'action' => (string) $preview->action,
-                            'result_status' => (string) $result['status'],
-                            'reason' => $result['reason'],
-                        ], 'archived' => false],
-                    );
-                }
+
+                DB::table('sales_office_bulk_action_results')->insert([
+                    'id' => (string) Str::uuid7(),
+                    'organization_id' => $membership['organization_id'],
+                    'batch_id' => $batchId,
+                    'record_id' => $resultRecordId,
+                    'subject_type' => $preview->subject_type,
+                    'status' => $status,
+                    'reason' => $reason,
+                    'effect' => $effect === null ? null : json_encode($effect, JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+                $this->audit->recordOrganizationEvent(
+                    $membership['organization_id'],
+                    $membership['id'],
+                    $membership['user_id'],
+                    match ($status) {
+                        'success' => 'sales_office_segment.bulk_action.record_succeeded',
+                        'conflict' => 'sales_office_segment.bulk_action.record_conflicted',
+                        'denied' => 'sales_office_segment.bulk_action.record_denied',
+                        default => 'sales_office_segment.bulk_action.record_failed',
+                    },
+                    in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? 'course_enrollment' : ($preview->subject_type === 'lead' ? 'sales_lead' : 'student'),
+                    $resultRecordId,
+                    $requestId,
+                    ['state' => 'unchanged_before_action'],
+                    ['state' => $status, 'fields' => [
+                        'batch_id' => $batchId,
+                        'segment_id' => (string) $preview->segment_id,
+                        'action' => (string) $preview->action,
+                        'result_status' => $status,
+                        'reason' => $reason,
+                    ], 'archived' => false],
+                );
+
+                $processedCount = (int) DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->count();
+                $remainingCount = max(0, (int) $batch->total_count - $processedCount);
                 DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
-                    'success_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'success')),
-                    'failure_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'failed')),
-                    'conflict_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'conflict')),
-                    'denied_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'denied')),
+                    'success_count' => DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('status', 'success')->count(),
+                    'failure_count' => DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('status', 'failed')->count(),
+                    'conflict_count' => DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('status', 'conflict')->count(),
+                    'denied_count' => DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('status', 'denied')->count(),
+                    'next_offset' => $processedCount,
+                    'status' => $remainingCount === 0 ? 'completed' : 'paused',
+                    'completed_at' => $remainingCount === 0 ? now() : null,
                     'updated_at' => now(),
                 ]);
             });
+        }
 
-            return $this->report($membership['organization_id'], $batchId);
-        });
+        $processedCount = (int) DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->count();
+        $remainingCount = max(0, count($context) - $processedCount);
+        if ($remainingCount === 0) {
+            DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
+                'status' => 'completed',
+                'next_offset' => $processedCount,
+                'completed_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } else {
+            DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->whereNull('stop_requested_at')->update([
+                'status' => 'paused',
+                'next_offset' => $processedCount,
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $this->report($membership['organization_id'], $batchId);
     }
 
     private function requireLeadBulkExecutionGrant(string $sessionId, string $organizationId): void
