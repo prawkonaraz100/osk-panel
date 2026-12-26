@@ -481,6 +481,37 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->whereIn('id', [$assigned['batch_id'], $changed['batch_id']])->count());
     }
 
+    public function test_office_bulk_action_persists_success_and_stale_record_conflict_independently(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $assignee = FoundationSchema::member($actor['organization_id']);
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_segments.view', 'sales_segments.manage', 'sales_lead_tasks.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $leads = app(SalesLeadService::class);
+        $first = $leads->create($actor['session_id'], ['first_name' => 'Pierwszy', 'last_name' => 'Częściowy', 'phone' => '500333771', 'source_code' => 'partial-office'], (string) Str::uuid7());
+        $second = $leads->create($actor['session_id'], ['first_name' => 'Drugi', 'last_name' => 'Konflikt', 'phone' => '500333772', 'source_code' => 'partial-office'], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Partial office batch', 'criteria' => ['source_code' => 'partial-office'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_lead_owner', 'subject_type' => 'lead', 'assigned_membership_id' => $assignee,
+        ])->assertOk()->assertJsonPath('count', 2)->json();
+        DB::table('sales_leads')->where('id', $second['id'])->update(['version' => 2, 'updated_at' => now()]);
+        $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $assignee,
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('total_count', 2)->assertJsonPath('success_count', 1)->assertJsonPath('conflict_count', 1)->assertJsonPath('failure_count', 0)->json();
+        $this->assertSame($assignee, DB::table('sales_leads')->where('id', $first['id'])->value('assigned_membership_id'));
+        $this->assertNull(DB::table('sales_leads')->where('id', $second['id'])->value('assigned_membership_id'));
+        $this->assertEqualsCanonicalizing(['success', 'conflict'], array_column($report['results'], 'status'));
+        $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->where('status', 'success')->count());
+        $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->where('status', 'conflict')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_conflicted')->count());
+    }
+
     public function test_office_bulk_student_owner_assignment_uses_versioned_course_update_and_audit(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
