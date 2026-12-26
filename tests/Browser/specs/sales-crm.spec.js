@@ -3764,6 +3764,91 @@ test('team-view readers can apply shared views but cannot manage them without th
 })
 
 
+test('office student owner assignment reports mixed per-record outcomes without changing instructors in Chromium', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-student-bulk-actions'], { cwd: root, env: process.env })
+  await page.context().clearCookies()
+  await loginCrmOwner(page, owner)
+
+  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const headers = { 'X-Office-Context': officeContext, 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() }
+  const staffResponse = await page.request.post('/api/v1/staff', {
+    headers,
+    data: {
+      email: 'browser-student-owner-' + randomBytes(6).toString('hex') + '@example.test',
+      first_name: 'Instruktor',
+      last_name: 'Niezmienny',
+      staff_type_codes: ['Instructor'],
+      category_ids: [],
+      location_ids: [],
+    },
+  })
+  expect(staffResponse.status()).toBe(201)
+  const instructor = await staffResponse.json()
+  const courseIds = []
+  const studentNames = ['Kursant OwnerFirst', 'Kursant OwnerSecond']
+  for (let index = 0; index < studentNames.length; index += 1) {
+    const studentResponse = await page.request.post('/api/v1/students', {
+      headers: { ...headers, 'Idempotency-Key': randomUUID() },
+      data: { first_name: 'Kursant', last_name: index === 0 ? 'OwnerFirst' : 'OwnerSecond', no_pesel: true },
+    })
+    expect(studentResponse.status()).toBe(201)
+    const student = await studentResponse.json()
+    const courseResponse = await page.request.post('/api/v1/students/' + student.id + '/course-enrollments', {
+      headers: { ...headers, 'Idempotency-Key': randomUUID() },
+      data: {
+        training_type: 'basic',
+        driving_category_code: 'B',
+        pkk_number: 'BROWSER-OWNER-' + randomBytes(6).toString('hex'),
+        started_at: '2026-12-01T08:00:00+01:00',
+        lead_instructor_id: instructor.id,
+      },
+    })
+    expect(courseResponse.status()).toBe(201)
+    courseIds.push((await courseResponse.json()).id)
+  }
+
+  await page.getByRole('button', { name: 'Segmentacja biura', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Segmenty kursantów biura' })
+  await expect(panel).toBeVisible()
+  await panel.getByLabel('Nazwa segmentu').fill('Chromium — mieszane wyniki kursantów')
+  const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
+  await panel.getByRole('button', { name: 'Zapisz segment' }).click()
+  expect((await created).status()).toBe(201)
+  await expect(panel).toContainText('Kursant OwnerFirst')
+  await expect(panel).toContainText('Kursant OwnerSecond')
+
+  const ownerPicker = panel.getByLabel('Właściciel kursanta (aktywny członek OSK)')
+  await expect(ownerPicker.locator('option').nth(1)).toBeAttached()
+  await ownerPicker.selectOption({ index: 1 })
+  const preview = responseFor(page, '/api/v1/sales/office-segments/' + (await page.request.get('/api/v1/sales/office-segments/saved?subject_type=student', { headers })).then(r => r.json()).then(data => data.data[0].id) + '/bulk-actions/preview', 'POST')
+  await panel.getByRole('button', { name: 'Podgląd przypisania właściciela bieżącej partii' }).click()
+  expect((await preview).status()).toBe(200)
+  await expect(panel.getByRole('dialog')).toContainText('Dokładny zakres: 2 kursów')
+
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'bump-course-version', courseIds[1]], { cwd: root, env: process.env })
+  page.once('dialog', dialog => dialog.accept())
+  const executed = responseFor(page, '/api/v1/sales/office-segments/' + (await page.request.get('/api/v1/sales/office-segments/saved?subject_type=student', { headers })).then(r => r.json()).then(data => data.data[0].id) + '/bulk-actions', 'POST')
+  await panel.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
+  const executionResponse = await executed
+  expect(executionResponse.status()).toBe(200)
+  const report = await executionResponse.json()
+  expect(report).toMatchObject({ total_count: 2, success_count: 1, conflict_count: 1, status: 'completed', processed_count: 2 })
+  expect(report.results.map(result => result.status).sort()).toEqual(['conflict', 'success'])
+  await expect(panel.getByRole('status')).toContainText('sukces: 1')
+  await expect(panel.getByRole('status')).toContainText('konflikty: 1')
+
+  const firstCourse = await page.request.get('/api/v1/course-enrollments/' + courseIds[0], { headers })
+  const secondCourse = await page.request.get('/api/v1/course-enrollments/' + courseIds[1], { headers })
+  expect(firstCourse.status()).toBe(200)
+  expect(secondCourse.status()).toBe(200)
+  expect((await firstCourse.json()).owner_membership_id).toBeTruthy()
+  expect((await secondCourse.json()).owner_membership_id).toBeNull()
+  expect((await firstCourse.json()).lead_instructor_id).toBe(instructor.id)
+  expect((await secondCourse.json()).lead_instructor_id).toBe(instructor.id)
+})
+
 test('office lead owner assignment reports mixed per-record outcomes in the real CRM panel', async ({ page }) => {
   const owner = await registerOwner(page)
   const fixture = JSON.parse(execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-bulk-actions'], { cwd: root, env: process.env, encoding: 'utf8' }))
