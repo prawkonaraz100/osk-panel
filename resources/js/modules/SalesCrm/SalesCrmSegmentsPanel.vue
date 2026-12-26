@@ -38,6 +38,8 @@ type Preview = {
   preview_token: string | null
   expires_in_seconds: number
 }
+type OfficePreview = { preview_token: string; count: number; records: Array<{ id: string; label: string; status?: string }> }
+type OfficeReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; results: Array<{ record_id: string; status: string; reason: string | null }> }
 type Action = 'assign_owner' | 'create_task' | 'add_tag' | 'remove_tag' | 'append_note' | 'transition_stage'
 
 const props = defineProps<{
@@ -85,6 +87,8 @@ const targetStatus = ref('contacted')
 const preview = ref<Preview | null>(null)
 const previewKey = ref('')
 const confirmed = ref(false)
+const officeMode = ref(false)
+const officeReport = ref<OfficeReport | null>(null)
 
 const selectedSegment = computed(() => segments.value.find(segment => segment.id === selectedSegmentId.value) ?? null)
 const selectedRows = computed(() => rows.value.filter(row => selectedLeadIds.value.includes(row.id)))
@@ -269,6 +273,7 @@ function clearPreview() {
   preview.value = null
   previewKey.value = ''
   confirmed.value = false
+  officeMode.value = false
 }
 
 function actionPayload(): Record<string, unknown> {
@@ -295,13 +300,35 @@ async function prepareAction() {
   error.value = ''
   clearPreview()
   const key = crypto.randomUUID()
+  officeReport.value = null
   try {
     previewKey.value = key
-    preview.value = (await api<Preview>('/api/v1/sales/segments/' + segment.id + '/bulk-actions/preview', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': key },
-      body: JSON.stringify({ action: action.value, lead_ids: selectedLeadIds.value, payload: actionPayload() }),
-    })).data
+    if (action.value === 'assign_owner' || action.value === 'transition_stage') {
+      const officeAction = action.value === 'assign_owner' ? 'assign_lead_owner' : 'transition_lead_status'
+      const officePayload = action.value === 'assign_owner'
+        ? { assigned_membership_id: actionAssignee.value }
+        : { target_status: targetStatus.value }
+      const result = (await api<OfficePreview>('/api/v1/sales/office-segments/' + segment.id + '/bulk-actions/preview', {
+        method: 'POST',
+        body: JSON.stringify({ action: officeAction, subject_type: 'lead', selection_ids: selectedLeadIds.value, ...officePayload }),
+      })).data
+      officeMode.value = true
+      preview.value = {
+        can_execute: true,
+        count: result.count,
+        eligible_count: result.count,
+        blocked: [],
+        items: result.records.map(record => ({ id: record.id, name: record.label, status: record.status, eligible: true, reason: null })),
+        preview_token: result.preview_token,
+        expires_in_seconds: 600,
+      }
+    } else {
+      preview.value = (await api<Preview>('/api/v1/sales/segments/' + segment.id + '/bulk-actions/preview', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify({ action: action.value, lead_ids: selectedLeadIds.value, payload: actionPayload() }),
+      })).data
+    }
     if (preview.value.can_execute) notice.value = 'Podgląd gotowy. Sprawdź listę i potwierdź dokładną liczbę rekordów.'
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się przygotować podglądu.'
@@ -317,15 +344,31 @@ async function executeAction() {
   busy.value = true
   error.value = ''
   try {
-    const result = (await api<{ batch_id: string; action: Action; count: number; atomic: boolean }>(
-      '/api/v1/sales/segments/' + segment.id + '/bulk-actions/execute',
-      {
-        method: 'POST',
-        headers: { 'Idempotency-Key': previewKey.value },
-        body: JSON.stringify({ preview_token: preview.value.preview_token, confirm_count: preview.value.count }),
-      },
-    )).data
-    notice.value = 'Wykonano atomowo operację „' + result.action + '” dla ' + result.count + ' leadów. Raport: ' + result.batch_id
+    if (officeMode.value) {
+      const officeAction = action.value === 'assign_owner' ? 'assign_lead_owner' : 'transition_lead_status'
+      const officePayload = action.value === 'assign_owner'
+        ? { assigned_membership_id: actionAssignee.value }
+        : { target_status: targetStatus.value }
+      officeReport.value = (await api<OfficeReport>(
+        '/api/v1/sales/office-segments/' + segment.id + '/bulk-actions',
+        {
+          method: 'POST',
+          headers: { 'Idempotency-Key': previewKey.value },
+          body: JSON.stringify({ preview_token: preview.value.preview_token, confirm_count: preview.value.count, ...officePayload }),
+        },
+      )).data
+      notice.value = 'Zakończono operację dla ' + officeReport.value.total_count + ' leadów: sukces ' + officeReport.value.success_count + ', błędy ' + officeReport.value.failure_count + ', konflikty ' + officeReport.value.conflict_count + ', odmowy ' + officeReport.value.denied_count + '. Raport: ' + officeReport.value.batch_id
+    } else {
+      const result = (await api<{ batch_id: string; action: Action; count: number; atomic: boolean }>(
+        '/api/v1/sales/segments/' + segment.id + '/bulk-actions/execute',
+        {
+          method: 'POST',
+          headers: { 'Idempotency-Key': previewKey.value },
+          body: JSON.stringify({ preview_token: preview.value.preview_token, confirm_count: preview.value.count }),
+        },
+      )).data
+      notice.value = 'Wykonano atomowo operację „' + result.action + '” dla ' + result.count + ' leadów. Raport: ' + result.batch_id
+    }
     selectedLeadIds.value = []
     clearPreview()
     await loadSegments()
@@ -384,6 +427,13 @@ onMounted(async () => {
     >
       {{ notice }}
     </p>
+    <section v-if="officeReport" class="segments-preview" aria-label="Trwały raport masowej akcji">
+      <h3>Raport masowej akcji</h3>
+      <p>Łącznie: {{ officeReport.total_count }} · sukces: {{ officeReport.success_count }} · błędy: {{ officeReport.failure_count }} · konflikty: {{ officeReport.conflict_count }} · odmowy: {{ officeReport.denied_count }}</p>
+      <ul>
+        <li v-for="result in officeReport.results" :key="result.record_id">{{ result.record_id }} — {{ result.status }}<span v-if="result.reason">: {{ result.reason }}</span></li>
+      </ul>
+    </section>
     <p
       v-if="loading"
     >
