@@ -149,6 +149,15 @@ final class SalesOfficeSegmentBulkActionService
         }
         $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
         $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
+        if ($preview->action === 'create_follow_up_task' && (! isset($payload['title'], $payload['due_at']))) {
+            throw ValidationException::withMessages(['action' => ['Tytuł i termin zadania są wymagane.']]);
+        }
+        if ($preview->action === 'assign_lead_owner' && ! isset($payload['assigned_membership_id'])) {
+            throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz opiekuna.']]);
+        }
+        if ($preview->action === 'transition_lead_status' && ! isset($payload['target_status'])) {
+            throw ValidationException::withMessages(['target_status' => ['Wybierz status docelowy.']]);
+        }
         $submittedPayload = match ((string) $preview->action) {
             'create_follow_up_task' => [
                 'title' => (string) $payload['title'],
