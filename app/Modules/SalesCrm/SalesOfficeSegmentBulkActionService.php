@@ -4,6 +4,7 @@ namespace App\Modules\SalesCrm;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -311,8 +312,8 @@ final class SalesOfficeSegmentBulkActionService
                     $status = 'failed';
                     if ($error instanceof AuthorizationException) {
                         $status = 'denied';
-                    } elseif ($error instanceof HttpExceptionInterface
-                        && $error->getStatusCode() === 409) {
+                    } elseif (($error instanceof ResourceDomainException && $error->httpStatus === 409)
+                        || ($error instanceof HttpExceptionInterface && $error->getStatusCode() === 409)) {
                         $status = 'conflict';
                     }
                     $resultRecordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id'];
