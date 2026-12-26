@@ -26,6 +26,7 @@ final class SalesOfficeSegmentBulkActionController
             'target_stage' => ['required_if:action,transition_course_stage', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
             'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'selection_page' => ['sometimes', 'integer', 'min:1'],
+            'selection_mode' => ['sometimes', 'string', 'in:current_page,all_segment'],
             'selection_per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'selection_ids' => ['sometimes', 'array', 'min:1', 'max:50', 'list'],
             'selection_ids.*' => ['required', 'uuid', 'distinct'],
@@ -47,7 +48,7 @@ final class SalesOfficeSegmentBulkActionController
         Validator::make(['idempotency_key' => $idempotencyKey], ['idempotency_key' => ['required', 'uuid']])->validate();
         $input = Validator::make($request->all(), [
             'preview_token' => ['required', 'string', 'max:20000'],
-            'confirm_count' => ['required', 'integer', 'min:1', 'max:50'],
+            'confirm_count' => ['required', 'integer', 'min:1'],
             'title' => ['sometimes', 'string', 'min:1', 'max:160'],
             'due_at' => ['sometimes', 'date'],
             'priority' => ['sometimes', 'integer', 'between:1,3'],
