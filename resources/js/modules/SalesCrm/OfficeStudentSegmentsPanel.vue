@@ -9,7 +9,7 @@ type OwnerOption = { id: string; label: string }
 type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string; lead_instructor_id?: string; owner_membership_id?: string | null }>; selection: StudentPageMeta; expires_at: string }
 type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; status: 'queued' | 'running' | 'paused' | 'completed'; processed_count: number; remaining_count: number; can_resume: boolean; stop_requested: boolean; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
-const props = defineProps<{ active: boolean; canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean }>()
+const props = withDefaults(defineProps<{ active: boolean; canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean; showBulkActions?: boolean }>(), { showBulkActions: true })
 const saved = ref<SavedSegment[]>([])
 const selectedId = ref('')
 const rows = ref<StudentRow[]>([])
@@ -68,7 +68,7 @@ const filters = computed(() => buildFilters(overdue.value, noProgress.value, sta
 
 async function loadOwners() {
   const request = ++ownersRequestSequence
-  if (!props.active || !props.canAssignOwner) {
+  if (!props.active || !props.showBulkActions || !props.canAssignOwner) {
     owners.value = []
     ownersLoading.value = false
     return
@@ -597,7 +597,7 @@ onMounted(async () => {
       Wyniki: {{ pageMeta.total }} · strona {{ pageMeta.page }} z {{ pageMeta.last_page }} · jawne partie po {{ pageMeta.per_page }} rekordów.
     </p>
     <section
-      v-if="selected && canStage"
+      v-if="props.showBulkActions && selected && canStage"
       class="sales-form-grid"
       aria-label="Masowa zmiana etapu kursów"
     >
@@ -644,7 +644,7 @@ onMounted(async () => {
       </button>
     </section>
     <section
-      v-if="selected && canAssignOwner"
+      v-if="props.showBulkActions && selected && canAssignOwner"
       class="sales-form-grid"
       aria-label="Masowe przypisanie właściciela kursanta"
     >
@@ -687,13 +687,13 @@ onMounted(async () => {
       </button>
     </section>
     <p
-      v-if="bulkError"
+      v-if="props.showBulkActions && bulkError"
       role="alert"
     >
       {{ bulkError }}
     </p>
     <section
-      v-if="bulkPreview"
+      v-if="props.showBulkActions && bulkPreview"
       class="sales-card"
       role="dialog"
       aria-modal="true"
@@ -736,7 +736,7 @@ onMounted(async () => {
       </button>
     </section>
     <section
-      v-if="bulkReport"
+      v-if="props.showBulkActions && bulkReport"
       class="sales-card"
       role="status"
     >
