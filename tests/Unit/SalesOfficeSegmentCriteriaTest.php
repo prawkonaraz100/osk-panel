@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use App\\Modules\\SalesCrm\\SalesOfficeSegmentCriteria;
-use Illuminate\\Validation\\ValidationException;
-use Tests\\TestCase;
+use App\Modules\SalesCrm\SalesOfficeSegmentCriteria;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
 
 final class SalesOfficeSegmentCriteriaTest extends TestCase
 {
