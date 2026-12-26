@@ -49,7 +49,7 @@
                     ->where('enabled', true)
                     ->exists();
                 if ($salesCrmEnabled) {
-                    foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'courses.create', 'training_sessions.create', 'locations.view', 'crm_communication_templates.view', 'crm_communication_templates.manage'] as $permission) {
+                    foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'courses.view', 'courses.create', 'training_sessions.create', 'locations.view', 'student_finance.view', 'students.progress.view', 'calendar.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students', 'crm_saved_views.view_team', 'crm_saved_views.manage_team', 'crm_communication_templates.view', 'crm_communication_templates.manage'] as $permission) {
                         if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
                             $salesPermissions[] = $permission;
                         }
