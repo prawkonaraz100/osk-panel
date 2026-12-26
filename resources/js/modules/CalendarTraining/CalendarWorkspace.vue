@@ -4693,7 +4693,7 @@ function handleError(caught: unknown): void {
           class="weekly-dispatch-board"
           data-testid="calendar-weekly-dispatch"
           aria-label="Dyspozytornia tygodnia"
-          @drop.capture="dropWeeklyDispatchBoardAtPosition"
+          @drop="dropWeeklyDispatchBoardAtPosition"
         >
           <header
             class="weekly-dispatch-summary"
