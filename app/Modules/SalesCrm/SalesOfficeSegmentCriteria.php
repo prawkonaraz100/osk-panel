@@ -9,7 +9,9 @@ final class SalesOfficeSegmentCriteria
 {
     private const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'offer_sent', 'enrolled', 'lost', 'withdrawn'];
 
-    private const COURSE_STAGES = ['enrolled', 'theory', 'practical', 'internal_exam', 'state_exam', 'completed', 'interrupted'];
+    private const COURSE_STATUSES = ['active', 'completed', 'interrupted', 'cancelled'];
+
+    private const COURSE_STAGES = ['unassigned', 'theory', 'practice', 'documentation', 'word_exam', 'supplementary_training', 'training_completed'];
 
     /**
      * @param  array<string,mixed>  $filters
@@ -31,7 +33,7 @@ final class SalesOfficeSegmentCriteria
                 throw ValidationException::withMessages(['filters.status' => ['Statusy muszą być listą.']]);
             }
             $statuses = array_values(array_unique($filters['status']));
-            $valid = $subjectType === 'lead' ? self::LEAD_STATUSES : self::COURSE_STAGES;
+            $valid = $subjectType === 'lead' ? self::LEAD_STATUSES : self::COURSE_STATUSES;
             if ($statuses === [] || array_filter($statuses, static fn ($status): bool => ! is_string($status)) !== [] || array_diff($statuses, $valid) !== []) {
                 throw ValidationException::withMessages(['filters.status' => ['Nieobsługiwany status.']]);
             }
