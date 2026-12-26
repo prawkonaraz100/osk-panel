@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Modules\SalesCrm\SalesCrmSegmentsService;
+use App\Modules\SalesCrm\SalesLeadService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Modules\SalesCrm\SalesCrmSegmentsService;
-use App\Modules\SalesCrm\SalesLeadService;
 use Tests\Support\FoundationSchema;
 
 require __DIR__.'/../../vendor/autoload.php';
