@@ -906,6 +906,10 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('membership_id', $actor['membership_id'])
             ->where('permission_code', 'staff.view')
             ->update(['granted' => false]);
+        DB::table('membership_permission_scopes')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'staff.view')
+            ->delete();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
             ->assertForbidden();
         $this->assertSame($ownerMembershipId, DB::table('course_enrollments')->where('id', $course['id'])->value('owner_membership_id'));
