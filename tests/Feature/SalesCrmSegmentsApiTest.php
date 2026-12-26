@@ -600,7 +600,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
     public function test_office_bulk_course_stage_execution_rechecks_explicit_grant_after_preview(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
-        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.stage.change', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'courses.stage.change', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $instructor = app(StaffService::class)->create($actor['session_id'], [
