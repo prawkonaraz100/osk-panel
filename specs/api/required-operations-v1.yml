@@ -518,6 +518,9 @@ operations:
     - { id: sales.saved_views.team.replace, method: PUT, path: '/private-views/{area}/team' }
     - { id: sales.office_segments.list, method: GET, path: /sales/office-segments }
     - { id: sales.office_segments.create, method: POST, path: /sales/office-segments }
+    - { id: sales.office_segments.saved.list, method: GET, path: /sales/office-segments/saved }
+    - { id: sales.office_segments.saved.update, method: PATCH, path: '/sales/office-segments/{segmentId}' }
+    - { id: sales.office_segments.saved.archive, method: POST, path: '/sales/office-segments/{segmentId}/archive' }
     - { id: sales.office_segments.bulk_action, method: POST, path: '/sales/office-segments/{segmentId}/bulk-actions' }
     - { id: sales.contacts.list, method: GET, path: '/sales/leads/{leadId}/contacts' }
     - { id: sales.contacts.record, method: POST, path: '/sales/leads/{leadId}/contacts' }
