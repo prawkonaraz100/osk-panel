@@ -2061,6 +2061,58 @@ function dropWeeklyDispatchResourceAtPosition(
   else dropVehicleLesson(event, date, resourceId)
 }
 
+function dropWeeklyDispatchBoardAtPosition(event: DragEvent): void {
+  const board = event.currentTarget
+  if (!(board instanceof HTMLElement)) return
+
+  // Native Chromium may retarget a drop to the resource wrapper rather than
+  // the day or availability child. Resolve the physical point once at the
+  // board boundary, then dispatch to the matching domain handler. This keeps
+  // weekly dispatch drops independent of nested capture/bubble ordering.
+  const pointTargets = document.elementsFromPoint(event.clientX, event.clientY)
+  const day = pointTargets
+    .map(target => target instanceof Element
+      ? target.closest<HTMLElement>('.weekly-dispatch-instructor-day, .weekly-dispatch-vehicle-day')
+      : null)
+    .find((candidate): candidate is HTMLElement => Boolean(candidate && board.contains(candidate)))
+    ?? Array.from(board.querySelectorAll<HTMLElement>('.weekly-dispatch-instructor-day, .weekly-dispatch-vehicle-day'))
+      .find(candidate => {
+        const bounds = candidate.getBoundingClientRect()
+        return event.clientX >= bounds.left && event.clientX <= bounds.right
+          && event.clientY >= bounds.top && event.clientY <= bounds.bottom
+      })
+  if (!day) return
+
+  const resourceId = day.dataset.resourceId
+  const date = day.dataset.date
+  if (!resourceId || !date) return
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  const slotTarget = pointTargets
+    .map(target => target instanceof Element
+      ? target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+      : null)
+    .find((candidate): candidate is HTMLElement => Boolean(candidate && day.contains(candidate)))
+  const slotId = slotTarget?.dataset.slotId
+
+  if (day.matches('.weekly-dispatch-instructor-day')) {
+    const slot = slotId
+      ? instructorAvailabilitySlots.value.find(candidate => candidate.id === slotId && candidate.instructor_id === resourceId)
+      : undefined
+    if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: resourceId })
+    else dropLesson(event, date, resourceId)
+    return
+  }
+
+  const slot = slotId
+    ? vehicleAvailabilitySlots.value.find(candidate => candidate.id === slotId && candidate.vehicle_id === resourceId)
+    : undefined
+  if (slot) dropLessonAtAvailability(event, slot, { kind: 'vehicle', id: resourceId })
+  else dropVehicleLesson(event, date, resourceId)
+}
+
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
   // Native drag events can be retargeted to an overlay or ancestor even when
   // the pointer is physically over a published availability window. Resolve
@@ -4591,6 +4643,7 @@ function handleError(caught: unknown): void {
           class="weekly-dispatch-board"
           data-testid="calendar-weekly-dispatch"
           aria-label="Dyspozytornia tygodnia"
+          @drop.capture="dropWeeklyDispatchBoardAtPosition"
         >
           <header
             class="weekly-dispatch-summary"
@@ -4833,6 +4886,7 @@ function handleError(caught: unknown): void {
                   type="button"
                   class="weekly-dispatch-lesson weekly-dispatch-lesson-open"
                   data-testid="weekly-dispatch-unassigned-drag-handle"
+                  :data-lesson-id="item.source_id"
                   :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item) + '. Przeciągnij do przydziału lub wybierz, aby edytować.'"
                   :draggable="isFormalLesson(item) && item.status === 'planned'"
                   @click="openLessonEditor(item)"
