@@ -586,12 +586,24 @@ onMounted(async () => {
     >
       <label>
         Opiekun szkolenia (aktywny instruktor)
-        <select v-model="bulkInstructorId" :disabled="bulkBusy">
+        <select
+          v-model="bulkInstructorId"
+          :disabled="bulkBusy"
+        >
           <option value="">Wybierz instruktora</option>
-          <option v-for="instructor in instructors" :key="instructor.id" :value="instructor.id">{{ instructor.label }}</option>
+          <option
+            v-for="instructor in instructors"
+            :key="instructor.id"
+            :value="instructor.id"
+          >{{ instructor.label }}</option>
         </select>
       </label>
-      <button type="button" class="button secondary" :disabled="bulkBusy || !rows.length || !bulkInstructorId.trim()" @click="previewStudentOwnerBatch">
+      <button
+        type="button"
+        class="button secondary"
+        :disabled="bulkBusy || !rows.length || !bulkInstructorId.trim()"
+        @click="previewStudentOwnerBatch"
+      >
         Podgląd przypisania opiekuna bieżącej partii
       </button>
     </section>
