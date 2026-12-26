@@ -412,7 +412,21 @@ final class SalesOfficeSegmentBulkActionService
                     // after any intermediate write, its effects roll back while the
                     // outer per-record transaction still commits the durable failure
                     // result and matching audit event.
-                    $effect = DB::transaction(function () use ($sessionId, $preview, $submittedPayload, $requestId, $record): array {
+                    $effect = DB::transaction(function () use ($sessionId, $membership, $preview, $submittedPayload, $requestId, $record): array {
+                        if ($preview->action === 'assign_student_owner') {
+                            // The preview is an explicit concurrency boundary: do not silently
+                            // refresh a course version after confirmation. A changed record is
+                            // a durable per-record conflict, even if the requested owner update
+                            // would otherwise be valid against the newer row.
+                            $courseSnapshot = DB::table('course_enrollments')
+                                ->where('organization_id', $membership['organization_id'])
+                                ->where('id', (string) $record['course_id'])
+                                ->lockForUpdate()
+                                ->first(['version']);
+                            if ($courseSnapshot === null || (int) $courseSnapshot->version !== (int) $record['version']) {
+                                throw ResourceDomainException::conflict('CourseEnrollment changed after the office preview was prepared.');
+                            }
+                        }
                         if ($preview->action === 'create_follow_up_task') {
                             $taskInput = [
                                 'title' => (string) $submittedPayload['title'],
