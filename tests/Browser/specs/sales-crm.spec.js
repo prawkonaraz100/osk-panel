@@ -3822,14 +3822,17 @@ test('office student owner assignment reports mixed per-record outcomes without 
   const ownerPicker = panel.getByLabel('Właściciel kursanta (aktywny członek OSK)')
   await expect(ownerPicker.locator('option').nth(1)).toBeAttached()
   await ownerPicker.selectOption({ index: 1 })
-  const preview = responseFor(page, '/api/v1/sales/office-segments/' + (await page.request.get('/api/v1/sales/office-segments/saved?subject_type=student', { headers })).then(r => r.json()).then(data => data.data[0].id) + '/bulk-actions/preview', 'POST')
+  const savedSegments = await page.request.get('/api/v1/sales/office-segments/saved?subject_type=student', { headers })
+  expect(savedSegments.status()).toBe(200)
+  const segmentId = (await savedSegments.json()).data[0].id
+  const preview = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions/preview', 'POST')
   await panel.getByRole('button', { name: 'Podgląd przypisania właściciela bieżącej partii' }).click()
   expect((await preview).status()).toBe(200)
   await expect(panel.getByRole('dialog')).toContainText('Dokładny zakres: 2 kursów')
 
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'bump-course-version', courseIds[1]], { cwd: root, env: process.env })
   page.once('dialog', dialog => dialog.accept())
-  const executed = responseFor(page, '/api/v1/sales/office-segments/' + (await page.request.get('/api/v1/sales/office-segments/saved?subject_type=student', { headers })).then(r => r.json()).then(data => data.data[0].id) + '/bulk-actions', 'POST')
+  const executed = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions', 'POST')
   await panel.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
   const executionResponse = await executed
   expect(executionResponse.status()).toBe(200)
