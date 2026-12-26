@@ -481,7 +481,7 @@ final class SalesOfficeSegmentBulkActionService
                     'conflict_count' => DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('status', 'conflict')->count(),
                     'denied_count' => DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('status', 'denied')->count(),
                     'next_offset' => $processedCount,
-                    'status' => $remainingCount === 0 ? 'completed' : 'paused',
+                    'status' => $remainingCount === 0 ? 'completed' : 'running',
                     'completed_at' => $remainingCount === 0 ? now() : null,
                     'stop_requested_at' => $remainingCount === 0 ? null : $batch->stop_requested_at,
                     'updated_at' => now(),
