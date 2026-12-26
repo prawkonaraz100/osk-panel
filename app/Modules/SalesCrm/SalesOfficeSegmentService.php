@@ -11,10 +11,6 @@ use Illuminate\Validation\ValidationException;
 
 final class SalesOfficeSegmentService
 {
-    private const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'offer_sent', 'enrolled', 'lost', 'withdrawn'];
-
-    private const COURSE_STAGES = ['enrolled', 'theory', 'practical', 'internal_exam', 'state_exam', 'completed', 'interrupted'];
-
     public function __construct(
         private readonly TenantAuthorizer $tenant,
         private readonly StudentCourseScopeAuthorizer $studentScope,
