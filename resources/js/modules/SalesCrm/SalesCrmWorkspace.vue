@@ -1355,7 +1355,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         :can-progress="can('students.progress.view')"
         :can-calendar="can('calendar.view')"
         :can-stage="can('courses.stage.change') && can('crm_office_segment_actions.execute_students')"
-        :can-assign-owner="can('courses.edit') && can('crm_office_segment_actions.execute_students')"
+        :can-assign-owner="can('courses.edit') && can('staff.view') && can('crm_office_segment_actions.execute_students')"
       />
       <section
         v-if="importOpen"
