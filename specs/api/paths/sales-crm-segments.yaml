@@ -40,7 +40,6 @@ paths:
                       uniqueItems: true
                       items: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
                     assigned_membership_id: { type: [string, 'null'], format: uuid }
-                assigned_instructor_id: { type: string, format: uuid }
                     overdue: { type: [boolean, 'null'] }
                     source_code: { type: [string, 'null'], maxLength: 40 }
                     created_from: { type: [string, 'null'], format: date }
@@ -395,6 +394,7 @@ paths:
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
                 assigned_membership_id: { type: [string, 'null'], format: uuid }
+                assigned_instructor_id: { type: string, format: uuid }
                 selection_page: { type: integer, minimum: 1, default: 1 }
                 selection_per_page: { type: integer, minimum: 1, maximum: 50, default: 50 }
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
@@ -433,6 +433,7 @@ paths:
                 due_at: { type: string, format: date-time }
                 priority: { type: integer, minimum: 1, maximum: 3, default: 2 }
                 assigned_membership_id: { type: [string, 'null'], format: uuid }
+                assigned_instructor_id: { type: string, format: uuid }
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
                 reason_code: { type: [string, 'null'], maxLength: 64 }
                 target_stage: { type: string, enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed] }
