@@ -218,11 +218,18 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'title' => 'Kontakt z leadem',
             'due_at' => $dueAt,
         ];
-        $result = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', $executePayload)
-            ->assertOk()->assertJsonPath('total_count', 1)->assertJsonPath('success_count', 1)
+        $executionKey = (string) Str::uuid7();
+        $result = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', $executePayload, [
+            'Idempotency-Key' => $executionKey,
+        ])->assertOk()->assertJsonPath('total_count', 1)->assertJsonPath('success_count', 1)
             ->assertJsonPath('failure_count', 0)->json();
-        $replay = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', $executePayload)
-            ->assertOk()->json();
+        $replay = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', $executePayload, [
+            'Idempotency-Key' => $executionKey,
+        ])->assertOk()->json();
+        $mismatchedReplay = [...$executePayload, 'title' => 'Inny payload'];
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', $mismatchedReplay, [
+            'Idempotency-Key' => $executionKey,
+        ])->assertStatus(409);
         $this->assertSame($result, $replay);
         $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->where('id', $result['batch_id'])->count());
         $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $result['batch_id'])->count());
