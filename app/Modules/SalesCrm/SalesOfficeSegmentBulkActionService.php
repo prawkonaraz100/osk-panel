@@ -79,7 +79,7 @@ final class SalesOfficeSegmentBulkActionService
     }
 
     /**
-     * @param array<string, mixed> $payload
+     * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
     public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $requestId): array
