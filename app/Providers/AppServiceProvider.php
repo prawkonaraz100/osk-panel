@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Modules\SalesCrm\SalesCrmLeadSegmentProjection;
+use App\Modules\SalesCrm\SalesCrmSegmentsService;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
