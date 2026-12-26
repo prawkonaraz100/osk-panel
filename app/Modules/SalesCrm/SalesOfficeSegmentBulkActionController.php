@@ -14,7 +14,7 @@ final class SalesOfficeSegmentBulkActionController
     public function preview(Request $request, string $segmentId): JsonResponse
     {
         $input = Validator::make($request->all(), [
-            'action' => ['required', 'in:create_follow_up_task,assign_lead_owner,transition_lead_status'],
+            'action' => ['required', 'in:create_follow_up_task,assign_lead_owner,transition_lead_status,transition_course_stage'],
             'subject_type' => ['required', 'in:lead,student'],
             'title' => ['required_if:action,create_follow_up_task', 'string', 'min:1', 'max:160'],
             'due_at' => ['required_if:action,create_follow_up_task', 'date'],
@@ -22,6 +22,10 @@ final class SalesOfficeSegmentBulkActionController
             'assigned_membership_id' => ['required_if:action,assign_lead_owner', 'nullable', 'uuid'],
             'target_status' => ['required_if:action,transition_lead_status', 'in:contacted,qualified,offer_sent,lost,withdrawn,new'],
             'reason_code' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'target_stage' => ['sometimes', 'string', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'target_stage' => ['required_if:action,transition_course_stage', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'selection_page' => ['sometimes', 'integer', 'min:1'],
             'selection_per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ])->validate();
