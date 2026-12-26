@@ -128,6 +128,10 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
         Route::get('/sales/office-tasks/{taskId}/history', [SalesLeadController::class, 'officeTaskHistory'])->whereUuid('taskId');
         Route::get('/sales/report', [SalesLeadController::class, 'report']);
         Route::get('/sales/student-attention-queue', [SalesStudentAttentionQueueController::class, 'index']);
+        Route::get('/sales/office-segments/saved', [SalesOfficeSegmentController::class, 'savedStudents']);
+        Route::post('/sales/office-segments', [SalesOfficeSegmentController::class, 'store']);
+        Route::patch('/sales/office-segments/{segmentId}', [SalesOfficeSegmentController::class, 'update'])->whereUuid('segmentId');
+        Route::post('/sales/office-segments/{segmentId}/archive', [SalesOfficeSegmentController::class, 'archive'])->whereUuid('segmentId');
         Route::get('/sales/office-segments', [SalesOfficeSegmentController::class, 'index']);
         Route::get('/sales/segments', [SalesCrmSegmentsController::class, 'index']);
         Route::post('/sales/segments', [SalesCrmSegmentsController::class, 'store']);
