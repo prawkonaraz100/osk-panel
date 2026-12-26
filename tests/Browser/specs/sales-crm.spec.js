@@ -3986,8 +3986,9 @@ test('office lead owner assignment reports mixed per-record outcomes in the real
   await expect(panel.getByRole('status', { name: 'Trwały raport masowej akcji' })).toContainText('success')
   await expect(panel.getByRole('status', { name: 'Trwały raport masowej akcji' })).toContainText('conflict')
 
-  const notice = await panel.getByRole('status').innerText()
-  const batchId = notice.match(/Raport: ([0-9a-f-]{36})/)?.[1]
+  const reportStatus = panel.getByRole('status', { name: 'Trwały raport masowej akcji' })
+  const reportText = await reportStatus.innerText()
+  const batchId = reportText.match(/Raport: ([0-9a-f-]{36})/)?.[1]
   expect(batchId).toBeTruthy()
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
