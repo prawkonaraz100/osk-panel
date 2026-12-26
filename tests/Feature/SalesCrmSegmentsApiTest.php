@@ -186,7 +186,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
     public function test_office_bulk_preview_selects_an_explicit_page_without_truncating_the_segment(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
-        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'sales_segment_actions.execute'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $service = app(SalesLeadService::class);
@@ -245,7 +245,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
     public function test_office_bulk_preview_returns_422_when_lead_projection_has_no_display_label(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
-        foreach (['sales_leads.view', 'sales_segments.view', 'sales_lead_tasks.manage'] as $permission) {
+        foreach (['sales_leads.view', 'sales_segments.view', 'sales_segment_actions.execute', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $projection = new class implements SalesCrmLeadSegmentProjection
@@ -443,7 +443,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $assigneeMembership = FoundationSchema::member($actor['organization_id']);
         foreach ([
             'sales_leads.view', 'sales_leads.create', 'sales_leads.assign',
-            'sales_leads.transition', 'sales_segments.view', 'sales_segments.manage',
+            'sales_leads.transition', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute',
         ] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -506,7 +506,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
     {
         $actor = FoundationSchema::actorWithSalesCrm();
         $assignee = FoundationSchema::member($actor['organization_id']);
-        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_segments.view', 'sales_segments.manage'] as $permission) {
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $leads = app(SalesLeadService::class);
@@ -536,7 +536,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
     {
         $actor = FoundationSchema::actorWithSalesCrm();
         $assignee = FoundationSchema::member($actor['organization_id']);
-        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_segments.view', 'sales_segments.manage', 'sales_lead_tasks.view'] as $permission) {
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'sales_lead_tasks.view'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $leads = app(SalesLeadService::class);
