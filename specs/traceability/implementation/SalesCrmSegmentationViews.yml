@@ -47,6 +47,7 @@ changed_scope:
       - student_owner_assignment_uses_independent_course_enrollment_owner_membership_with_tenant_fk_active_membership_validation_and_version_precondition
       - office_bulk_action_replay_returns_the_existing_durable_batch_report_for_a_consumed_preview
       - office_bulk_action_all_segment_mode_enumerates_all_server_pages_of_50_and_returns_one_aggregate_report
+      - student_all_segment_owner_assignment_processes_251_courses_in_server_chunks_with_one_resumable_report_and_preserves_instructors
       - office_bulk_action_aggregate_counters_use_bigint_stage5_columns_without_50_or_250_cap
       - office_bulk_action_persists_each_record_and_audit_in_its_own_transaction_with_unique_batch_record_boundary
       - office_bulk_action_checkpoint_next_offset_survives_process_interruption_and_resumes_remaining_records
@@ -74,6 +75,7 @@ changed_scope:
     remaining_runtime: []
     acceptance_evidence:
       - tests/Feature/SalesCrmSegmentsApiTest.php
+      - student_all_segment_251_course_chunking_and_resume_feature_test
       - student_segment_lifecycle_status_and_stage_filters_feature_test
       - student_owner_picker_staff_view_default_deny_feature_test
       - office_bulk_all_segment_251_record_chunking_and_resume_feature_test
