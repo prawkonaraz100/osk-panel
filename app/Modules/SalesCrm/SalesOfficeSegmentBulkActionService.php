@@ -57,6 +57,7 @@ final class SalesOfficeSegmentBulkActionService
         if ($subjectType === 'lead') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segments.view');
+            $this->requireLeadBulkExecutionGrant($sessionId, $organizationId);
             if ($selectionIds !== null) {
                 $requestedIds = array_values(array_unique(array_map('strval', $selectionIds)));
                 if ($requestedIds === [] || count($requestedIds) > 50 || count($requestedIds) !== count($selectionIds)) {
@@ -287,9 +288,12 @@ final class SalesOfficeSegmentBulkActionService
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.stage.change');
             }
             if ($preview->subject_type === 'student') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segments.view_students');
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
             } else {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.view');
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_segments.view');
+                $this->requireLeadBulkExecutionGrant($sessionId, $membership['organization_id']);
             }
             $batchId = (string) Str::uuid7();
             DB::transaction(function () use ($preview, $batchId, $membership, $ids, $idempotencyKey, $requestHash): void {
@@ -391,6 +395,15 @@ final class SalesOfficeSegmentBulkActionService
 
             return $this->report($membership['organization_id'], $batchId);
         });
+    }
+
+    private function requireLeadBulkExecutionGrant(string $sessionId, string $organizationId): void
+    {
+        try {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segment_actions.execute');
+        } catch (AuthorizationException) {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segment_actions.execute_all');
+        }
     }
 
     /** @return array<string, mixed> */
