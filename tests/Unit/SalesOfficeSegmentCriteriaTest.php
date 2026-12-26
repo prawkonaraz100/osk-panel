@@ -35,6 +35,7 @@ final class SalesOfficeSegmentCriteriaTest extends TestCase
         foreach ([
             ['raw_sql' => '1=1'],
             ['status' => ['completed', 'made_up']],
+            ['status' => 'theory'],
             ['course_id' => 'not-a-uuid'],
             ['overdue' => 'yes'],
         ] as $filters) {
@@ -52,8 +53,8 @@ final class SalesOfficeSegmentCriteriaTest extends TestCase
         $criteria = new SalesOfficeSegmentCriteria;
 
         self::assertSame(
-            ['status' => ['new', 'qualified'], 'overdue' => false],
-            $criteria->validate('lead', ['status' => ['new', 'qualified'], 'overdue' => false]),
+            ['status' => ['new', 'qualified'], 'category' => '123e4567-e89b-42d3-a456-426614174000', 'overdue' => false],
+            $criteria->validate('lead', ['status' => ['new', 'qualified'], 'category' => '123e4567-e89b-42d3-a456-426614174000', 'overdue' => false]),
         );
 
         $this->expectException(ValidationException::class);
