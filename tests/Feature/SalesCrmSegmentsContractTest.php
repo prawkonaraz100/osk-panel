@@ -12,10 +12,10 @@ final class SalesCrmSegmentsContractTest extends TestCase
         $plan = app(Stage5SalesCrmSegmentsMigrationPlan::class);
         $plan->validate();
 
-        $this->assertSame('sales-crm-segments-v1-2026-12-23', $plan->executionIdentity());
-        $this->assertSame(1, $plan->nodeCount());
-        $this->assertSame(1, $plan->implementedNodeCount());
-        $this->assertSame(3, $plan->implementedStepCount());
+        $this->assertSame('sales-crm-segments-v1-2026-12-26', $plan->executionIdentity());
+        $this->assertSame(2, $plan->nodeCount());
+        $this->assertSame(2, $plan->implementedNodeCount());
+        $this->assertSame(6, $plan->implementedStepCount());
         $this->assertSame(['preflight', 'expand', 'validate'], array_merge(
             array_column($plan->phaseSteps('preflight'), 'phase'),
             array_column($plan->phaseSteps('expand'), 'phase'),
