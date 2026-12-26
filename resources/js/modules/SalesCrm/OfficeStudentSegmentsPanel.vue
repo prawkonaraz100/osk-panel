@@ -200,7 +200,10 @@ onMounted(async () => {
       </label>
       <label v-if="canFinance">
         Zaległość finansowa
-        <select v-model="overdue" :disabled="busy">
+        <select
+          v-model="overdue"
+          :disabled="busy"
+        >
           <option value="">Dowolna</option>
           <option value="true">Zaległość</option>
           <option value="false">Bez zaległości</option>
@@ -208,7 +211,10 @@ onMounted(async () => {
       </label>
       <label v-if="canProgress">
         Postęp szkolenia
-        <select v-model="noProgress" :disabled="busy">
+        <select
+          v-model="noProgress"
+          :disabled="busy"
+        >
           <option value="">Dowolny</option>
           <option value="true">Brak postępu</option>
           <option value="false">Ma postęp</option>
@@ -216,7 +222,12 @@ onMounted(async () => {
       </label>
       <label>
         Statusy kursu
-        <select v-model="status" multiple :disabled="busy" aria-label="Statusy kursu">
+        <select
+          v-model="status"
+          multiple
+          :disabled="busy"
+          aria-label="Statusy kursu"
+        >
           <option value="enrolled">Zapisany</option>
           <option value="theory">Teoria</option>
           <option value="practical">Praktyka</option>
@@ -228,7 +239,10 @@ onMounted(async () => {
       </label>
       <label>
         Etap kursu
-        <select v-model="stage" :disabled="busy">
+        <select
+          v-model="stage"
+          :disabled="busy"
+        >
           <option value="">Dowolny etap</option>
           <option value="enrolled">Zapisany</option>
           <option value="theory">Teoria</option>
@@ -241,15 +255,28 @@ onMounted(async () => {
       </label>
       <label>
         Kategoria prawa jazdy
-        <input v-model="category" maxlength="16" placeholder="np. B" :disabled="busy">
+        <input
+          v-model="category"
+          maxlength="16"
+          placeholder="np. B"
+          :disabled="busy"
+        >
       </label>
       <label>
         ID kursu
-        <input v-model="courseId" placeholder="UUID kursu" :disabled="busy">
+        <input
+          v-model="courseId"
+          placeholder="UUID kursu"
+          :disabled="busy"
+        >
       </label>
       <label v-if="canCalendar">
         Termin jazdy do (ISO 8601)
-        <input v-model="nextDueBefore" placeholder="2027-01-31T23:59:59Z" :disabled="busy">
+        <input
+          v-model="nextDueBefore"
+          placeholder="2027-01-31T23:59:59Z"
+          :disabled="busy"
+        >
       </label>
       <button
         type="button"
@@ -304,7 +331,10 @@ onMounted(async () => {
       </label>
       <label v-if="canFinance">
         Zaległość finansowa
-        <select v-model="editOverdue" :disabled="busy">
+        <select
+          v-model="editOverdue"
+          :disabled="busy"
+        >
           <option value="">Dowolna</option>
           <option value="true">Zaległość</option>
           <option value="false">Bez zaległości</option>
@@ -312,7 +342,10 @@ onMounted(async () => {
       </label>
       <label v-if="canProgress">
         Postęp szkolenia
-        <select v-model="editNoProgress" :disabled="busy">
+        <select
+          v-model="editNoProgress"
+          :disabled="busy"
+        >
           <option value="">Dowolny</option>
           <option value="true">Brak postępu</option>
           <option value="false">Ma postęp</option>
@@ -320,7 +353,12 @@ onMounted(async () => {
       </label>
       <label>
         Statusy kursu
-        <select v-model="editStatus" multiple :disabled="busy" aria-label="Statusy kursu">
+        <select
+          v-model="editStatus"
+          multiple
+          :disabled="busy"
+          aria-label="Statusy kursu"
+        >
           <option value="enrolled">Zapisany</option>
           <option value="theory">Teoria</option>
           <option value="practical">Praktyka</option>
@@ -332,7 +370,10 @@ onMounted(async () => {
       </label>
       <label>
         Etap kursu
-        <select v-model="editStage" :disabled="busy">
+        <select
+          v-model="editStage"
+          :disabled="busy"
+        >
           <option value="">Dowolny etap</option>
           <option value="enrolled">Zapisany</option>
           <option value="theory">Teoria</option>
@@ -345,15 +386,28 @@ onMounted(async () => {
       </label>
       <label>
         Kategoria prawa jazdy
-        <input v-model="editCategory" maxlength="16" placeholder="np. B" :disabled="busy">
+        <input
+          v-model="editCategory"
+          maxlength="16"
+          placeholder="np. B"
+          :disabled="busy"
+        >
       </label>
       <label>
         ID kursu
-        <input v-model="editCourseId" placeholder="UUID kursu" :disabled="busy">
+        <input
+          v-model="editCourseId"
+          placeholder="UUID kursu"
+          :disabled="busy"
+        >
       </label>
       <label v-if="canCalendar">
         Termin jazdy do (ISO 8601)
-        <input v-model="editNextDueBefore" placeholder="2027-01-31T23:59:59Z" :disabled="busy">
+        <input
+          v-model="editNextDueBefore"
+          placeholder="2027-01-31T23:59:59Z"
+          :disabled="busy"
+        >
       </label>
       <button
         type="button"
