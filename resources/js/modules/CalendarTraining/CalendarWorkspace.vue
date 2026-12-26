@@ -5083,7 +5083,7 @@ function handleError(caught: unknown): void {
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(person.items, day.key, 'instructor')}`"
                     @dragenter.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, person.id, 'instructor')"
                     @dragover.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, person.id, 'instructor')"
-                    @drop.capture.prevent="dropLesson($event, day.key, person.id)
+                    @drop.capture.prevent="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <span
@@ -5281,7 +5281,7 @@ function handleError(caught: unknown): void {
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
                     @dragenter.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, vehicle.id, 'vehicle')"
                     @dragover.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, vehicle.id, 'vehicle')"
-                    @drop.prevent="dropVehicleLesson($event, day.key, vehicle.id)
+                    @drop.prevent="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <span
