@@ -853,6 +853,22 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'subject_type' => 'student', 'name' => 'Brak grantu widoczności pracowników', 'filters' => ['course_id' => $course['id']],
         ])->assertCreated()->json();
 
+        // actorWithSalesCrm() starts from the Owner template. Explicitly deny staff.view
+        // and remove its scope so this test really exercises default-deny rather than
+        // inheriting the owner's pre-existing grant.
+        DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'staff.view')
+            ->update(['granted' => false]);
+        DB::table('membership_permission_scopes')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'staff.view')
+            ->delete();
+        $this->assertSame(0, DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'staff.view')
+            ->where('granted', true)->count());
+
         $this->withSession($session)->getJson('/api/v1/course-owner-members')->assertForbidden();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
             'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => $ownerMembershipId,
@@ -869,6 +885,10 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('membership_id', $actor['membership_id'])
             ->where('permission_code', 'staff.view')
             ->update(['granted' => false]);
+        DB::table('membership_permission_scopes')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'staff.view')
+            ->delete();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
             'preview_token' => $preview['preview_token'], 'confirm_count' => 1, 'assigned_membership_id' => $ownerMembershipId,
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
