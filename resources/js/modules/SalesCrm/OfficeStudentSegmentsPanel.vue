@@ -66,7 +66,7 @@ const filters = computed(() => buildFilters(overdue.value, noProgress.value, sta
 
 async function loadOwners() {
   if (!props.canAssignOwner) return
-  owners.value = (await api<{ data: OwnerOption[] }>('/api/v1/course-owner-members')).data
+  owners.value = (await api<OwnerOption[]>('/api/v1/course-owner-members')).data
   if (!owners.value.some(item => item.id === bulkOwnerMembershipId.value)) bulkOwnerMembershipId.value = ''
 }
 async function loadSaved() {
