@@ -279,15 +279,24 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->withSession($session)->getJson('/api/v1/sales/office-segments/saved?subject_type=student')
             ->assertOk()->assertJsonPath('data', []);
 
-        $other = FoundationSchema::actorWithSalesCrm();
-        FoundationSchema::grant($other['membership_id'], 'crm_office_segments.view_students', ['organization']);
-        FoundationSchema::grant($other['membership_id'], 'crm_office_segments.manage_students', ['organization']);
-        $this->withSession(['auth_session_id' => $other['session_id']])
-            ->getJson('/api/v1/sales/office-segments/saved?subject_type=student')->assertOk()->assertJsonPath('data', []);
-        $this->withSession(['auth_session_id' => $other['session_id']])
-            ->patchJson('/api/v1/sales/office-segments/'.$created['id'], [
-                'name' => 'Nie moje', 'filters' => [],
-            ], ['If-Match' => '"v3"'])->assertNotFound();
+        $otherMembership = FoundationSchema::member($owner['organization_id']);
+        $otherUserId = DB::table('organization_memberships')->where('id', $otherMembership)->value('user_id');
+        $otherSessionId = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $otherSessionId,
+            'user_id' => $otherUserId,
+            'organization_membership_id' => $otherMembership,
+            'token_or_framework_session_hash' => hash('sha256', $otherSessionId),
+            'created_at' => now(),
+        ]);
+        FoundationSchema::grant($otherMembership, 'crm_office_segments.view_students', ['organization']);
+        FoundationSchema::grant($otherMembership, 'crm_office_segments.manage_students', ['organization']);
+        $otherSession = ['auth_session_id' => $otherSessionId];
+        $this->withSession($otherSession)->getJson('/api/v1/sales/office-segments/saved?subject_type=student')
+            ->assertOk()->assertJsonPath('data', []);
+        $this->withSession($otherSession)->patchJson('/api/v1/sales/office-segments/'.$created['id'], [
+            'name' => 'Nie moje', 'filters' => [],
+        ], ['If-Match' => '"v3"'])->assertNotFound();
 
         $this->assertGreaterThanOrEqual(3, DB::table('audit_logs')->where('organization_id', $owner['organization_id'])
             ->where('action', 'organization.settings.updated')->count());
