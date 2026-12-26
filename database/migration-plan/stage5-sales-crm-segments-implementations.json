@@ -63,7 +63,7 @@
       "phase": "expand",
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000005_add_independent_course_owner_membership.php",
       "migration_name": "2026_12_26_000005_add_independent_course_owner_membership",
-      "file_git_blob": "706d2a9380ddcc00df7d344aba38358545e8b74c",
+      "file_git_blob": "35a73ab1f1a4a8bf10c6bb710175d4a8ebf0148b",
       "restart_classification": "manual_review",
       "safe_down": false
     }
