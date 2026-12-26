@@ -265,6 +265,7 @@ const quickNextCourseId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<LessonDropTarget | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
+const weeklyDispatchDropTarget = ref<{ date: string; resourceId: string; resourceKind: 'instructor' | 'vehicle' } | null>(null)
 const weekTimelineRangeAnchor = ref<{
   dayKey: string
   dayElement: HTMLElement
@@ -1968,6 +1969,7 @@ function startLessonDrag(event: DragEvent, item: CalendarItem): void {
     : undefined
   const lessonId = source || item.source_id
   draggedLessonSourceId.value = lessonId
+  weeklyDispatchDropTarget.value = null
   if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
   event.dataTransfer.setData('application/x-osk-training-session', lessonId)
@@ -1991,6 +1993,18 @@ function consumeDraggedLessonId(event: DragEvent): string | null {
 function allowLessonDrop(event: DragEvent): void {
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+function trackWeeklyDispatchDropTarget(
+  event: DragEvent,
+  date: string,
+  resourceId: string,
+  resourceKind: 'instructor' | 'vehicle',
+): void {
+  allowLessonDrop(event)
+  if (draggedLessonSourceId.value !== null) {
+    weeklyDispatchDropTarget.value = { date, resourceId, resourceKind }
+  }
 }
 
 function dropWeeklyDispatchResourceAtPosition(
@@ -2079,6 +2093,13 @@ function dropWeeklyDispatchBoardAtPosition(event: DragEvent): void {
     ? event.target.closest<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`)
     : null
   const pointTargets = document.elementsFromPoint(event.clientX, event.clientY)
+  const trackedTarget = weeklyDispatchDropTarget.value
+  const trackedDay = trackedTarget && draggedLessonSourceId.value !== null
+    ? Array.from(board.querySelectorAll<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`))
+      .find(candidate => candidate.dataset.date === trackedTarget.date
+        && candidate.dataset.resourceId === trackedTarget.resourceId
+        && candidate.matches(trackedTarget.resourceKind === 'instructor' ? instructorSelector : vehicleSelector)) ?? null
+    : null
   const day = (eventTargetDay && board.contains(eventTargetDay) ? eventTargetDay : null)
     ?? pointTargets
       .map(target => target instanceof Element
@@ -2091,6 +2112,7 @@ function dropWeeklyDispatchBoardAtPosition(event: DragEvent): void {
         return event.clientX >= bounds.left && event.clientX <= bounds.right
           && event.clientY >= bounds.top && event.clientY <= bounds.bottom
       })
+    ?? trackedDay
   if (!day) return
 
   const resourceId = day.dataset.resourceId
@@ -2271,7 +2293,10 @@ function finishLessonDrag(event: DragEvent): void {
   // A drop handler consumes the lesson ID before dragend. Always clear any
   // remaining state so a cancelled or rejected drag cannot leak into the
   // next drag session.
-  if (event.type === 'dragend') draggedLessonSourceId.value = null
+  if (event.type === 'dragend') {
+    draggedLessonSourceId.value = null
+    weeklyDispatchDropTarget.value = null
+  }
 }
 
 function lessonStatus(item: CalendarItem): string {
@@ -5056,9 +5081,9 @@ function handleError(caught: unknown): void {
                     :data-resource-id="person.id"
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(person.items, day.key, 'instructor')}`"
-                    @dragenter.capture.prevent="allowLessonDrop"
-                    @dragover.capture.prevent="allowLessonDrop"
-                    @drop.capture.prevent="dropLesson($event, day.key, person.id)"
+                    @dragenter.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, person.id, 'instructor')"
+                    @dragover.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, person.id, 'instructor')"
+                    @drop.capture.prevent="dropLesson($event, day.key, person.id)
                   >
                     <h4>{{ day.label }}</h4>
                     <span
@@ -5254,9 +5279,9 @@ function handleError(caught: unknown): void {
                     :data-resource-id="vehicle.id"
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
-                    @dragenter.capture.prevent="allowLessonDrop"
-                    @dragover.capture.prevent="allowLessonDrop"
-                    @drop.prevent="dropVehicleLesson($event, day.key, vehicle.id)"
+                    @dragenter.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, vehicle.id, 'vehicle')"
+                    @dragover.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, vehicle.id, 'vehicle')"
+                    @drop.prevent="dropVehicleLesson($event, day.key, vehicle.id)
                   >
                     <h4>{{ day.label }}</h4>
                     <span
