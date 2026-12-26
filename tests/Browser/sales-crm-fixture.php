@@ -73,7 +73,14 @@ $withTeamViews = ($argv[2] ?? '') === 'with-team-views';
 $withTeamViewOnly = ($argv[2] ?? '') === 'with-team-view-only';
 $withOfficeSegments = ($argv[2] ?? '') === 'with-office-segments';
 $withOfficeBulkActions = ($argv[2] ?? '') === 'with-office-bulk-actions';
-$withOfficeStudentBulkActions = ($argv[2] ?? '') === 'with-office-student-bulk-actions';
+$officeStudentBulkPermissionDenials = [
+    'with-office-student-bulk-actions-without-courses-edit' => 'courses.edit',
+    'with-office-student-bulk-actions-without-staff-view' => 'staff.view',
+    'with-office-student-bulk-actions-without-execute-students' => 'crm_office_segment_actions.execute_students',
+];
+$officeStudentBulkMode = (string) ($argv[2] ?? '');
+$withOfficeStudentBulkActions = $officeStudentBulkMode === 'with-office-student-bulk-actions'
+    || array_key_exists($officeStudentBulkMode, $officeStudentBulkPermissionDenials);
 if ($withStudentAttention) {
     $argumentOffset = 3;
 }
@@ -184,7 +191,18 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
     foreach ($permissions as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
-    if ($withOfficeStudentBulkActions) {
+    $deniedStudentBulkPermission = $officeStudentBulkPermissionDenials[(string) ($GLOBALS['argv'][2] ?? '')] ?? null;
+    if (is_string($deniedStudentBulkPermission)) {
+        DB::table('membership_permissions')
+            ->where('membership_id', (string) $membership->id)
+            ->where('permission_code', $deniedStudentBulkPermission)
+            ->update(['granted' => false]);
+        DB::table('membership_permission_scopes')
+            ->where('membership_id', (string) $membership->id)
+            ->where('permission_code', $deniedStudentBulkPermission)
+            ->delete();
+    }
+    if ($withOfficeStudentBulkActions && ! is_string($deniedStudentBulkPermission)) {
         // A staff profile/instructor is not an organization membership. The owner
         // picker intentionally lists active same-OSK memberships only, so create
         // a second synthetic membership without granting it any permissions.
