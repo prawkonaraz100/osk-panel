@@ -3854,6 +3854,35 @@ test('office student owner assignment reports mixed per-record outcomes without 
   expect((await secondCourse.json()).lead_instructor_id).toBe(instructor.id)
 })
 
+test('office lead panel previews and executes an explicit whole-segment task batch', async ({ page }) => {
+  const owner = await registerOwner(page)
+  const fixture = JSON.parse(execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-bulk-actions'], { cwd: root, env: process.env, encoding: 'utf8' }))
+  await page.context().clearCookies()
+  await loginCrmOwner(page, owner)
+
+  await page.getByRole('button', { name: 'Segmentacja biura', exact: true }).click()
+  const panel = page.getByTestId('crm-private-segments')
+  await expect(panel.getByRole('button', { name: /Chromium — mieszane wyniki biura/ })).toBeVisible()
+  await panel.getByLabel('Operacja').selectOption('create_task')
+  await panel.getByLabel('Zakres operacji').selectOption('all_segment')
+  await panel.getByLabel('Tytuł zadania').fill('Kontakt z całym segmentem')
+  await panel.getByLabel('Termin follow-up (czas OSK)').fill('2026-12-27T12:00')
+
+  const preview = responseFor(page, '/api/v1/sales/office-segments/' + fixture.segment_id + '/bulk-actions/preview', 'POST')
+  await panel.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
+  expect((await preview).status()).toBe(200)
+  await expect(panel.getByRole('heading', { name: 'Podgląd: 2 leadów' })).toBeVisible()
+  await expect(panel.getByText(/Cały segment został zapisany w podglądzie/)).toBeVisible()
+  await panel.getByRole('checkbox', { name: /Potwierdzam operację dla dokładnie 2 leadów/ }).check()
+
+  const executed = responseFor(page, '/api/v1/sales/office-segments/' + fixture.segment_id + '/bulk-actions', 'POST')
+  await panel.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
+  expect((await executed).status()).toBe(200)
+  const report = await (await executed).json()
+  expect(report).toMatchObject({ total_count: 2, success_count: 2, status: 'completed', processed_count: 2, remaining_count: 0 })
+  await expect(panel.getByRole('region', { name: 'Trwały raport masowej akcji' })).toContainText('Zakończono cały segment')
+})
+
 test('office lead owner assignment reports mixed per-record outcomes in the real CRM panel', async ({ page }) => {
   const owner = await registerOwner(page)
   const fixture = JSON.parse(execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-bulk-actions'], { cwd: root, env: process.env, encoding: 'utf8' }))
