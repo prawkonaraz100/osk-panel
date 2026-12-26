@@ -502,6 +502,31 @@ final class SalesCrmSegmentsApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['subject_type']);
     }
 
+    public function test_office_lead_bulk_actions_require_an_explicit_execution_grant(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_segments.view', 'sales_segments.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $lead = app(SalesLeadService::class)->create($actor['session_id'], [
+            'first_name' => 'Bez', 'last_name' => 'Grantu', 'phone' => '500333759', 'source_code' => 'default-deny-bulk',
+        ], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Bez grantu akcji', 'criteria' => ['source_code' => 'default-deny-bulk'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_lead_owner',
+            'subject_type' => 'lead',
+            'assigned_membership_id' => FoundationSchema::member($actor['organization_id']),
+            'selection_ids' => [$lead['id']],
+        ])->assertForbidden();
+
+        $this->assertSame(0, DB::table('sales_office_bulk_action_previews')->where('organization_id', $actor['organization_id'])->count());
+        $this->assertSame(0, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
+    }
+
     public function test_office_bulk_lead_preview_contains_only_explicitly_selected_segment_members(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
