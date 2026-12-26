@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "plan_git_blob": "e2a0cc158b1afae5cc18aabf91527923272ace69",
+  "plan_git_blob": "fc9c0bc894859d20b015eef978592711ccfb77d7",
   "helper_git_blob": "7052eeeba9ae0f7a68e3a5c372724304c8bb4be6",
   "stage5_root": "database/migrations/stage5/sales-crm-segments",
   "implemented_steps": [
@@ -30,7 +30,37 @@
       "file_git_blob": "1bf9c117cd9f8e158e8e4f2d8d9edba64d05d641",
       "restart_classification": "manual_review",
       "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000002_create_sales_office_bulk_action_tables.php",
+      "migration_name": "2026_12_26_000002_create_sales_office_bulk_action_tables",
+      "file_git_blob": "da514e66f03dd7b71f471d9ec5d2923a1af61b79",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000003_add_idempotency_contract_to_sales_office_bulk_actions.php",
+      "migration_name": "2026_12_26_000003_add_idempotency_contract_to_sales_office_bulk_actions",
+      "file_git_blob": "4845ba8c1e9340765cd5c1fdbb8e526514938266",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000004_add_distinct_bulk_action_outcome_counts.php",
+      "migration_name": "2026_12_26_000004_add_distinct_bulk_action_outcome_counts",
+      "file_git_blob": "23f3f9761c90b4b97d273f3146363a51e4884136",
+      "restart_classification": "manual_review",
+      "safe_down": false
     }
   ],
-  "claim_any_DDL_implemented": true
+  "claim_any_DDL_implemented": true,
+  "additional_stage5_roots": [
+    "database/migrations/stage5/crm-office-bulk-actions"
+  ]
 }
