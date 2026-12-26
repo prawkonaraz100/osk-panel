@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Modules\\SalesCrm;
+namespace App\Modules\SalesCrm;
 
-use Carbon\\CarbonImmutable;
-use Illuminate\\Validation\\ValidationException;
+use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 
 final class SalesOfficeSegmentCriteria
 {
@@ -68,7 +68,7 @@ final class SalesOfficeSegmentCriteria
             }
             try {
                 $date = CarbonImmutable::parse($filters['next_due_before']);
-            } catch (\\Throwable) {
+            } catch (\Throwable) {
                 throw ValidationException::withMessages(['filters.next_due_before' => ['Nieprawidłowy termin.']]);
             }
             $filters['next_due_before'] = $date->utc()->toIso8601String();
