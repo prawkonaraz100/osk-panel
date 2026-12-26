@@ -351,40 +351,101 @@ onBeforeUnmount(() => {
     aria-label="Operacje masowe biura"
     data-testid="office-bulk-actions"
   >
-    <h3>Wspólne operacje masowe biura</h3>
-    <p>Wybierz typ segmentu, zakres i akcję. Każde wykonanie przechodzi przez podgląd, jawne potwierdzenie i jeden trwały raport zbiorczy.</p>
+    <h3
+    >
+      Wspólne operacje masowe biura
+    </h3>
+    <p
+    >
+      Wybierz typ segmentu, zakres i akcję. Każde wykonanie przechodzi przez podgląd, jawne potwierdzenie i jeden trwały raport zbiorczy.
+    </p>
 
     <div class="sales-form-grid">
       <label v-if="subjectOptions.length > 1">
         Typ segmentu
         <select v-model="subjectType">
-          <option v-for="option in subjectOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          <option
+            v-for="option in subjectOptions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }}
+          </option>
         </select>
       </label>
-      <p v-else-if="subjectOptions.length === 1">Typ segmentu: {{ subjectOptions[0].label }}</p>
+      <p
+        v-else-if="subjectOptions.length === 1"
+      >
+        Typ segmentu: {{ subjectOptions[0].label }}
+      </p>
 
       <label>
         Segment
-        <select v-model="selectedSegmentId" :disabled="loading || !segments.length">
-          <option value="">Wybierz segment</option>
-          <option v-for="segment in segments" :key="segment.id" :value="segment.id">{{ segment.name }}</option>
+        <select
+          v-model="selectedSegmentId"
+          :disabled="loading || !segments.length"
+        >
+          <option
+            value=""
+          >
+            Wybierz segment
+          </option>
+          <option
+            v-for="segment in segments"
+            :key="segment.id"
+            :value="segment.id"
+          >
+            {{ segment.name }}
+          </option>
         </select>
       </label>
-      <button type="button" class="button ghost" :disabled="loading || busy" @click="loadSegments">Odśwież segmenty</button>
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="loading || busy"
+        @click="loadSegments"
+      >
+        Odśwież segmenty
+      </button>
 
       <label v-if="selectedSegment && actionOptions.length">
         Operacja
-        <select v-model="action" :disabled="busy">
-          <option v-for="option in actionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        <select
+          v-model="action"
+          :disabled="busy"
+        >
+          <option
+            v-for="option in actionOptions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }}
+          </option>
         </select>
       </label>
 
       <label v-if="selectedSegment && actionOptions.length">
         Zakres operacji
-        <select v-model="selectionMode" :disabled="busy">
-          <option v-if="hasSelectedLeadIds" value="selected">Zaznaczone rekordy ({{ leadSelection.ids.length }})</option>
-          <option value="current_page">Pierwsze 50 rekordów segmentu</option>
-          <option value="all_segment">Cały segment — partie serwerowe po 50</option>
+        <select
+          v-model="selectionMode"
+          :disabled="busy"
+        >
+          <option
+            v-if="hasSelectedLeadIds"
+            value="selected"
+          >
+            Zaznaczone rekordy ({{ leadSelection.ids.length }})
+          </option>
+          <option
+            value="current_page"
+          >
+            Pierwsze 50 rekordów segmentu
+          </option>
+          <option
+            value="all_segment"
+          >
+            Cały segment — partie serwerowe po 50
+          </option>
         </select>
       </label>
     </div>
@@ -396,69 +457,185 @@ onBeforeUnmount(() => {
     >
       <label>
         {{ subjectType === 'student' ? 'Właściciel kursanta (aktywny członek OSK)' : 'Nowy właściciel' }}
-        <select v-model="ownerMembershipId" :disabled="busy || !members.length">
-          <option value="">Wybierz członka OSK</option>
-          <option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option>
+        <select
+          v-model="ownerMembershipId"
+          :disabled="busy || !members.length"
+        >
+          <option
+            value=""
+          >
+            Wybierz członka OSK
+          </option>
+          <option
+            v-for="member in members"
+            :key="member.id"
+            :value="member.id"
+          >
+            {{ member.label }}
+          </option>
         </select>
       </label>
     </section>
 
-    <section v-if="selectedSegment && action === 'create_follow_up_task'" class="sales-form-grid" aria-label="Zadanie follow-up">
+    <section
+      v-if="selectedSegment && action === 'create_follow_up_task'"
+      class="sales-form-grid"
+      aria-label="Zadanie follow-up"
+    >
       <label>
         Tytuł zadania
-        <input v-model="taskTitle" maxlength="160" :disabled="busy">
+        <input
+          v-model="taskTitle"
+          maxlength="160"
+          :disabled="busy"
+        >
       </label>
       <label>
         Termin follow-up (czas OSK)
-        <input v-model="taskDueAt" type="datetime-local" :disabled="busy">
+        <input
+          v-model="taskDueAt"
+          type="datetime-local"
+          :disabled="busy"
+        >
       </label>
       <label>
         Przypisz zadanie
-        <select v-model="taskAssignee" :disabled="busy">
-          <option value="">Bez przypisanego wykonawcy</option>
-          <option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option>
+        <select
+          v-model="taskAssignee"
+          :disabled="busy"
+        >
+          <option
+            value=""
+          >
+            Bez przypisanego wykonawcy
+          </option>
+          <option
+            v-for="member in members"
+            :key="member.id"
+            :value="member.id"
+          >
+            {{ member.label }}
+          </option>
         </select>
       </label>
     </section>
 
-    <section v-if="selectedSegment && action === 'transition_lead_status'" class="sales-form-grid" aria-label="Masowa zmiana statusu leadów">
+    <section
+      v-if="selectedSegment && action === 'transition_lead_status'"
+      class="sales-form-grid"
+      aria-label="Masowa zmiana statusu leadów"
+    >
       <label>
         Nowy status
-        <select v-model="targetLeadStatus" :disabled="busy">
-          <option value="new">Nowy</option>
-          <option value="contacted">Kontakt</option>
-          <option value="qualified">Zakwalifikowany</option>
-          <option value="offer_sent">Oferta wysłana</option>
-          <option value="lost">Utracony</option>
-          <option value="withdrawn">Wycofany</option>
+        <select
+          v-model="targetLeadStatus"
+          :disabled="busy"
+        >
+          <option
+            value="new"
+          >
+            Nowy
+          </option>
+          <option
+            value="contacted"
+          >
+            Kontakt
+          </option>
+          <option
+            value="qualified"
+          >
+            Zakwalifikowany
+          </option>
+          <option
+            value="offer_sent"
+          >
+            Oferta wysłana
+          </option>
+          <option
+            value="lost"
+          >
+            Utracony
+          </option>
+          <option
+            value="withdrawn"
+          >
+            Wycofany
+          </option>
         </select>
       </label>
       <label>
         Powód (opcjonalnie)
-        <input v-model="reason" maxlength="500" :disabled="busy">
+        <input
+          v-model="reason"
+          maxlength="500"
+          :disabled="busy"
+        >
       </label>
     </section>
 
-    <section v-if="selectedSegment && action === 'transition_course_stage'" class="sales-form-grid" aria-label="Masowa zmiana etapu kursów">
+    <section
+      v-if="selectedSegment && action === 'transition_course_stage'"
+      class="sales-form-grid"
+      aria-label="Masowa zmiana etapu kursów"
+    >
       <label>
         Docelowy etap
-        <select v-model="targetCourseStage" :disabled="busy">
-          <option value="unassigned">Nieprzypisany</option>
-          <option value="theory">Teoria</option>
-          <option value="practice">Praktyka</option>
-          <option value="documentation">Dokumentacja</option>
-          <option value="word_exam">Egzamin WORD</option>
-          <option value="supplementary_training">Szkolenie uzupełniające</option>
-          <option value="training_completed">Szkolenie zakończone</option>
+        <select
+          v-model="targetCourseStage"
+          :disabled="busy"
+        >
+          <option
+            value="unassigned"
+          >
+            Nieprzypisany
+          </option>
+          <option
+            value="theory"
+          >
+            Teoria
+          </option>
+          <option
+            value="practice"
+          >
+            Praktyka
+          </option>
+          <option
+            value="documentation"
+          >
+            Dokumentacja
+          </option>
+          <option
+            value="word_exam"
+          >
+            Egzamin WORD
+          </option>
+          <option
+            value="supplementary_training"
+          >
+            Szkolenie uzupełniające
+          </option>
+          <option
+            value="training_completed"
+          >
+            Szkolenie zakończone
+          </option>
         </select>
       </label>
       <label>
         Powód / kontekst (opcjonalnie)
-        <input v-model="reason" maxlength="500" :disabled="busy">
+        <input
+          v-model="reason"
+          maxlength="500"
+          :disabled="busy"
+        >
       </label>
     </section>
 
-    <p v-if="subjectType === 'lead' && hasSelectedLeadIds">Zaznaczono {{ leadSelection.ids.length }} leadów w panelu segmentu. Możesz wykonać akcję na zaznaczeniu albo na całym segmencie.</p>
+    <p
+      v-if="subjectType === 'lead' && hasSelectedLeadIds"
+    >
+      Zaznaczono {{ leadSelection.ids.length }} leadów w panelu segmentu. Możesz wykonać akcję na zaznaczeniu albo na całym segmencie.
+    </p>
 
     <button
       v-if="selectedSegment && actionOptions.length"
@@ -470,12 +647,40 @@ onBeforeUnmount(() => {
       Przygotuj podgląd operacji
     </button>
 
-    <p v-if="loading" role="status">Ładowanie segmentów…</p>
-    <p v-else-if="!segments.length && !error">Brak segmentów dostępnych do operacji dla tej roli.</p>
-    <p v-else-if="selectedSegment && !actionOptions.length">Brak grantów do wykonania operacji dla wybranego typu segmentu.</p>
-    <p v-if="selectionMode === 'selected' && !hasSelectedLeadIds" role="alert">Zaznaczenie wygasło lub dotyczy innego segmentu. Wybierz bieżącą partię albo zaznacz rekordy ponownie.</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
+    <p
+      v-if="loading"
+      role="status"
+    >
+      Ładowanie segmentów…
+    </p>
+    <p
+      v-else-if="!segments.length && !error"
+    >
+      Brak segmentów dostępnych do operacji dla tej roli.
+    </p>
+    <p
+      v-else-if="selectedSegment && !actionOptions.length"
+    >
+      Brak grantów do wykonania operacji dla wybranego typu segmentu.
+    </p>
+    <p
+      v-if="selectionMode === 'selected' && !hasSelectedLeadIds"
+      role="alert"
+    >
+      Zaznaczenie wygasło lub dotyczy innego segmentu. Wybierz bieżącą partię albo zaznacz rekordy ponownie.
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="notice"
+      role="status"
+    >
+      {{ notice }}
+    </p>
 
     <section
       v-if="preview"
@@ -484,32 +689,95 @@ onBeforeUnmount(() => {
       aria-modal="true"
       aria-label="Podgląd operacji masowej"
     >
-      <h4>Podgląd: {{ preview.count }} {{ subjectType === 'student' ? 'kursów' : 'leadów' }}</h4>
-      <p>Dokładny zakres: {{ preview.count }} rekordów · strona {{ preview.selection.page }} z {{ preview.selection.last_page }}. Serwer wykona całość w partiach po 50 rekordów.</p>
+      <h4
+      >
+        Podgląd: {{ preview.count }} {{ subjectType === 'student' ? 'kursów' : 'leadów' }}
+      </h4>
+      <p
+      >
+        Dokładny zakres: {{ preview.count }} rekordów · strona {{ preview.selection.page }} z {{ preview.selection.last_page }}. Serwer wykona całość w partiach po 50 rekordów.
+      </p>
       <ul>
-        <li v-for="record in preview.records.slice(0, 50)" :key="record.course_id ?? record.id">
+        <li
+          v-for="record in preview.records.slice(0, 50)"
+          :key="record.course_id ?? record.id"
+        >
           {{ record.label ?? record.name ?? record.id }} · {{ record.status ?? record.stage ?? 'rekord segmentu' }}
         </li>
       </ul>
-      <p v-if="preview.count > 50">Lista pokazuje pierwsze 50 rekordów; raport obejmuje pełny segment.</p>
+      <p
+        v-if="preview.count
+      >
+        50">Lista pokazuje pierwsze 50 rekordów; raport obejmuje pełny segment.
+      </p>
       <div class="segments-confirm">
         <label>
-          <input v-model="confirmed" type="checkbox">
+          <input
+            v-model="confirmed"
+            type="checkbox"
+          >
           Potwierdzam operację dla dokładnie {{ preview.count }} rekordów.
         </label>
-        <button type="button" class="button primary" :disabled="busy || !confirmed" @click="executeAction">Potwierdź i wykonaj</button>
-        <button type="button" class="button ghost" :disabled="busy" @click="clearPreview">Anuluj</button>
+        <button
+          type="button"
+          class="button primary"
+          :disabled="busy || !confirmed"
+          @click="executeAction"
+        >
+          Potwierdź i wykonaj
+        </button>
+        <button
+          type="button"
+          class="button ghost"
+          :disabled="busy"
+          @click="clearPreview"
+        >
+          Anuluj
+        </button>
       </div>
     </section>
 
-    <section v-if="report" class="sales-card" role="status" aria-label="Trwały raport masowej akcji">
-      <h4>Trwały raport masowej akcji</h4>
-      <p>Łącznie: {{ report.total_count }} · sukces: {{ report.success_count }} · błędy: {{ report.failure_count }} · konflikty: {{ report.conflict_count }} · odmowy: {{ report.denied_count }}</p>
-      <p>Stan: {{ report.status }} · wykonano: {{ report.processed_count }} · pozostało: {{ report.remaining_count }} · Raport: {{ report.batch_id }}</p>
-      <button v-if="report.can_resume && !report.stop_requested" type="button" class="button secondary" :disabled="busy" @click="pauseBatch">Zatrzymaj przed kolejną partią</button>
-      <button v-if="report.can_resume" type="button" class="button primary" :disabled="busy" @click="resumeBatch">Wznów następne 50 rekordów</button>
+    <section
+      v-if="report"
+      class="sales-card"
+      role="status"
+      aria-label="Trwały raport masowej akcji"
+    >
+      <h4
+      >
+        Trwały raport masowej akcji
+      </h4>
+      <p
+      >
+        Łącznie: {{ report.total_count }} · sukces: {{ report.success_count }} · błędy: {{ report.failure_count }} · konflikty: {{ report.conflict_count }} · odmowy: {{ report.denied_count }}
+      </p>
+      <p
+      >
+        Stan: {{ report.status }} · wykonano: {{ report.processed_count }} · pozostało: {{ report.remaining_count }} · Raport: {{ report.batch_id }}
+      </p>
+      <button
+        v-if="report.can_resume && !report.stop_requested"
+        type="button"
+        class="button secondary"
+        :disabled="busy"
+        @click="pauseBatch"
+      >
+        Zatrzymaj przed kolejną partią
+      </button>
+      <button
+        v-if="report.can_resume"
+        type="button"
+        class="button primary"
+        :disabled="busy"
+        @click="resumeBatch"
+      >
+        Wznów następne 50 rekordów
+      </button>
       <ul>
-        <li v-for="result in report.results" :key="result.record_id">
+        <li
+          v-for="result in report.results"
+          :key="result.record_id"
+        >
           {{ result.record_id }} — {{ result.status }}<span v-if="result.reason">: {{ result.reason }}</span>
         </li>
       </ul>
