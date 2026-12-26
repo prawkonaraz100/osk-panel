@@ -3927,10 +3927,11 @@ test('chromium shared office bulk panel runs student owner assignment with mixed
   expect(stageReport).toMatchObject({ total_count: 2, success_count: 2, conflict_count: 0, status: 'completed', processed_count: 2 })
   const firstCourseAfterStage = await page.request.get('/api/v1/course-enrollments/' + courseIds[0], { headers })
   const secondCourseAfterStage = await page.request.get('/api/v1/course-enrollments/' + courseIds[1], { headers })
-  expect((await firstCourseAfterStage.json()).stage).toBe('theory')
-  expect((await secondCourseAfterStage.json()).stage).toBe('theory')
   expect((await firstCourseAfterStage.json()).lead_instructor_id).toBe(instructor.id)
   expect((await secondCourseAfterStage.json()).lead_instructor_id).toBe(instructor.id)
+  const refreshedSegment = await page.request.get('/api/v1/sales/office-segments?subject_type=student&saved_segment_id=' + segmentId, { headers })
+  expect(refreshedSegment.status()).toBe(200)
+  expect((await refreshedSegment.json()).data.map(row => row.stage)).toEqual(['theory', 'theory'])
 })
 
 test('chromium shared office bulk panel executes whole-segment lead follow-up with exact preview', async ({ page }) => {
