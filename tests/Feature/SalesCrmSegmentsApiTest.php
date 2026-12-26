@@ -818,6 +818,92 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame($cancelledCourse['id'], $cancelledResults[0]['course_id']);
     }
 
+    public function test_student_all_segment_bulk_owner_assignment_processes_more_than_250_courses_in_one_resumable_report(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'staff.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $targetOwnerMembershipId = FoundationSchema::member($actor['organization_id']);
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'all-segment-student.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Instruktor', 'last_name' => 'PartiaKursantów', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $students = app(StudentService::class);
+        $courses = app(CourseEnrollmentService::class);
+        $courseIds = [];
+        for ($index = 0; $index < 251; $index++) {
+            $student = $students->create($actor['session_id'], [
+                'first_name' => 'Kursant',
+                'last_name' => 'Partia '.$index,
+                'birth_date' => '1990-01-01',
+                'no_pesel' => true,
+            ], (string) Str::uuid7());
+            $course = $courses->create($actor['session_id'], $student['id'], [
+                'training_type' => 'basic',
+                'driving_category_code' => 'B',
+                'pkk_number' => 'OFFICE-ALL-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-11T08:00:00+02:00',
+                'lead_instructor_id' => $instructor['id'],
+            ], (string) Str::uuid7());
+            $courseIds[] = $course['id'];
+        }
+
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student',
+            'name' => 'Pełny segment kursantów 251',
+            'filters' => [],
+        ])->assertCreated()->json();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_owner',
+            'subject_type' => 'student',
+            'assigned_membership_id' => $targetOwnerMembershipId,
+            'selection_mode' => 'all_segment',
+        ])->assertOk()
+            ->assertJsonPath('count', 251)
+            ->assertJsonPath('selection.total', 251)
+            ->assertJsonPath('selection.per_page', 50)
+            ->assertJsonPath('selection.last_page', 6)
+            ->json();
+
+        $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'],
+            'confirm_count' => 251,
+            'assigned_membership_id' => $targetOwnerMembershipId,
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('total_count', 251)
+            ->assertJsonPath('success_count', 50)
+            ->assertJsonPath('status', 'paused')
+            ->assertJsonPath('processed_count', 50)
+            ->assertJsonPath('remaining_count', 201)
+            ->assertJsonCount(50, 'results')
+            ->json();
+
+        $resumed = null;
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $resumed = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
+                ->assertOk()->json();
+            if ($resumed['status'] === 'completed') {
+                break;
+            }
+        }
+
+        $this->assertNotNull($resumed);
+        $this->assertSame(251, $resumed['total_count']);
+        $this->assertSame(251, $resumed['success_count']);
+        $this->assertSame('completed', $resumed['status']);
+        $this->assertSame(251, $resumed['processed_count']);
+        $this->assertSame(0, $resumed['remaining_count']);
+        $this->assertCount(251, $resumed['results']);
+        $this->assertSame(251, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->count());
+        $this->assertSame(251, DB::table('course_enrollments')->whereIn('id', $courseIds)->where('owner_membership_id', $targetOwnerMembershipId)->count());
+        $this->assertSame(251, DB::table('course_enrollments')->whereIn('id', $courseIds)->where('lead_instructor_id', $instructor['id'])->count());
+        $this->assertSame(251, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
+        $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->count());
+    }
+
     public function test_office_bulk_student_owner_assignment_uses_versioned_course_update_and_audit(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
