@@ -539,6 +539,10 @@ final class SalesOfficeSegmentBulkActionService
         if ($preview->subject_type === 'student') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
+            $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $preview->segment_id);
+            // Re-evaluate the exact source permission intersection at execute/resume,
+            // including finance, progress and calendar filters when those are present.
+            $this->officeSegments->list($sessionId, 'student', $filters, 1, 1);
             if ($preview->action === 'create_follow_up_task') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
             } elseif ($preview->action === 'assign_student_owner') {
@@ -629,28 +633,7 @@ final class SalesOfficeSegmentBulkActionService
             abort(409, 'Brak podglądu źródłowego dla wznowienia partii.');
         }
         /** @var object{record_context:string, action:string, subject_type:string, segment_id:string, action_payload:string} $preview */
-        if ($preview->subject_type === 'student') {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segments.view_students');
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
-            if ($preview->action === 'create_follow_up_task') {
-                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
-            } elseif ($preview->action === 'assign_student_owner') {
-                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
-            } elseif ($preview->action === 'transition_course_stage') {
-                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.stage.change');
-            }
-        } else {
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.view');
-            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_segments.view');
-            $this->requireLeadBulkExecutionGrant($sessionId, $membership['organization_id']);
-            if ($preview->action === 'assign_lead_owner') {
-                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.assign');
-            } elseif ($preview->action === 'transition_lead_status') {
-                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.transition');
-            } elseif ($preview->action === 'create_follow_up_task') {
-                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
-            }
-        }
+        $this->requireBatchExecutionGrants($sessionId, $membership['organization_id'], $preview);
         $payload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
         DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
             'status' => 'queued',
