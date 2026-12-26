@@ -145,12 +145,13 @@ final class SalesOfficeSegmentBulkActionService
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $idempotencyKey, string $requestId): array{
+    public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $idempotencyKey, string $requestId): array
+    {
         return DB::transaction(function () use ($sessionId, $segmentId, $token, $confirmCount, $payload, $idempotencyKey, $requestId): array {
 
             $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
             $membership = $this->tenant->activeMembershipForSession($sessionId);
-                DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
+            DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             if (($claims['organization_id'] ?? null) !== $membership['organization_id']
                 || ($claims['actor_membership_id'] ?? null) !== $membership['id']) {
                 throw new AuthorizationException('Podgląd należy do innego członka lub organizacji.');
