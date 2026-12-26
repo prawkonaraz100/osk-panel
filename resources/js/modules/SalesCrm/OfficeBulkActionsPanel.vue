@@ -326,6 +326,7 @@ function handleOfficeSelectionUpdated(event: Event) {
   const detail = (event as CustomEvent<{ subjectType?: SubjectType; segmentId?: string; ids?: string[] }>).detail
   if (detail?.subjectType === 'lead' && detail.segmentId) {
     leadSelection.value = { segmentId: detail.segmentId, ids: Array.isArray(detail.ids) ? detail.ids : [] }
+    clearPreview()
   }
 }
 
