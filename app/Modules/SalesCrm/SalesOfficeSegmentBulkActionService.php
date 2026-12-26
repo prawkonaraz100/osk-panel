@@ -93,7 +93,7 @@ final class SalesOfficeSegmentBulkActionService
             $page = $this->officeSegments->list($sessionId, 'student', $filters, $selectionPage, $selectionPerPage);
             $members = $page['data'];
             $selectionMeta = $page['meta'];
-            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'lead_instructor_id' => $row['lead_instructor_id'], 'version' => $row['version']], $members);
+            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'lead_instructor_id' => $row['lead_instructor_id'], 'owner_membership_id' => $row['owner_membership_id'], 'version' => $row['version']], $members);
         }
         /** @var list<array<string, mixed>> $context */
         if (in_array($action, ['transition_course_stage', 'assign_student_owner'], true) && collect($context)->contains(
@@ -121,7 +121,7 @@ final class SalesOfficeSegmentBulkActionService
                 'assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? ''),
             ],
             'assign_student_owner' => [
-                'assigned_instructor_id' => (string) ($payload['assigned_instructor_id'] ?? ''),
+                'assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? ''),
             ],
             'transition_lead_status' => [
                 'target_status' => (string) ($payload['target_status'] ?? ''),
@@ -135,8 +135,8 @@ final class SalesOfficeSegmentBulkActionService
         if ($action === 'create_follow_up_task' && ($actionPayload['title'] === '' || mb_strlen((string) $actionPayload['title']) > 160)) {
             throw ValidationException::withMessages(['title' => ['Tytuł zadania jest wymagany (maks. 160 znaków).']]);
         }
-        if ($action === 'assign_student_owner' && $actionPayload['assigned_instructor_id'] === '') {
-            throw ValidationException::withMessages(['assigned_instructor_id' => ['Wybierz opiekuna szkolenia.']]);
+        if ($action === 'assign_student_owner' && $actionPayload['assigned_membership_id'] === '') {
+            throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz właściciela kursanta.']]);
         }
         if ($action === 'assign_lead_owner' && $actionPayload['assigned_membership_id'] === '') {
             throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz opiekuna.']]);
@@ -212,8 +212,8 @@ final class SalesOfficeSegmentBulkActionService
             if ($preview->action === 'create_follow_up_task' && (! isset($payload['title'], $payload['due_at']))) {
                 throw ValidationException::withMessages(['action' => ['Tytuł i termin zadania są wymagane.']]);
             }
-            if ($preview->action === 'assign_student_owner' && ! isset($payload['assigned_instructor_id'])) {
-                throw ValidationException::withMessages(['assigned_instructor_id' => ['Wybierz opiekuna szkolenia.']]);
+            if ($preview->action === 'assign_student_owner' && ! isset($payload['assigned_membership_id'])) {
+                throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz właściciela kursanta.']]);
             }
             if ($preview->action === 'assign_lead_owner' && ! isset($payload['assigned_membership_id'])) {
                 throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz opiekuna.']]);
@@ -233,7 +233,7 @@ final class SalesOfficeSegmentBulkActionService
                     'assigned_membership_id' => $payload['assigned_membership_id'] ?? null,
                 ],
                 'assign_lead_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
-                'assign_student_owner' => ['assigned_instructor_id' => (string) ($payload['assigned_instructor_id'] ?? '')],
+                'assign_student_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
                 'transition_lead_status' => ['target_status' => (string) ($payload['target_status'] ?? ''), 'reason_code' => $payload['reason_code'] ?? null],
                 'transition_course_stage' => ['target_stage' => (string) ($payload['target_stage'] ?? ''), 'reason' => $payload['reason'] ?? null],
                 default => throw ValidationException::withMessages(['action' => ['Nieobsługiwana akcja.']]),
@@ -336,8 +336,8 @@ final class SalesOfficeSegmentBulkActionService
                         $course = $this->courses->changeStage($sessionId, (string) $record['course_id'], (string) $submittedPayload['target_stage'], is_string($submittedPayload['reason'] ?? null) ? $submittedPayload['reason'] : null, $requestId, '"v'.(int) $record['version'].'"');
                         $effect = ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
                     } else {
-                        $course = $this->courses->update($sessionId, (string) $record['course_id'], ['lead_instructor_id' => (string) $submittedPayload['assigned_instructor_id']], $requestId, '"v'.(int) $record['version'].'"');
-                        $effect = ['course_id' => $record['course_id'], 'lead_instructor_id' => $course['lead_instructor_id'] ?? $submittedPayload['assigned_instructor_id']];
+                        $course = $this->courses->update($sessionId, (string) $record['course_id'], ['owner_membership_id' => (string) $submittedPayload['assigned_membership_id']], $requestId, '"v'.(int) $record['version'].'"');
+                        $effect = ['course_id' => $record['course_id'], 'owner_membership_id' => $course['owner_membership_id'] ?? $submittedPayload['assigned_membership_id']];
                     }
                     $resultRecordId = (string) (in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id']);
                     $results[] = ['record_id' => $resultRecordId, 'status' => 'success', 'reason' => null, 'effect' => $effect];
