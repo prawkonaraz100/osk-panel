@@ -771,6 +771,53 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(0, DB::table('sales_office_bulk_action_results')->where('organization_id', $actor['organization_id'])->count());
     }
 
+    public function test_student_segment_status_uses_course_lifecycle_and_stage_uses_training_stage_independently(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'courses.stage.change', 'courses.cancel', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'segment-status.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Instruktor', 'last_name' => 'Status', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $courses = app(CourseEnrollmentService::class);
+        $students = app(StudentService::class);
+        $activeStudent = $students->create($actor['session_id'], [
+            'first_name' => 'Kursant', 'last_name' => 'Aktywny', 'birth_date' => '1990-01-01', 'no_pesel' => true,
+        ], (string) Str::uuid7());
+        $cancelledStudent = $students->create($actor['session_id'], [
+            'first_name' => 'Kursant', 'last_name' => 'Anulowany', 'birth_date' => '1991-01-01', 'no_pesel' => true,
+        ], (string) Str::uuid7());
+        $activeCourse = $courses->create($actor['session_id'], $activeStudent['id'], [
+            'training_type' => 'basic', 'driving_category_code' => 'B', 'pkk_number' => 'SEGMENT-ACTIVE-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $instructor['id'],
+        ], (string) Str::uuid7());
+        $cancelledCourse = $courses->create($actor['session_id'], $cancelledStudent['id'], [
+            'training_type' => 'basic', 'driving_category_code' => 'B', 'pkk_number' => 'SEGMENT-CANCELLED-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-12T08:00:00+02:00', 'lead_instructor_id' => $instructor['id'],
+        ], (string) Str::uuid7());
+        $courses->changeStage($actor['session_id'], $activeCourse['id'], 'practice', 'Próba filtra etapu', (string) Str::uuid7(), '"v1"');
+        $courses->cancel($actor['session_id'], $cancelledCourse['id'], 'Próba filtra statusu', (string) Str::uuid7(), '"v1"');
+
+        $session = ['auth_session_id' => $actor['session_id']];
+        $activeSegment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Aktywni na praktyce',
+            'filters' => ['status' => ['active'], 'stage' => 'practice'],
+        ])->assertCreated()->json();
+        $activeResults = $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student&saved_segment_id='.$activeSegment['id'])
+            ->assertOk()->assertJsonPath('meta.total', 1)->json('data');
+        $this->assertSame($activeCourse['id'], $activeResults[0]['course_id']);
+
+        $cancelledSegment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Anulowane kursy',
+            'filters' => ['status' => ['cancelled']],
+        ])->assertCreated()->json();
+        $cancelledResults = $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student&saved_segment_id='.$cancelledSegment['id'])
+            ->assertOk()->assertJsonPath('meta.total', 1)->json('data');
+        $this->assertSame($cancelledCourse['id'], $cancelledResults[0]['course_id']);
+    }
+
     public function test_office_bulk_student_owner_assignment_uses_versioned_course_update_and_audit(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
