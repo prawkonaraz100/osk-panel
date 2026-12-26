@@ -204,8 +204,8 @@ if (! $featureEnabled) {
     throw new RuntimeException('Sales CRM fixture did not persist explicit synthetic feature access.');
 }
 
-if ($withOfficeStudentBulkActions) {
-    // This fixture provisions permissions and resources only; no timestamp arguments follow.
+if ($withTeamViews || $withTeamViewOnly || $withOfficeSegments || $withOfficeStudentBulkActions) {
+    // These modes provision permissions and feature access only; no timestamp pairs follow.
     exit(0);
 }
 
