@@ -36,12 +36,13 @@ changed_scope:
       - office_bulk_action_preview_selects_one_explicit_page_with_page_size_limited_to_50_and_returns_total_last_page_metadata
       - lead_bulk_owner_assignment_reuses_sales_lead_assign_domain_command_with_record_version_precondition
       - lead_bulk_status_transition_reuses_sales_lead_transition_domain_command_with_record_version_precondition
+      - student_course_stage_bulk_transition_reuses_course_enrollment_stage_command_with_course_version_precondition
       - office_bulk_action_replay_returns_the_existing_durable_batch_report_for_a_consumed_preview
       - office_bulk_action_results_write_per_record_success_failure_conflict_or_denial_audit_events
       - weekly_dispatch_resource_lesson_cards_are_native_drag_sources_with_separate_edit_action
       - crm_permission_metadata_exposes_only_explicitly_granted_team_and_student_segment_capabilities
     remaining_runtime:
-      - student_owner_assignment_and_authorized_course_stage_transitions_in_office_bulk_action_runtime
+      - student_owner_assignment_in_office_bulk_action_runtime
       - crash_resumable_per_record_transactions_and_parallel_idempotency_for_office_bulk_batches
       - shared_office_panel_for_all_lead_and_student_bulk_actions_with_exact_preview_and_explicit_confirmation
       - per_record_audit_for_conflict_and_denial_outcomes
