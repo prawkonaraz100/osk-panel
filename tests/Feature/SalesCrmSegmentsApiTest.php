@@ -303,6 +303,26 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(2, $updated['version']);
     }
 
+    public function test_student_segment_visibility_does_not_replace_underlying_student_and_course_grants(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($actor['membership_id'], 'crm_office_segments.view_students', ['organization']);
+        $session = ['auth_session_id' => $actor['session_id']];
+
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments/saved?subject_type=student')
+            ->assertOk()->assertJsonPath('data', []);
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student')
+            ->assertForbidden();
+
+        FoundationSchema::grant($actor['membership_id'], 'students.view', ['organization']);
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student')
+            ->assertForbidden();
+
+        FoundationSchema::grant($actor['membership_id'], 'courses.view', ['organization']);
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student')
+            ->assertOk()->assertJsonPath('subject_type', 'student');
+    }
+
     public function test_student_office_segment_management_is_default_deny(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
