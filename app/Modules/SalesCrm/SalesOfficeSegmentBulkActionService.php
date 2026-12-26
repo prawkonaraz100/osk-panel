@@ -64,7 +64,7 @@ final class SalesOfficeSegmentBulkActionService
             $page = $this->officeSegments->list($sessionId, 'student', $filters, $selectionPage, $selectionPerPage);
             $members = $page['data'];
             $selectionMeta = $page['meta'];
-            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'version' => $row['version']], $members);
+            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'lead_instructor_id' => $row['lead_instructor_id'], 'version' => $row['version']], $members);
         }
         /** @var list<array<string, mixed>> $context */
         if (in_array($action, ['transition_course_stage', 'assign_student_owner'], true) && collect($context)->contains(
