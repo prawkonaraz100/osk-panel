@@ -763,7 +763,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
     public function test_office_bulk_student_owner_assignment_uses_versioned_course_update_and_audit(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
-        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'staff.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $instructorService = app(StaffService::class);
