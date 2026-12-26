@@ -119,10 +119,6 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     $argumentOffset = 3;
 }
 DB::transaction(function () use ($membership, $withStudentAttention, $withTeamViews, $withTeamViewOnly, $withOfficeSegments, $withOfficeBulkActions, $withOfficeStudentBulkActions): void {
-    DB::table('organization_feature_access')->updateOrInsert(
-        ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
-        ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
-    );
     $permissions = ['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'crm_notes.view', 'crm_notes.manage', 'crm_attachments.view', 'crm_attachments.manage', 'crm_communication_templates.view', 'crm_communication_templates.manage', 'training_sessions.create', 'courses.create'];
     if ($withStudentAttention) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'];
@@ -177,18 +173,25 @@ if ($withOfficeBulkActions) {
     if ($granted !== count($permissions)) {
         throw new RuntimeException('Sales CRM fixture did not persist every requested organization grant.');
     }
-    $featureEnabled = DB::table('organization_feature_access')
-        ->where('organization_id', (string) $membership->organization_id)
-        ->where('feature_code', 'sales_crm')
-        ->where('enabled', true)
-        ->exists();
-    if (! $featureEnabled) {
-        throw new RuntimeException('Sales CRM fixture did not explicitly enable the synthetic organization feature.');
-    }
     // Re-running a timestamp-only fixture must not revoke an authenticated browser session.
     if ($existingGrants !== count($permissions)) {
         DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
     }
+// Feature access is a separate, explicit test-fixture decision. Persist it after
+// permission grants so the grant helper cannot leave the synthetic OSK disabled.
+DB::table('organization_feature_access')->updateOrInsert(
+    ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
+    ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
+);
+$featureEnabled = DB::table('organization_feature_access')
+    ->where('organization_id', (string) $membership->organization_id)
+    ->where('feature_code', 'sales_crm')
+    ->where('enabled', true)
+    ->exists();
+if (! $featureEnabled) {
+    throw new RuntimeException('Sales CRM fixture did not persist explicit synthetic feature access.');
+}
+
     DB::table('locations')->insert([
         'id' => (string) Str::uuid7(),
         'organization_id' => (string) $membership->organization_id,
