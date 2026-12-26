@@ -1728,6 +1728,8 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           label="zapytania"
           :filters="{ filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction }"
           :busy="busy"
+          :can-view-team="can('crm_saved_views.view_team')"
+          :can-manage-team="can('crm_saved_views.manage_team')"
           @apply="restoreView"
         />
         <SalesContactQueue
