@@ -95,14 +95,28 @@ if (($argv[2] ?? '') === 'bump-course-version') {
     if (! Str::isUuid($courseId)) {
         throw new RuntimeException('Synthetic course ID required for version bump.');
     }
+    $course = DB::table('course_enrollments')
+        ->where('organization_id', (string) $membership->organization_id)
+        ->where('id', $courseId)
+        ->first(['version']);
+    if ($course === null || (int) $course->version < 1) {
+        throw new RuntimeException('Synthetic course was not found for version bump.');
+    }
+    $expectedVersion = (int) $course->version;
     $updated = DB::table('course_enrollments')
         ->where('organization_id', (string) $membership->organization_id)
         ->where('id', $courseId)
-        ->increment('version', 1, ['updated_at' => now()]);
-    if ($updated !== 1) {
-        throw new RuntimeException('Synthetic course was not found for version bump.');
+        ->where('version', $expectedVersion)
+        ->update(['version' => $expectedVersion + 1, 'updated_at' => now()]);
+    $persistedVersion = DB::table('course_enrollments')
+        ->where('organization_id', (string) $membership->organization_id)
+        ->where('id', $courseId)
+        ->value('version');
+    if ($updated !== 1 || (int) $persistedVersion !== $expectedVersion + 1) {
+        throw new RuntimeException('Synthetic course version bump was not persisted.');
     }
 
+    fwrite(STDOUT, 'COURSE_VERSION_BUMPED='.(string) $persistedVersion.PHP_EOL);
     exit(0);
 }
 if (($argv[2] ?? '') === 'change-authorization-version') {
