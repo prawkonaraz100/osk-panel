@@ -128,7 +128,7 @@ final class SalesOfficeSegmentBulkActionService
                 $results[] = ['record_id' => $record['id'], 'status' => 'failed', 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
             }
         }
-        DB::transaction(function () use ($results, $batchId, $membership): void {
+        DB::transaction(function () use ($results, $batchId, $membership, $preview): void {
             foreach ($results as $result) {
                 DB::table('sales_office_bulk_action_results')->insert([
                     'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
