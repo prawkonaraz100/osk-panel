@@ -561,7 +561,7 @@ operations:
 coverage_status:
   stage3_contract_gate: PASS
   frozen_at: 2026-12-24
-  coverage_change_note: Intentional addition of two office bulk-action HTTP capabilities: an explicit preview endpoint and a durable batch-report endpoint. Both have dedicated canonical operations and requirement rows; the existing execute endpoint remains one operation.
+  coverage_change_note: 'Intentional addition of two office bulk-action HTTP capabilities: an explicit preview endpoint and a durable batch-report endpoint. Both have dedicated canonical operations and requirement rows; the existing execute endpoint remains one operation.'
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
   http_requirement_rows: 336
