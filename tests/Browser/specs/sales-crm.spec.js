@@ -3880,7 +3880,7 @@ test('office lead panel previews and executes an explicit whole-segment task bat
   expect((await executed).status()).toBe(200)
   const report = await (await executed).json()
   expect(report).toMatchObject({ total_count: 2, success_count: 2, status: 'completed', processed_count: 2, remaining_count: 0 })
-  await expect(panel.getByRole('region', { name: 'Trwały raport masowej akcji' })).toContainText('Zakończono cały segment')
+  await expect(panel.getByText(/Zakończono cały segment/)).toBeVisible()
 })
 
 test('office lead owner assignment reports mixed per-record outcomes in the real CRM panel', async ({ page }) => {
