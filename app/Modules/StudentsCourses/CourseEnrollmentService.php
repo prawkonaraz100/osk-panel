@@ -269,6 +269,13 @@ final class CourseEnrollmentService
                 $this->assertInstructor($actor['organization_id'], (string) $input['lead_instructor_id']);
                 $updates['lead_instructor_id'] = (string) $input['lead_instructor_id'];
             }
+            if (array_key_exists('owner_membership_id', $input)) {
+                $ownerMembershipId = $input['owner_membership_id'];
+                if ($ownerMembershipId !== null && ! DB::table('organization_memberships')->where('organization_id', $actor['organization_id'])->where('id', $ownerMembershipId)->where('status', 'active')->exists()) {
+                    throw ResourceDomainException::rule('Course owner must be an active membership in this organization.');
+                }
+                $updates['owner_membership_id'] = $ownerMembershipId;
+            }
             if (array_key_exists('location_id', $input)) {
                 $this->assertLocation($actor['organization_id'], $input['location_id']);
                 $updates['location_id'] = $input['location_id'];
@@ -1474,6 +1481,7 @@ final class CourseEnrollmentService
             'declared_theory_minutes' => (int) ($data['declared_theory_minutes'] ?? 0),
             'declared_practical_minutes' => (int) ($data['declared_practical_minutes'] ?? 0),
             'lead_instructor_id' => (string) ($data['lead_instructor_id'] ?? ''),
+            'owner_membership_id' => ($data['owner_membership_id'] ?? null) === null ? null : (string) $data['owner_membership_id'],
             'location_id' => ($data['location_id'] ?? null) === null ? null : (string) $data['location_id'],
             'training_stage' => (string) ($data['training_stage'] ?? ''),
             'cancelled_at' => ($data['cancelled_at'] ?? null) === null ? null : (string) $data['cancelled_at'],
