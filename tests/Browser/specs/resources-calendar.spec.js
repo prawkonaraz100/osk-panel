@@ -9657,7 +9657,8 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
     const resource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + targetInstructor.id + '"]')
     const tuesday = resource.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
     const slot = tuesday.getByTestId('weekly-dispatch-instructor-availability')
-    await expect(dragHandle).toHaveAttribute('draggable', 'true')
+    await expect(queueCard).toHaveAttribute('draggable', 'true')
+    await expect(dragHandle).toBeVisible()
     await expect(slot).toHaveCount(1)
     await expect(slot).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*09:00–10:30/)
 
@@ -9666,7 +9667,7 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
       if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writes.push(request)
     }
     timezonePage.on('request', observeWrites)
-    await dragLessonToTarget(dragHandle, slot)
+    await dragLessonToTarget(queueCard, slot)
 
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
@@ -9910,13 +9911,14 @@ test('weekly dispatch assigns an unassigned vehicle from the queue through a con
     const queueCard = board.getByTestId('weekly-dispatch-unassigned').filter({ hasText: 'Jazda bez pojazdu do okna' })
     const queueDragHandle = queueCard.getByTestId('weekly-dispatch-unassigned-drag-handle')
     await expect(queueCard).toBeVisible()
-    await expect(queueDragHandle).toHaveAttribute('draggable', 'true')
-    await dragLessonToTarget(queueDragHandle, shortVehicleWindow)
+    await expect(queueCard).toHaveAttribute('draggable', 'true')
+    await expect(queueDragHandle).toBeVisible()
+    await dragLessonToTarget(queueCard, shortVehicleWindow)
     await expect(timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })).toHaveCount(0)
     expect(writes).toHaveLength(0)
     await expect(queueCard).toBeVisible()
 
-    await dragLessonToTarget(queueDragHandle, vehicleWindow)
+    await dragLessonToTarget(queueCard, vehicleWindow)
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
