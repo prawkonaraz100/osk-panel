@@ -533,6 +533,41 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_conflicted')->count());
     }
 
+    public function test_office_bulk_course_stage_execution_rechecks_explicit_grant_after_preview(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.stage.change', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $student = app(StudentService::class)->create($actor['session_id'], [
+            'first_name' => 'Kursant', 'last_name' => 'Zmiana Etapu', 'pesel' => '02070803628',
+        ], (string) Str::uuid7());
+        $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
+            'training_type' => 'basic', 'driving_category_code' => 'B', 'pkk_number' => 'STAGE-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-11T08:00:00+02:00',
+        ], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Kursanci do zmiany etapu', 'filters' => ['course_id' => $course['id']],
+        ])->assertCreated()->json();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'transition_course_stage', 'subject_type' => 'student', 'target_stage' => 'theory',
+        ])->assertOk()->assertJsonPath('count', 1)->json();
+
+        DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'courses.stage.change')
+            ->update(['granted' => false, 'updated_at' => now()]);
+
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 1, 'target_stage' => 'theory',
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
+
+        $this->assertSame(1, (int) DB::table('course_enrollments')->where('id', $course['id'])->value('version'));
+        $this->assertSame(0, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
+        $this->assertSame(0, DB::table('sales_office_bulk_action_results')->where('organization_id', $actor['organization_id'])->count());
+    }
+
     public function test_office_bulk_student_owner_assignment_uses_versioned_course_update_and_audit(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
