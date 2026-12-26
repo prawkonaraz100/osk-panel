@@ -8,7 +8,7 @@ type StudentPageMeta = { page: number; per_page: number; total: number; last_pag
 type BulkPreview = { preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string }>; selection: StudentPageMeta; expires_at: string }
 type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
-const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean }>()
+const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean }>()
 const saved = ref<SavedSegment[]>([])
 const selectedId = ref('')
 const rows = ref<StudentRow[]>([])
@@ -33,6 +33,7 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const bulkTargetStage = ref('theory')
+const bulkInstructorId = ref('')
 const bulkReason = ref('')
 const bulkPreview = ref<BulkPreview | null>(null)
 const bulkReport = ref<BulkReport | null>(null)
@@ -189,6 +190,45 @@ async function previewCourseStageBatch() {
   }
 }
 
+async function previewStudentOwnerBatch() {
+  if (!selectedId.value || !props.canAssignOwner || !bulkInstructorId.value.trim() || rows.value.length === 0) return
+  bulkBusy.value = true
+  bulkError.value = ''
+  bulkReport.value = null
+  try {
+    const result = (await api<BulkPreview>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions/preview', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'assign_student_owner', subject_type: 'student', assigned_instructor_id: bulkInstructorId.value.trim(), selection_page: pageMeta.value.page, selection_per_page: pageMeta.value.per_page }),
+    })).data
+    bulkPreview.value = result
+  } catch (caught) {
+    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się przygotować podglądu zmiany opiekuna.'
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
+async function executeStudentOwnerBatch() {
+  const preview = bulkPreview.value
+  if (!preview || !selectedId.value || !props.canAssignOwner) return
+  if (!window.confirm('Przypisać opiekuna szkolenia dla dokładnie ' + preview.count + ' kursów z bieżącej partii?')) return
+  bulkBusy.value = true
+  bulkError.value = ''
+  try {
+    const result = (await api<BulkReport>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ preview_token: preview.preview_token, confirm_count: preview.count, assigned_instructor_id: bulkInstructorId.value.trim() }),
+    })).data
+    bulkReport.value = result
+    bulkPreview.value = null
+    await loadRows(pageMeta.value.page)
+  } catch (caught) {
+    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się wykonać zmiany opiekuna.'
+  } finally {
+    bulkBusy.value = false
+  }
+}
 async function executeCourseStageBatch() {
   const preview = bulkPreview.value
   if (!preview || !selectedId.value || !props.canStage) return
@@ -525,6 +565,19 @@ onMounted(async () => {
         Podgląd zmiany etapu bieżącej partii
       </button>
     </section>
+    <section
+      v-if="selected && canAssignOwner"
+      class="sales-form-grid"
+      aria-label="Masowe przypisanie opiekuna szkolenia"
+    >
+      <label>
+        ID opiekuna szkolenia (aktywnego instruktora)
+        <input v-model="bulkInstructorId" autocomplete="off" placeholder="UUID profilu instruktora" :disabled="bulkBusy">
+      </label>
+      <button type="button" class="button secondary" :disabled="bulkBusy || !rows.length || !bulkInstructorId.trim()" @click="previewStudentOwnerBatch">
+        Podgląd przypisania opiekuna bieżącej partii
+      </button>
+    </section>
     <p
       v-if="bulkError"
       role="alert"
@@ -556,7 +609,7 @@ onMounted(async () => {
         type="button"
         class="button primary"
         :disabled="bulkBusy"
-        @click="executeCourseStageBatch"
+        @click="bulkPreview.action === 'assign_student_owner' ? executeStudentOwnerBatch() : executeCourseStageBatch()"
       >
         Potwierdź i wykonaj
       </button>
