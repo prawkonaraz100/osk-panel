@@ -42,6 +42,7 @@ use App\Modules\SalesCrm\SalesCrmSegmentsController;
 use App\Modules\SalesCrm\SalesLeadController;
 use App\Modules\SalesCrm\SalesLeadPrivacyController;
 use App\Modules\SalesCrm\SalesOfficeSegmentController;
+use App\Modules\SalesCrm\SalesOfficeSegmentBulkActionController;
 use App\Modules\SalesCrm\SalesStudentAttentionQueueController;
 use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
@@ -133,6 +134,9 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
         Route::patch('/sales/office-segments/{segmentId}', [SalesOfficeSegmentController::class, 'update'])->whereUuid('segmentId');
         Route::post('/sales/office-segments/{segmentId}/archive', [SalesOfficeSegmentController::class, 'archive'])->whereUuid('segmentId');
         Route::get('/sales/office-segments', [SalesOfficeSegmentController::class, 'index']);
+        Route::post('/sales/office-segments/{segmentId}/bulk-actions/preview', [SalesOfficeSegmentBulkActionController::class, 'preview'])->whereUuid('segmentId');
+        Route::post('/sales/office-segments/{segmentId}/bulk-actions', [SalesOfficeSegmentBulkActionController::class, 'execute'])->whereUuid('segmentId');
+        Route::get('/sales/office-segments/bulk-action-reports/{batchId}', [SalesOfficeSegmentBulkActionController::class, 'report'])->whereUuid('batchId');
         Route::get('/sales/segments', [SalesCrmSegmentsController::class, 'index']);
         Route::post('/sales/segments', [SalesCrmSegmentsController::class, 'store']);
         Route::post('/sales/segments/{segmentId}/snapshots', [SalesCrmSegmentsController::class, 'snapshot'])->whereUuid('segmentId');

@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Modules\SalesCrm;
+
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+final class SalesOfficeSegmentBulkActionService
+{
+    public function __construct(
+        private readonly TenantAuthorizer $tenant,
+        private readonly SalesOfficeSegmentService $officeSegments,
+        private readonly SalesCrmSegmentsService $leadSegments,
+        private readonly SalesLeadService $leads,
+    ) {}
+
+    public function preview(string $sessionId, string $segmentId, string $action, array $payload, string $requestId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        if ($action !== 'create_follow_up_task') {
+            throw ValidationException::withMessages(['action' => ['Ta operacja nie jest jeszcze dostępna w panelu segmentów.']]);
+        }
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
+        $subjectType = $payload['subject_type'] ?? null;
+        if (! in_array($subjectType, ['lead', 'student'], true)) {
+            throw ValidationException::withMessages(['subject_type' => ['Wybierz segment leadów albo kursantów.']]);
+        }
+        if ($subjectType === 'lead') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segments.view');
+            $members = $this->leadSegments->leads($sessionId, $segmentId, 1, 50)['data'];
+            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'label' => $row['label']], $members);
+        } else {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
+            $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $segmentId);
+            $members = $this->officeSegments->list($sessionId, 'student', $filters)['data'];
+            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label']], $members);
+            $context = array_slice($context, 0, 50);
+        }
+        if ($context === [] || count($context) > 50) {
+            throw ValidationException::withMessages(['segment' => ['Segment musi zawierać od 1 do 50 rekordów.']]);
+        }
+        $title = trim((string) ($payload['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 160) {
+            throw ValidationException::withMessages(['title' => ['Tytuł zadania jest wymagany (maks. 160 znaków).']]);
+        }
+        $dueAt = CarbonImmutable::parse((string) ($payload['due_at'] ?? ''))->utc();
+        $assignee = $payload['assigned_membership_id'] ?? null;
+        $recordIds = array_values(array_map(static fn (array $row): string => $row['id'], $context));
+        $previewId = (string) Str::uuid7();
+        $expiresAt = now()->addMinutes(10);
+        DB::table('sales_office_bulk_action_previews')->insert([
+            'id' => $previewId, 'organization_id' => $organizationId, 'actor_membership_id' => $membership['id'],
+            'subject_type' => $subjectType, 'segment_id' => $segmentId, 'action' => $action,
+            'record_ids' => json_encode($recordIds, JSON_THROW_ON_ERROR),
+            'record_context' => json_encode($context, JSON_THROW_ON_ERROR),
+            'selection_hash' => hash('sha256', json_encode([$subjectType, $segmentId, $action, $recordIds, $title, $dueAt->toIso8601String(), $assignee], JSON_THROW_ON_ERROR)),
+            'expires_at' => $expiresAt, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return [
+            'preview_token' => Crypt::encryptString(json_encode(['id' => $previewId, 'organization_id' => $organizationId, 'actor_membership_id' => $membership['id']], JSON_THROW_ON_ERROR)),
+            'subject_type' => $subjectType, 'action' => $action, 'count' => count($context),
+            'records' => $context, 'effect' => ['title' => $title, 'due_at' => $dueAt->toIso8601String(), 'assigned_membership_id' => $assignee],
+            'expires_at' => $expiresAt->toIso8601String(),
+        ];
+    }
+
+    public function execute(string $sessionId, string $token, int $confirmCount, array $payload, string $requestId): array
+    {
+        $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        if (($claims['organization_id'] ?? null) !== $membership['organization_id']
+            || ($claims['actor_membership_id'] ?? null) !== $membership['id']) {
+            throw new AuthorizationException('Podgląd należy do innego członka lub organizacji.');
+        }
+        $preview = DB::table('sales_office_bulk_action_previews')->where('organization_id', $membership['organization_id'])
+            ->where('id', $claims['id'])->lockForUpdate()->first();
+        if ($preview === null || $preview->consumed_at !== null || CarbonImmutable::parse($preview->expires_at)->isPast()) {
+            abort(409, 'Podgląd wygasł lub został już wykorzystany.');
+        }
+        $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
+        if ($confirmCount !== count($ids)) {
+            abort(422, 'Potwierdzona liczba nie odpowiada podglądowi.');
+        }
+        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+        if ($preview->subject_type === 'student') {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
+        } else {
+            $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_segments.view');
+        }
+        $batchId = (string) Str::uuid7();
+        DB::transaction(function () use ($preview, $batchId, $membership, $ids): void {
+            $affected = DB::table('sales_office_bulk_action_previews')->where('id', $preview->id)
+                ->whereNull('consumed_at')->update(['consumed_at' => now(), 'updated_at' => now()]);
+            if ($affected !== 1) abort(409, 'Podgląd został już wykorzystany.');
+            DB::table('sales_office_bulk_action_batches')->insert([
+                'id' => $batchId, 'organization_id' => $membership['organization_id'], 'preview_id' => $preview->id,
+                'actor_membership_id' => $membership['id'], 'subject_type' => $preview->subject_type,
+                'segment_id' => $preview->segment_id, 'action' => $preview->action, 'total_count' => count($ids),
+                'success_count' => 0, 'failure_count' => 0, 'executed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+        $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
+        $results = [];
+        foreach ($context as $record) {
+            try {
+                $taskInput = [
+                    'title' => (string) $payload['title'],
+                    'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(),
+                    'priority' => (int) ($payload['priority'] ?? 2),
+                    'assigned_membership_id' => $payload['assigned_membership_id'] ?? null,
+                ];
+                $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
+                $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
+                $results[] = ['record_id' => $record['id'], 'status' => 'success', 'reason' => null, 'effect' => ['task_id' => $task['id']]];
+            } catch (Throwable $error) {
+                $results[] = ['record_id' => $record['id'], 'status' => 'failed', 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
+            }
+        }
+        DB::transaction(function () use ($results, $batchId, $membership): void {
+            foreach ($results as $result) {
+                DB::table('sales_office_bulk_action_results')->insert([
+                    'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
+                    'batch_id' => $batchId, 'record_id' => $result['record_id'], 'subject_type' => 'student',
+                    'status' => $result['status'], 'reason' => $result['reason'],
+                    'effect' => $result['effect'] === null ? null : json_encode($result['effect'], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+            }
+            DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
+                'success_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'success')),
+                'failure_count' => count(array_filter($results, static fn (array $r): bool => $r['status'] === 'failed')),
+                'updated_at' => now(),
+            ]);
+        });
+        return $this->report($membership['organization_id'], $batchId);
+    }
+
+    public function reportForActor(string $sessionId, string $batchId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        return $this->report($membership['organization_id'], $batchId);
+    }
+
+    private function report(string $organizationId, string $batchId): array
+    {
+        $batch = DB::table('sales_office_bulk_action_batches')->where('organization_id', $organizationId)->where('id', $batchId)->first();
+        if ($batch === null) abort(404);
+        $rows = DB::table('sales_office_bulk_action_results')->where('organization_id', $organizationId)->where('batch_id', $batchId)->orderBy('created_at')->get();
+        return [
+            'batch_id' => (string) $batch->id, 'subject_type' => (string) $batch->subject_type,
+            'segment_id' => (string) $batch->segment_id, 'action' => (string) $batch->action,
+            'total_count' => (int) $batch->total_count, 'success_count' => (int) $batch->success_count,
+            'failure_count' => (int) $batch->failure_count, 'executed_at' => CarbonImmutable::parse($batch->executed_at)->utc()->toIso8601String(),
+            'results' => $rows->map(static fn ($row): array => [
+                'record_id' => (string) $row->record_id, 'status' => (string) $row->status,
+                'reason' => $row->reason, 'effect' => $row->effect === null ? null : json_decode((string) $row->effect, true, 512, JSON_THROW_ON_ERROR),
+            ])->all(),
+        ];
+    }
+}
