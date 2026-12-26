@@ -7,7 +7,7 @@ type StudentRow = { id: string; course_id: string; label: string; category: stri
 type StudentPageMeta = { page: number; per_page: number; total: number; last_page: number }
 type OwnerOption = { id: string; label: string }
 type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string; lead_instructor_id?: string; owner_membership_id?: string | null }>; selection: StudentPageMeta; expires_at: string }
-type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
+type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; status: 'queued' | 'running' | 'paused' | 'completed'; processed_count: number; remaining_count: number; can_resume: boolean; stop_requested: boolean; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
 const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean; canStage: boolean; canAssignOwner: boolean }>()
 const saved = ref<SavedSegment[]>([])
@@ -239,6 +239,22 @@ async function executeStudentOwnerBatch() {
     bulkBusy.value = false
   }
 }
+async function resumeBulkBatch() {
+  if (!bulkReport.value?.can_resume || bulkBusy.value) return
+  bulkBusy.value = true
+  bulkError.value = ''
+  try {
+    bulkReport.value = (await api<BulkReport>('/api/v1/sales/office-segments/bulk-action-reports/' + bulkReport.value.batch_id + '/resume', {
+      method: 'POST',
+    })).data
+    await loadRows(pageMeta.value.page)
+  } catch (caught) {
+    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się wznowić masowej operacji.'
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
 async function executeCourseStageBatch() {
   const preview = bulkPreview.value
   if (!preview || !selectedId.value || !props.canStage) return
@@ -681,6 +697,18 @@ onMounted(async () => {
       <p>
         Łącznie: {{ bulkReport.total_count }} · sukces: {{ bulkReport.success_count }} · błędy: {{ bulkReport.failure_count }} · konflikty: {{ bulkReport.conflict_count }} · odmowy: {{ bulkReport.denied_count }}
       </p>
+      <p>
+        Stan: {{ bulkReport.status }} · wykonano: {{ bulkReport.processed_count }} · pozostało: {{ bulkReport.remaining_count }}
+      </p>
+      <button
+        v-if="bulkReport.can_resume"
+        type="button"
+        class="button primary"
+        :disabled="bulkBusy"
+        @click="resumeBulkBatch"
+      >
+        Wznów następne 50 rekordów
+      </button>
       <ul>
         <li
           v-for="result in bulkReport.results"
