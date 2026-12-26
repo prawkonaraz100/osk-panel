@@ -3810,7 +3810,9 @@ test('office student owner assignment reports mixed per-record outcomes without 
   }
 
   await page.getByRole('button', { name: 'Segmentacja biura', exact: true }).click()
-  const panel = page.getByRole('region', { name: 'Segmenty kursantów biura' })
+  const officeWorkspace = page.getByRole('region', { name: 'Warsztat segmentacji biura' })
+  await expect(officeWorkspace.getByRole('region', { name: 'Prywatne segmenty CRM' })).toBeVisible()
+  const panel = officeWorkspace.getByRole('region', { name: 'Segmenty kursantów biura' })
   await expect(panel).toBeVisible()
   await panel.getByLabel('Nazwa segmentu').fill('Chromium — mieszane wyniki kursantów')
   const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
