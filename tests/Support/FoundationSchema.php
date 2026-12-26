@@ -30,6 +30,9 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'sales_office_bulk_action_results',
+        'sales_office_bulk_action_batches',
+        'sales_office_bulk_action_previews',
         'sales_crm_segment_action_batches',
         'sales_crm_segment_members',
         'sales_lead_tag_assignments',
@@ -284,6 +287,24 @@ final class FoundationSchema
         app(FoundationReferenceCatalogSeeder::class)->run();
         app(ResourceReferenceCatalogSeeder::class)->run();
         self::ensureSalesCrmAccessMigrated();
+        self::ensureOfficeBulkActionTablesMigrated();
+    }
+
+    private static function ensureOfficeBulkActionTablesMigrated(): void
+    {
+        if (Schema::hasTable('sales_office_bulk_action_previews')
+            && Schema::hasTable('sales_office_bulk_action_batches')
+            && Schema::hasTable('sales_office_bulk_action_results')) {
+            return;
+        }
+
+        $exit = Artisan::call('migrate', [
+            '--path' => 'database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS',
+            '--force' => true,
+        ]);
+        if ($exit !== 0) {
+            throw new LogicException('Stage-5 CRM office bulk-actions migration failed: '.Artisan::output());
+        }
     }
 
     public static function ensureGroupTheoryMigrated(): void
