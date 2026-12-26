@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Modules\SalesCrm\SalesCrmLeadSegmentProjection;
 use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\ResourcesCore\StaffService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -476,6 +479,44 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $this->assertSame('contacted', DB::table('sales_leads')->where('id', $lead['id'])->value('status'));
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->whereIn('id', [$assigned['batch_id'], $changed['batch_id']])->count());
+    }
+
+    public function test_office_bulk_student_owner_assignment_uses_versioned_course_update_and_audit(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $instructorService = app(StaffService::class);
+        $currentInstructor = $instructorService->create($actor['session_id'], [
+            'email' => 'current.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Jan', 'last_name' => 'Obecny', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $nextInstructor = $instructorService->create($actor['session_id'], [
+            'email' => 'next.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Anna', 'last_name' => 'Nowa', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $student = app(StudentService::class)->create($actor['session_id'], [
+            'first_name' => 'Kursant', 'last_name' => 'Opiekun', 'pesel' => '02070803628',
+        ], (string) Str::uuid7());
+        $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
+            'training_type' => 'basic', 'driving_category_code' => 'B', 'pkk_number' => 'OWNER-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $currentInstructor['id'],
+        ], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Kursanci do zmiany opiekuna', 'filters' => ['course_id' => $course['id']],
+        ])->assertCreated()->json();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_instructor_id' => $nextInstructor['id'],
+        ])->assertOk()->assertJsonPath('count', 1)->json();
+        $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 1, 'assigned_instructor_id' => $nextInstructor['id'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()->assertJsonPath('success_count', 1)->json();
+        $this->assertSame($nextInstructor['id'], DB::table('course_enrollments')->where('id', $course['id'])->value('lead_instructor_id'));
+        $this->assertSame(2, (int) DB::table('course_enrollments')->where('id', $course['id'])->value('version'));
+        $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->where('status', 'success')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
     }
 
     public function test_office_bulk_idempotency_key_is_organization_scoped_and_actor_replay_conflicts_without_leaking_report(): void
