@@ -135,7 +135,7 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
         // This scenario exercises the shared office workspace, not a student-only
         // isolated route: keep the lead segment panel visible alongside the student
         // segment panel while granting the student-specific mutation capability.
-        $permissions = [...$permissions, 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'staff.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'];
+        $permissions = [...$permissions, 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'students.view', 'students.create', 'courses.view', 'courses.edit', 'staff.create', 'staff.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'];
     }
     if ($withOfficeBulkActions) {
         $permissions = [...$permissions, 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute'];
