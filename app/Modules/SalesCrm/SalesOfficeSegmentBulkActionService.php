@@ -21,7 +21,7 @@ final class SalesOfficeSegmentBulkActionService
     ) {}
 
     /**
-     * @param array<string, mixed> $payload
+     * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
     public function preview(string $sessionId, string $segmentId, string $action, array $payload, string $requestId): array
