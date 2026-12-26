@@ -679,7 +679,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
             $owner['membership_id'] => $owner['session_id'],
             $memberMembership => $memberSessionId,
         ] as $membershipId => $sessionId) {
-            foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+            foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
                 FoundationSchema::grant((string) $membershipId, $permission, ['organization']);
             }
         }
