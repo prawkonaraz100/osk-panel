@@ -286,6 +286,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.(string) Str::uuid7().'/bulk-actions/preview', [
             'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => (string) Str::uuid7(),
         ])->assertForbidden();
+        $this->withSession($session)->getJson('/api/v1/course-owner-members')->assertForbidden();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.(string) Str::uuid7().'/bulk-actions/preview', [
             'action' => 'transition_course_stage', 'subject_type' => 'student', 'target_stage' => 'theory',
         ])->assertForbidden();
