@@ -262,8 +262,9 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
         ->whereIn('p.permission_code', $permissions)
         ->distinct('p.permission_code')
         ->count('p.permission_code');
-    if ($granted !== count($permissions)) {
-        throw new RuntimeException('Sales CRM fixture did not persist every requested organization grant.');
+    $expectedGrantCount = count($permissions) - (is_string($deniedStudentBulkPermission) ? 1 : 0);
+    if ($granted !== $expectedGrantCount) {
+        throw new RuntimeException('Sales CRM fixture did not persist the expected organization grant set.');
     }
     // Re-running a timestamp-only fixture must not revoke an authenticated browser session.
     if ($existingGrants !== count($permissions)) {
