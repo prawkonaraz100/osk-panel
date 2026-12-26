@@ -62,6 +62,18 @@ final class SalesOfficeSegmentBulkActionController
             ->header('Cache-Control', 'private, no-store');
     }
 
+    public function pause(Request $request, string $batchId): JsonResponse
+    {
+        return response()->json($this->actions->pauseForActor($this->sessionId($request), $batchId))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function resume(Request $request, string $batchId): JsonResponse
+    {
+        return response()->json($this->actions->resumeForActor($this->sessionId($request), $batchId, (string) $request->attributes->get('request_id')))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function report(Request $request, string $batchId): JsonResponse
     {
         return response()->json($this->actions->reportForActor($this->sessionId($request), $batchId))
