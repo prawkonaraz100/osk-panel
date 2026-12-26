@@ -239,6 +239,21 @@ async function executeStudentOwnerBatch() {
     bulkBusy.value = false
   }
 }
+async function pauseBulkBatch() {
+  if (!bulkReport.value?.can_resume || bulkBusy.value || bulkReport.value.stop_requested) return
+  bulkBusy.value = true
+  bulkError.value = ''
+  try {
+    bulkReport.value = (await api<BulkReport>('/api/v1/sales/office-segments/bulk-action-reports/' + bulkReport.value.batch_id + '/pause', {
+      method: 'POST',
+    })).data
+  } catch (caught) {
+    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się zatrzymać masowej operacji.'
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
 async function resumeBulkBatch() {
   if (!bulkReport.value?.can_resume || bulkBusy.value) return
   bulkBusy.value = true
@@ -700,6 +715,15 @@ onMounted(async () => {
       <p>
         Stan: {{ bulkReport.status }} · wykonano: {{ bulkReport.processed_count }} · pozostało: {{ bulkReport.remaining_count }}
       </p>
+      <button
+        v-if="bulkReport.can_resume && !bulkReport.stop_requested"
+        type="button"
+        class="button secondary"
+        :disabled="bulkBusy"
+        @click="pauseBulkBatch"
+      >
+        Zatrzymaj przed kolejną partią
+      </button>
       <button
         v-if="bulkReport.can_resume"
         type="button"
