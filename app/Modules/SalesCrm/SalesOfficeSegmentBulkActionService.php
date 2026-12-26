@@ -345,42 +345,42 @@ final class SalesOfficeSegmentBulkActionService
             $results = [];
             foreach (array_chunk($context, 50) as $recordChunk) {
                 foreach ($recordChunk as $record) {
-                try {
-                    if ($preview->action === 'create_follow_up_task') {
-                        $taskInput = [
-                            'title' => (string) $submittedPayload['title'],
-                            'due_at' => (string) $submittedPayload['due_at'],
-                            'priority' => (int) $submittedPayload['priority'],
-                            'assigned_membership_id' => is_string($submittedPayload['assigned_membership_id'] ?? null) ? $submittedPayload['assigned_membership_id'] : null,
-                        ];
-                        $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
-                        $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
-                        $effect = ['task_id' => $task['id']];
-                    } elseif ($preview->action === 'assign_lead_owner') {
-                        $lead = $this->leads->assign($sessionId, (string) $record['id'], (string) $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
-                        $effect = ['assigned_membership_id' => $lead['assigned_membership_id'] ?? $submittedPayload['assigned_membership_id']];
-                    } elseif ($preview->action === 'transition_lead_status') {
-                        $lead = $this->leads->transition($sessionId, (string) $record['id'], (string) $submittedPayload['target_status'], is_string($submittedPayload['reason_code'] ?? null) ? $submittedPayload['reason_code'] : null, $requestId, '"v'.(int) $record['version'].'"');
-                        $effect = ['status' => $lead['status'] ?? $submittedPayload['target_status']];
-                    } elseif ($preview->action === 'transition_course_stage') {
-                        $course = $this->courses->changeStage($sessionId, (string) $record['course_id'], (string) $submittedPayload['target_stage'], is_string($submittedPayload['reason'] ?? null) ? $submittedPayload['reason'] : null, $requestId, '"v'.(int) $record['version'].'"');
-                        $effect = ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
-                    } else {
-                        $course = $this->courses->update($sessionId, (string) $record['course_id'], ['owner_membership_id' => (string) $submittedPayload['assigned_membership_id']], $requestId, '"v'.(int) $record['version'].'"');
-                        $effect = ['course_id' => $record['course_id'], 'owner_membership_id' => $course['owner_membership_id'] ?? $submittedPayload['assigned_membership_id']];
-                    }
-                    $resultRecordId = (string) (in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id']);
-                    $results[] = ['record_id' => $resultRecordId, 'status' => 'success', 'reason' => null, 'effect' => $effect];
-                } catch (Throwable $error) {
-                    $status = 'failed';
-                    if ($error instanceof AuthorizationException) {
-                        $status = 'denied';
-                    } elseif (($error instanceof ResourceDomainException && $error->httpStatus === 409)
-                        || ($error instanceof HttpExceptionInterface && $error->getStatusCode() === 409)) {
-                        $status = 'conflict';
-                    }
-                    $resultRecordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id'];
-                    $results[] = ['record_id' => $resultRecordId, 'status' => $status, 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
+                    try {
+                        if ($preview->action === 'create_follow_up_task') {
+                            $taskInput = [
+                                'title' => (string) $submittedPayload['title'],
+                                'due_at' => (string) $submittedPayload['due_at'],
+                                'priority' => (int) $submittedPayload['priority'],
+                                'assigned_membership_id' => is_string($submittedPayload['assigned_membership_id'] ?? null) ? $submittedPayload['assigned_membership_id'] : null,
+                            ];
+                            $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
+                            $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
+                            $effect = ['task_id' => $task['id']];
+                        } elseif ($preview->action === 'assign_lead_owner') {
+                            $lead = $this->leads->assign($sessionId, (string) $record['id'], (string) $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
+                            $effect = ['assigned_membership_id' => $lead['assigned_membership_id'] ?? $submittedPayload['assigned_membership_id']];
+                        } elseif ($preview->action === 'transition_lead_status') {
+                            $lead = $this->leads->transition($sessionId, (string) $record['id'], (string) $submittedPayload['target_status'], is_string($submittedPayload['reason_code'] ?? null) ? $submittedPayload['reason_code'] : null, $requestId, '"v'.(int) $record['version'].'"');
+                            $effect = ['status' => $lead['status'] ?? $submittedPayload['target_status']];
+                        } elseif ($preview->action === 'transition_course_stage') {
+                            $course = $this->courses->changeStage($sessionId, (string) $record['course_id'], (string) $submittedPayload['target_stage'], is_string($submittedPayload['reason'] ?? null) ? $submittedPayload['reason'] : null, $requestId, '"v'.(int) $record['version'].'"');
+                            $effect = ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
+                        } else {
+                            $course = $this->courses->update($sessionId, (string) $record['course_id'], ['owner_membership_id' => (string) $submittedPayload['assigned_membership_id']], $requestId, '"v'.(int) $record['version'].'"');
+                            $effect = ['course_id' => $record['course_id'], 'owner_membership_id' => $course['owner_membership_id'] ?? $submittedPayload['assigned_membership_id']];
+                        }
+                        $resultRecordId = (string) (in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id']);
+                        $results[] = ['record_id' => $resultRecordId, 'status' => 'success', 'reason' => null, 'effect' => $effect];
+                    } catch (Throwable $error) {
+                        $status = 'failed';
+                        if ($error instanceof AuthorizationException) {
+                            $status = 'denied';
+                        } elseif (($error instanceof ResourceDomainException && $error->httpStatus === 409)
+                            || ($error instanceof HttpExceptionInterface && $error->getStatusCode() === 409)) {
+                            $status = 'conflict';
+                        }
+                        $resultRecordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id'];
+                        $results[] = ['record_id' => $resultRecordId, 'status' => $status, 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
                 }
                 }
             }
