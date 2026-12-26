@@ -861,9 +861,35 @@ final class SalesCrmSegmentsApiTest extends TestCase
         FoundationSchema::grant($actor['membership_id'], 'staff.view', ['organization']);
         $this->withSession($session)->getJson('/api/v1/course-owner-members')
             ->assertOk()->assertJsonFragment(['id' => $ownerMembershipId]);
-        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
             'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => $ownerMembershipId,
-        ])->assertOk()->assertJsonPath('count', 1);
+        ])->assertOk()->assertJsonPath('count', 1)->json();
+
+        DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'staff.view')
+            ->update(['granted' => false]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 1, 'assigned_membership_id' => $ownerMembershipId,
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
+        $this->assertSame(0, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
+        $this->assertNull(DB::table('course_enrollments')->where('id', $course['id'])->value('owner_membership_id'));
+
+        FoundationSchema::grant($actor['membership_id'], 'staff.view', ['organization']);
+        $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 1, 'assigned_membership_id' => $ownerMembershipId,
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()->assertJsonPath('success_count', 1)->json();
+        DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->update([
+            'status' => 'paused', 'next_offset' => 0, 'completed_at' => null, 'stop_requested_at' => null,
+        ]);
+        DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'staff.view')
+            ->update(['granted' => false]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
+            ->assertForbidden();
+        $this->assertSame($ownerMembershipId, DB::table('course_enrollments')->where('id', $course['id'])->value('owner_membership_id'));
+        $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->count());
     }
 
     public function test_office_bulk_idempotency_key_is_organization_scoped_and_actor_replay_conflicts_without_leaking_report(): void
