@@ -340,7 +340,8 @@ final class SalesOfficeSegmentBulkActionService
             $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
             /** @var list<array<string, mixed>> $context */
             $results = [];
-            foreach ($context as $record) {
+            foreach (array_chunk($context, 50) as $recordChunk) {
+                foreach ($recordChunk as $record) {
                 try {
                     if ($preview->action === 'create_follow_up_task') {
                         $taskInput = [
@@ -377,6 +378,7 @@ final class SalesOfficeSegmentBulkActionService
                     }
                     $resultRecordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id'];
                     $results[] = ['record_id' => $resultRecordId, 'status' => $status, 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
+                }
                 }
             }
             DB::transaction(function () use ($results, $batchId, $membership, $preview, $requestId): void {
