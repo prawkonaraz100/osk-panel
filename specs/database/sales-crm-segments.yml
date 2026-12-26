@@ -233,5 +233,6 @@ office_segments:
     course_stage_transition_reuses_course_enrollment_stage_command_and_version: true
     maximum_records: 50
     student_owner_assignment_target: course_enrollments.lead_instructor_id
+    student_owner_assignment_requires: [courses.edit, crm_office_segment_actions.execute_students]
     student_owner_assignment_reuses_course_update_command: true
     no_delete_or_archive_or_finance_mutation: true
