@@ -7,6 +7,7 @@ use App\Modules\SalesCrm\SalesCrmLeadSegmentProjection;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -181,6 +182,55 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('membership_id', $actor['membership_id'])
             ->whereIn('permission_code', ['sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute'])
             ->where('granted', true)->count());
+    }
+
+    public function test_office_bulk_parallel_idempotency_commits_each_record_once(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $leads = app(SalesLeadService::class);
+        for ($index = 0; $index < 2; $index++) {
+            $leads->create($actor['session_id'], [
+                'first_name' => 'Równoległy',
+                'last_name' => 'Idempotencja '.$index,
+                'phone' => sprintf('520%06d', $index),
+                'source_code' => 'parallel-bulk-idempotency',
+            ], (string) Str::uuid7());
+        }
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Równoległa idempotencja', 'criteria' => ['source_code' => 'parallel-bulk-idempotency'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'create_follow_up_task',
+            'subject_type' => 'lead',
+            'title' => 'Jedno zadanie na lead',
+            'due_at' => now()->addDay()->toIso8601String(),
+        ])->assertOk()->assertJsonPath('count', 2)->json();
+        $key = (string) Str::uuid7();
+        $payload = [
+            'title' => 'Jedno zadanie na lead',
+            'due_at' => $preview['effect']['due_at'],
+            'priority' => 2,
+        ];
+        $results = Concurrency::run([
+            fn (): array => app(SalesOfficeSegmentBulkActionService::class)->execute($actor['session_id'], $segment['id'], $preview['preview_token'], 2, $payload, $key, (string) Str::uuid7()),
+            fn (): array => app(SalesOfficeSegmentBulkActionService::class)->execute($actor['session_id'], $segment['id'], $preview['preview_token'], 2, $payload, $key, (string) Str::uuid7()),
+        ]);
+
+        $batchIds = array_values(array_unique(array_map(static fn (array $result): string => $result['batch_id'], $results)));
+        $this->assertCount(1, $batchIds);
+        $batchId = $batchIds[0];
+        $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->count());
+        $this->assertSame(2, DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->count());
+        $this->assertSame(2, DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('status', 'success')->count());
+        $this->assertSame(2, DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('title', 'Jedno zadanie na lead')->count());
+        foreach ($results as $result) {
+            $this->assertSame(2, $result['success_count']);
+            $this->assertSame('completed', $result['status']);
+        }
     }
 
     public function test_office_bulk_all_segment_mode_processes_every_page_and_returns_one_aggregate_report(): void
