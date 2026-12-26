@@ -284,7 +284,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student')->assertForbidden();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.(string) Str::uuid7().'/bulk-actions/preview', [
-            'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_instructor_id' => (string) Str::uuid7(),
+            'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => (string) Str::uuid7(),
         ])->assertForbidden();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.(string) Str::uuid7().'/bulk-actions/preview', [
             'action' => 'transition_course_stage', 'subject_type' => 'student', 'target_stage' => 'theory',
@@ -498,7 +498,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'name' => 'Lead segment', 'criteria' => ['source_code' => 'wrong-subject-action'],
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
-            'action' => 'assign_student_owner', 'subject_type' => 'lead', 'assigned_instructor_id' => (string) Str::uuid7(),
+            'action' => 'assign_student_owner', 'subject_type' => 'lead', 'assigned_membership_id' => (string) Str::uuid7(),
         ])->assertUnprocessable()->assertJsonValidationErrors(['subject_type']);
     }
 
@@ -659,10 +659,12 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $currentInstructor['id'],
         ], (string) Str::uuid7());
         $session = ['auth_session_id' => $actor['session_id']];
+        $ownerMembershipId = FoundationSchema::member($actor['organization_id']);
+        $this->withSession($session)->getJson('/api/v1/course-owner-members')
+            ->assertOk()->assertJsonFragment(['id' => $ownerMembershipId]);
         $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
             'subject_type' => 'student', 'name' => 'Kursanci do zmiany opiekuna', 'filters' => ['course_id' => $course['id']],
         ])->assertCreated()->json();
-        $ownerMembershipId = FoundationSchema::member($actor['organization_id']);
         $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
             'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => $ownerMembershipId,
         ])->assertOk()->assertJsonPath('count', 1)->json();
