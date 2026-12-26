@@ -342,6 +342,7 @@ final class SalesOfficeSegmentBulkActionService
                     'request_hash' => $requestHash, 'executed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);
             });
+
             return ['batch_id' => $batchId, 'membership' => $membership, 'preview' => $preview, 'submitted_payload' => $submittedPayload];
         });
 
@@ -394,6 +395,7 @@ final class SalesOfficeSegmentBulkActionService
                 }
                 if ($batch->stop_requested_at !== null) {
                     DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update(['status' => 'paused', 'updated_at' => now()]);
+
                     return;
                 }
                 $resultRecordId = (string) (in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id']);
