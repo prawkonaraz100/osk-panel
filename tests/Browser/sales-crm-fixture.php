@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\SalesCrm\SalesCrmSegmentsService;
 use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -102,21 +103,34 @@ if (($argv[2] ?? '') === 'bump-course-version') {
     if ($course === null || (int) $course->version < 1) {
         throw new RuntimeException('Synthetic course was not found for version bump.');
     }
-    $expectedVersion = (int) $course->version;
-    $updated = DB::table('course_enrollments')
-        ->where('organization_id', (string) $membership->organization_id)
-        ->where('id', $courseId)
-        ->where('version', $expectedVersion)
-        ->update(['version' => $expectedVersion + 1, 'updated_at' => now()]);
+    $sessionId = DB::table('auth_sessions')
+        ->where('organization_membership_id', (string) $membership->id)
+        ->orderByDesc('created_at')
+        ->value('id');
+    if (! is_string($sessionId) || $sessionId === '') {
+        throw new RuntimeException('Authenticated browser session required for course version bump.');
+    }
+
+    // Exercise a legitimate concurrent course mutation. The version-history
+    // trigger requires exactly one lifecycle event for every version increment;
+    // direct table writes bypass that invariant and are not a valid fixture.
+    $updatedCourse = app(CourseEnrollmentService::class)->update(
+        $sessionId,
+        $courseId,
+        ['owner_membership_id' => (string) $membership->id],
+        (string) Str::uuid7(),
+        '"v'.(int) $course->version.'"',
+    );
     $persistedVersion = DB::table('course_enrollments')
         ->where('organization_id', (string) $membership->organization_id)
         ->where('id', $courseId)
         ->value('version');
-    if ($updated !== 1 || (int) $persistedVersion !== $expectedVersion + 1) {
-        throw new RuntimeException('Synthetic course version bump was not persisted.');
+    if ((int) ($updatedCourse['version'] ?? 0) !== (int) $course->version + 1
+        || (int) $persistedVersion !== (int) $course->version + 1) {
+        throw new RuntimeException('Synthetic course version bump was not persisted through the lifecycle service.');
     }
 
-    fwrite(STDOUT, 'COURSE_VERSION_BUMPED='.(string) $persistedVersion.PHP_EOL);
+    fwrite(STDOUT, 'COURSE_VERSION_BUMPED='.(string) $persistedVersion.'|CONCURRENT_OWNER='.(string) $membership->id.PHP_EOL);
     exit(0);
 }
 if (($argv[2] ?? '') === 'change-authorization-version') {
