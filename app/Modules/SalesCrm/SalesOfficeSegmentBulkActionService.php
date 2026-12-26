@@ -649,7 +649,7 @@ final class SalesOfficeSegmentBulkActionService
     /**
      * @param  array<string, mixed>  $membership
      */
-    private function requireBatchReportVisibility(string $sessionId, array $membership, object $batch): void
+    private function requireBatchReportVisibility(string $sessionId, array $membership, \stdClass $batch): void
     {
         if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
