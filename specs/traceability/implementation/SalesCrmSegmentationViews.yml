@@ -13,7 +13,7 @@ changed_scope:
     ui: CRM and student workspaces expose private/team saved views and typed source-backed segments; bulk actions show exact selection, eligible/blocked counts, explicit confirmation and per-record outcomes
     safety: only in-app owner assignment, follow-up task creation and allowed lifecycle transition; no bulk delete, messaging, delivery providers, payment actions, automatic activation, production or demo
     acceptance_test: PostgreSQL feature/policy tests cover default-deny, tenant isolation, source permission intersection, stale versions, idempotency, per-record audit and partial failure; Chromium verifies real panel flows for private/team view and mixed bulk outcomes
-    status: IN_PROGRESS
+    status: IMPLEMENTED
     completed_runtime:
       - app/Modules/StudentsCourses/TeamPrivateViewController.php
       - app/Modules/SalesCrm/SalesOfficeSegmentService.php
