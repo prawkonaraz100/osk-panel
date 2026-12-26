@@ -102,7 +102,7 @@ test('student office segment panel persists private definitions and evaluates sa
   await expect(officeWorkspace.getByRole('heading', { name: 'Segmentacja biura — leady i kursanci' })).toBeVisible()
   const panel = page.getByRole('region', { name: 'Segmenty kursantów biura' })
   await expect(panel).toBeVisible()
-  await panel.getByLabel('Nazwa segmentu').fill('Chromium — kursanci bez postępu')
+  await panel.getByLabel('Nazwa segmentu').fill('Chromium — aktywni na praktyce')
   const createFilters = panel.locator('.sales-form-grid').first()
   await createFilters.getByLabel('Statusy kursu').selectOption(['active'])
   await createFilters.getByLabel('Etap kursu').selectOption('practice')
@@ -111,8 +111,8 @@ test('student office segment panel persists private definitions and evaluates sa
   const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
   await panel.getByRole('button', { name: 'Zapisz segment' }).click()
   expect((await created).status()).toBe(201)
-  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — kursanci bez postępu')
-  await expect(panel).toContainText('Chromium — kursanci bez postępu')
+  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).toContainText('Chromium — aktywni na praktyce')
+  await expect(panel).toContainText('Chromium — aktywni na praktyce')
 
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
@@ -122,7 +122,7 @@ test('student office segment panel persists private definitions and evaluates sa
   expect(saved.status()).toBe(200)
   const definition = (await saved.json()).data[0]
   expect(definition).toMatchObject({
-    name: 'Chromium — kursanci bez postępu',
+    name: 'Chromium — aktywni na praktyce',
     subject_type: 'student',
     filters: { status: ['active'], stage: 'practice', category: 'B', course_id: fixture.course_id },
     version: 1,
@@ -139,17 +139,17 @@ test('student office segment panel persists private definitions and evaluates sa
   await expect(panel).toContainText('Kursant SegmentFixture')
 
   const editor = panel.locator('.sales-form-grid').nth(2)
-  await editor.getByLabel('Edytuj nazwę segmentu').fill('Chromium — kursanci bez postępu — zmieniony')
+  await editor.getByLabel('Edytuj nazwę segmentu').fill('Chromium — aktywni na praktyce — zmieniony')
   const updated = responseFor(page, '/api/v1/sales/office-segments/' + definition.id, 'PATCH')
   await editor.getByRole('button', { name: 'Zapisz zmiany' }).click()
   expect((await updated).status()).toBe(200)
-  await expect(panel).toContainText('Chromium — kursanci bez postępu — zmieniony')
+  await expect(panel).toContainText('Chromium — aktywni na praktyce — zmieniony')
 
   const archived = responseFor(page, '/api/v1/sales/office-segments/' + definition.id + '/archive', 'POST')
   page.once('dialog', dialog => dialog.accept())
   await panel.getByRole('button', { name: 'Archiwizuj segment' }).click()
   expect((await archived).status()).toBe(200)
-  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).not.toContainText('Chromium — kursanci bez postępu')
+  await expect(panel.getByRole('combobox', { name: 'Zapisane segmenty' })).not.toContainText('Chromium — aktywni na praktyce')
 })
 
 test('office daily task workspace supports priority, snooze, history and completion in Chromium', async ({ page }) => {
