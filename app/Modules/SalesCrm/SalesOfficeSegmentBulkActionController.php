@@ -20,11 +20,13 @@ final class SalesOfficeSegmentBulkActionController
             'due_at' => ['required', 'date'],
             'priority' => ['sometimes', 'integer', 'between:1,3'],
             'assigned_membership_id' => ['sometimes', 'nullable', 'uuid'],
+            'selection_page' => ['sometimes', 'integer', 'min:1'],
+            'selection_per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ])->validate();
         $subject = $input['subject_type'];
         unset($input['subject_type']);
 
-        return response()->json($this->actions->preview($this->sessionId($request), $segmentId, $input['action'], ['subject_type' => $subject, ...$input], (string) $request->attributes->get('request_id')))
+        return response()->json($this->actions->preview($this->sessionId($request), $segmentId, $input['action'], ['subject_type' => $subject, ...$input], (string) $request->attributes->get('request_id'), (int) ($input['selection_page'] ?? 1), (int) ($input['selection_per_page'] ?? 50)))
             ->header('Cache-Control', 'private, no-store');
     }
 
