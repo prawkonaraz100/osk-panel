@@ -4833,7 +4833,7 @@ function handleError(caught: unknown): void {
                   type="button"
                   class="weekly-dispatch-lesson weekly-dispatch-lesson-open"
                   data-testid="weekly-dispatch-unassigned-drag-handle"
-                  :aria-label="eventAccessibleLabel(item) + '. Przeciągnij do przydziału lub wybierz, aby edytować.'"
+                  :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item) + '. Przeciągnij do przydziału lub wybierz, aby edytować.'"
                   :draggable="isFormalLesson(item) && item.status === 'planned'"
                   @click="openLessonEditor(item)"
                   @dragstart="startLessonDrag($event, item)"
