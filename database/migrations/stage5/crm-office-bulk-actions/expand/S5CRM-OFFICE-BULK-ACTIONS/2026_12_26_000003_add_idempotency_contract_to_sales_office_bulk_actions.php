@@ -25,4 +25,5 @@ return new class extends Migration
     public function down(): void
     {
         throw new LogicException('Office bulk actions migrations require an explicit reviewed recovery plan; automatic down is forbidden.');
-    }};
+    }
+};
