@@ -125,7 +125,7 @@ test('student office segment panel persists private definitions and evaluates sa
   expect(definition).toMatchObject({
     name: 'Chromium — kursanci bez postępu',
     subject_type: 'student',
-    filters: { overdue: true, no_progress: true, status: ['practical'], stage: 'practical', category: 'B', course_id: courseId, next_due_before: '2027-01-31T23:59:59Z' },
+    filters: { overdue: true, no_progress: true, status: ['practical'], stage: 'practical', category: 'B', course_id: courseId, next_due_before: '2027-01-31T23:59:59+00:00' },
     version: 1,
   })
 
