@@ -541,6 +541,9 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $notSelected = $leads->create($actor['session_id'], [
             'first_name' => 'Pominięty', 'last_name' => 'Lead', 'phone' => '500333762', 'source_code' => 'explicit-selection',
         ], (string) Str::uuid7());
+        $outside = $leads->create($actor['session_id'], [
+            'first_name' => 'Poza', 'last_name' => 'Segmentem', 'phone' => '500333763', 'source_code' => 'not-in-explicit-selection',
+        ], (string) Str::uuid7());
         $session = ['auth_session_id' => $actor['session_id']];
         $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
             'name' => 'Jawny wybór leadów', 'criteria' => ['source_code' => 'explicit-selection'],
@@ -555,6 +558,12 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $this->assertSame([$selected['id']], array_column($preview['records'], 'id'));
         $this->assertNotContains($notSelected['id'], array_column($preview['records'], 'id'));
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_lead_owner',
+            'subject_type' => 'lead',
+            'assigned_membership_id' => $assignee,
+            'selection_ids' => [$outside['id']],
+        ])->assertUnprocessable();
     }
 
     public function test_office_bulk_action_persists_success_and_stale_record_conflict_independently(): void
