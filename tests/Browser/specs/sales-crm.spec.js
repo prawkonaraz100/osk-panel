@@ -3803,7 +3803,7 @@ for (const scenario of [
   })
 }
 
-test('chromium shared office bulk panel runs student owner assignment with mixed per-record outcomes', async ({ page }) => {
+test('chromium shared office bulk panel runs student owner and stage actions with mixed per-record outcomes', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-student-bulk-actions'], { cwd: root, env: process.env })
   await page.context().clearCookies()
@@ -3974,7 +3974,7 @@ test('chromium shared office bulk panel executes whole-segment lead follow-up wi
   }
 })
 
-test('chromium shared office bulk panel runs lead owner assignment with mixed outcomes', async ({ page }) => {
+test('chromium shared office bulk panel runs lead owner and status actions with mixed outcomes', async ({ page }) => {
   const owner = await registerOwner(page)
   const fixture = JSON.parse(execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-office-bulk-actions'], { cwd: root, env: process.env, encoding: 'utf8' }))
   await page.context().clearCookies()
