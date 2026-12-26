@@ -86,16 +86,7 @@ final class SalesOfficeSegmentService
                 ->whereNull('ch.cancelled_at')
                 ->whereNotNull('ch.due_at')
                 ->where('ch.due_at', '<', now()->toIso8601String())
-                ->whereRaw(
-                    DB::raw('ch.amount_minor > COALESCE(('
-                    .DB::table('student_payments as p')
-                        ->whereColumn('p.organization_id', 'ch.organization_id')
-                        ->whereColumn('p.charge_id', 'ch.id')
-                        ->whereNull('p.reversed_at')
-                        ->selectRaw('SUM(p.amount_minor)')
-                        ->toSql()
-                    .'), 0)')
-                );
+                ->whereRaw('ch.amount_minor > COALESCE((SELECT SUM(p.amount_minor) FROM student_payments AS p WHERE p.organization_id = ch.organization_id AND p.charge_id = ch.id AND p.reversed_at IS NULL), 0)');
             $filters['overdue'] ? $query->whereExists($hasOverdueBalance) : $query->whereNotExists($hasOverdueBalance);
         }
 
@@ -103,9 +94,10 @@ final class SalesOfficeSegmentService
             $progress = DB::table('training_hour_ledger_entries as h')
                 ->whereColumn('h.organization_id', 'c.organization_id')
                 ->whereColumn('h.course_enrollment_id', 'c.id')
-                ->selectRaw('COALESCE(SUM(h.minutes),0)');
-            $query->whereRaw(DB::raw('('.$progress->toSql().') '.($filters['no_progress'] ? '<=' : '>').' 0'));
-            $query->addBinding($progress->getBindings(), 'where');
+                ->groupBy('h.organization_id', 'h.course_enrollment_id')
+                ->havingRaw('SUM(h.minutes) > 0')
+                ->selectRaw('1');
+            $filters['no_progress'] ? $query->whereNotExists($progress) : $query->whereExists($progress);
         }
 
         if (isset($filters['next_due_before'])) {
