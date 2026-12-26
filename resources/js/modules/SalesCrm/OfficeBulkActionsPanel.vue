@@ -383,6 +383,7 @@ onBeforeUnmount(() => {
       <label v-if="selectedSegment && actionOptions.length">
         Zakres operacji
         <select v-model="selectionMode" :disabled="busy">
+          <option v-if="hasSelectedLeadIds" value="selected">Zaznaczone rekordy ({{ leadSelection.ids.length }})</option>
           <option value="current_page">Pierwsze 50 rekordów segmentu</option>
           <option value="all_segment">Cały segment — partie serwerowe po 50</option>
         </select>
