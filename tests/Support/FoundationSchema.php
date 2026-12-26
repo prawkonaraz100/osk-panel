@@ -292,22 +292,21 @@ final class FoundationSchema
 
     private static function ensureOfficeBulkActionTablesMigrated(): void
     {
-        if (Schema::hasTable('sales_office_bulk_action_previews')
-            && Schema::hasTable('sales_office_bulk_action_batches')
-            && Schema::hasTable('sales_office_bulk_action_results')
-            && Schema::hasColumn('sales_office_bulk_action_batches', 'idempotency_key')
-            && Schema::hasColumn('sales_office_bulk_action_batches', 'request_hash')
-            && Schema::hasColumn('sales_office_bulk_action_batches', 'conflict_count')
-            && Schema::hasColumn('sales_office_bulk_action_batches', 'denied_count')) {
-            return;
-        }
+        self::ensureSalesCrmSegmentsMigrated();
 
-        $exit = Artisan::call('migrate', [
-            '--path' => 'database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS',
-            '--force' => true,
-        ]);
-        if ($exit !== 0) {
-            throw new LogicException('Stage-5 CRM office bulk-actions migration failed: '.Artisan::output());
+        foreach ([
+            'sales_office_bulk_action_previews',
+            'sales_office_bulk_action_batches',
+            'sales_office_bulk_action_results',
+        ] as $table) {
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("Stage-5 CRM office bulk-actions migration did not create {$table}.");
+            }
+        }
+        foreach (['idempotency_key', 'request_hash', 'conflict_count', 'denied_count'] as $column) {
+            if (! Schema::hasColumn('sales_office_bulk_action_batches', $column)) {
+                throw new LogicException("Stage-5 CRM office bulk-actions migration did not create {$column}.");
+            }
         }
     }
 
