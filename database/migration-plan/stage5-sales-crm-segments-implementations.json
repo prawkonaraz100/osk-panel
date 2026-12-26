@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "plan_git_blob": "df8d251f6f277ff097e488cfe8a5f7afe0ef3519",
+  "plan_git_blob": "33af852c941f48301b62a59ea13985a4149c3241",
   "helper_git_blob": "7052eeeba9ae0f7a68e3a5c372724304c8bb4be6",
   "stage5_root": "database/migrations/stage5/sales-crm-segments",
   "implemented_steps": [
@@ -55,6 +55,15 @@
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000004_add_distinct_bulk_action_outcome_counts.php",
       "migration_name": "2026_12_26_000004_add_distinct_bulk_action_outcome_counts",
       "file_git_blob": "84301d2c8ed5977fa644ac7d0928865557444953",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_26_000005_add_independent_course_owner_membership.php",
+      "migration_name": "2026_12_26_000005_add_independent_course_owner_membership",
+      "file_git_blob": "706d2a9380ddcc00df7d344aba38358545e8b74c",
       "restart_classification": "manual_review",
       "safe_down": false
     }
