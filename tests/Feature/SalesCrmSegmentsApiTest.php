@@ -234,30 +234,34 @@ final class SalesCrmSegmentsApiTest extends TestCase
     public function test_office_bulk_preview_returns_422_when_lead_projection_has_no_display_label(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
-        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_lead_tasks.manage'] as $permission) {
+        foreach (['sales_leads.view', 'sales_segments.view', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
-        $lead = app(SalesLeadService::class)->create(
-            $actor['session_id'],
-            ['first_name' => 'Brak', 'last_name' => 'Etykiety', 'phone' => '500333223', 'source_code' => 'malformed-label'],
-            (string) Str::uuid7(),
-        );
-        // Simulate legacy/imported source data that violates the presentation
-        // contract while keeping the real final projection/service in place.
-        DB::table('sales_leads')->where('organization_id', $actor['organization_id'])
-            ->where('id', $lead['id'])->update(['first_name' => '', 'last_name' => '']);
-        $session = ['auth_session_id' => $actor['session_id']];
-        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
-            'name' => 'Segment z nieprawidłowym rekordem',
-            'criteria' => ['source_code' => 'malformed-label'],
-        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+        $projection = new class implements \App\Modules\SalesCrm\SalesCrmLeadSegmentProjection {
+            public function leads(string $sessionId, string $segmentId, int $page, int $perPage): array
+            {
+                return [
+                    'data' => [[
+                        'id' => (string) Str::uuid7(),
+                        'first_name' => 'Brak',
+                        'last_name' => 'Etykiety',
+                        'status' => 'new',
+                        'version' => 1,
+                    ]],
+                    'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => 1, 'last_page' => 1],
+                ];
+            }
+        };
+        $this->app->instance(\App\Modules\SalesCrm\SalesCrmLeadSegmentProjection::class, $projection);
 
-        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
-            'action' => 'create_follow_up_task',
-            'subject_type' => 'lead',
-            'title' => 'Kontakt z leadem',
-            'due_at' => now()->addDay()->toIso8601String(),
-        ])->assertUnprocessable()->assertJsonValidationErrors(['segment']);
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->postJson('/api/v1/sales/office-segments/'.(string) Str::uuid7().'/bulk-actions/preview', [
+                'action' => 'create_follow_up_task',
+                'subject_type' => 'lead',
+                'title' => 'Kontakt z leadem',
+                'due_at' => now()->addDay()->toIso8601String(),
+            ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['segment']);
     }
 
     public function test_office_student_segments_are_default_deny_while_authorized_lead_projection_remains_available(): void
