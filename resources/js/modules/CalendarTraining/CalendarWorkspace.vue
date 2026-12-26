@@ -2068,8 +2068,8 @@ function dropWeeklyDispatchResourceAtPosition(
     }) ?? null
   // Chromium can retarget the native drop to the resource wrapper while its
   // hit-test coordinates no longer resolve to the nested day. The last
-  // dragover-captured day is an authoritative fallback for this same resource;
-  // startLessonDrag clears it and dragend clears it after the drop.
+  // dragenter/dragover-captured day is the strongest fallback for this same
+  // resource; startLessonDrag clears it and dragend clears it after the drop.
   const trackedTarget = weeklyDispatchDropTarget.value
   const trackedDay = trackedTarget && draggedLessonSourceId.value !== null
     && trackedTarget.resourceId === resourceId
@@ -2077,7 +2077,7 @@ function dropWeeklyDispatchResourceAtPosition(
     ? Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
       .find(day => day.dataset.date === trackedTarget.date) ?? null
     : null
-  const targetDay = physicalDay ?? geometricDay ?? trackedDay
+  const targetDay = physicalDay ?? trackedDay ?? geometricDay
   const date = targetDay?.dataset.date
   if (!date) return
   event.preventDefault()
