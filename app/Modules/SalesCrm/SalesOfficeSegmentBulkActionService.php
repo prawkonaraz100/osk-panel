@@ -381,7 +381,7 @@ final class SalesOfficeSegmentBulkActionService
                         }
                         $resultRecordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id'];
                         $results[] = ['record_id' => $resultRecordId, 'status' => $status, 'reason' => mb_substr($error->getMessage(), 0, 500), 'effect' => null];
-                }
+                    }
                 }
             }
             DB::transaction(function () use ($results, $batchId, $membership, $preview, $requestId): void {
