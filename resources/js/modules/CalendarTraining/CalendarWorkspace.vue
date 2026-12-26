@@ -2056,17 +2056,28 @@ function dropWeeklyDispatchResourceAtPosition(
       ? target.closest<HTMLElement>('.weekly-dispatch-day')
       : null)
     .find((day): day is HTMLElement => Boolean(day && resource.contains(day))) ?? null
-  const targetDay = physicalDay
-    ?? Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
-      .find(day => {
-        const rect = day.getBoundingClientRect()
-        const visibleLeft = Math.max(rect.left, 0)
-        const visibleRight = Math.min(rect.right, window.innerWidth)
-        const visibleTop = Math.max(rect.top, 0)
-        const visibleBottom = Math.min(rect.bottom, window.innerHeight)
-        return event.clientX >= visibleLeft && event.clientX <= visibleRight
-          && event.clientY >= visibleTop && event.clientY <= visibleBottom
-      })
+  const geometricDay = Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+    .find(day => {
+      const rect = day.getBoundingClientRect()
+      const visibleLeft = Math.max(rect.left, 0)
+      const visibleRight = Math.min(rect.right, window.innerWidth)
+      const visibleTop = Math.max(rect.top, 0)
+      const visibleBottom = Math.min(rect.bottom, window.innerHeight)
+      return event.clientX >= visibleLeft && event.clientX <= visibleRight
+        && event.clientY >= visibleTop && event.clientY <= visibleBottom
+    }) ?? null
+  // Chromium can retarget the native drop to the resource wrapper while its
+  // hit-test coordinates no longer resolve to the nested day. The last
+  // dragover-captured day is an authoritative fallback for this same resource;
+  // startLessonDrag clears it and dragend clears it after the drop.
+  const trackedTarget = weeklyDispatchDropTarget.value
+  const trackedDay = trackedTarget && draggedLessonSourceId.value !== null
+    && trackedTarget.resourceId === resourceId
+    && trackedTarget.resourceKind === resourceKind
+    ? Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+      .find(day => day.dataset.date === trackedTarget.date) ?? null
+    : null
+  const targetDay = physicalDay ?? geometricDay ?? trackedDay
   const date = targetDay?.dataset.date
   if (!date) return
   event.preventDefault()
