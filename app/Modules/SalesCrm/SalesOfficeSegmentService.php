@@ -116,7 +116,7 @@ final class SalesOfficeSegmentService
         $rows = $query->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.started_at')
             ->forPage($page, $perPage)->get([
                 's.id as student_id', 's.first_name', 's.last_name',
-                'c.id as course_id', 'c.training_stage', 'c.started_at',
+                'c.id as course_id', 'c.training_stage', 'c.started_at', 'c.version as course_version',
                 'd.code as category',
             ]);
 
@@ -128,6 +128,7 @@ final class SalesOfficeSegmentService
                 'label' => trim((string) $row->first_name.' '.(string) $row->last_name),
                 'category' => (string) $row->category,
                 'stage' => (string) $row->training_stage,
+                'version' => (int) $row->course_version,
                 'started_at' => CarbonImmutable::parse($row->started_at)->utc()->toIso8601String(),
             ])->all()),
             'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))],
