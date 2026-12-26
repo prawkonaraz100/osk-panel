@@ -304,18 +304,21 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 80 }
                 subject_type: { type: string, const: student }
                 filters:
-                                  type: object
-                                  additionalProperties: false
-                                  properties:
-                                    status:
-                                      type: array
-                                      uniqueItems: true
-                                      items: { type: string, enum: [active, completed, interrupted, cancelled] }
-                                    stage:
-                                      type: string
-                                      enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed]
-                                    course_id: { type: string, format: uuid }
-                                    category: { type: string, pattern: '^[A-Z0-9_-]{1,16}
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    status:
+                      type: array
+                      uniqueItems: true
+                      items: { type: string, enum: [active, completed, interrupted, cancelled] }
+                    stage:
+                      type: string
+                      enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed]
+                    course_id: { type: string, format: uuid }
+                    category: { type: string, pattern: '^[A-Z0-9_-]{1,16}$' }
+                    overdue: { type: boolean }
+                    no_progress: { type: boolean }
+                    next_due_before: { type: string, format: date-time }
       responses:
         '201': { description: Private persisted student segment created }
         '403': { description: Missing explicit student segment management grant }
@@ -552,18 +555,21 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
                 filters:
-                                  type: object
-                                  additionalProperties: false
-                                  properties:
-                                    status:
-                                      type: array
-                                      uniqueItems: true
-                                      items: { type: string, enum: [active, completed, interrupted, cancelled] }
-                                    stage:
-                                      type: string
-                                      enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed]
-                                    course_id: { type: string, format: uuid }
-                                    category: { type: string, pattern: '^[A-Z0-9_-]{1,16}
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    status:
+                      type: array
+                      uniqueItems: true
+                      items: { type: string, enum: [active, completed, interrupted, cancelled] }
+                    stage:
+                      type: string
+                      enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed]
+                    course_id: { type: string, format: uuid }
+                    category: { type: string, pattern: '^[A-Z0-9_-]{1,16}$' }
+                    overdue: { type: boolean }
+                    no_progress: { type: boolean }
+                    next_due_before: { type: string, format: date-time }
       responses:
         '200': { description: Updated student segment and incremented version }
         '403': { description: Missing explicit management grant }
