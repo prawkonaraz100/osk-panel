@@ -591,7 +591,7 @@ final class SalesOfficeSegmentBulkActionService
         if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
         }
-        if (! in_array((string) $batch->status, ['queued', 'paused'], true) && $batch->status !== 'completed') {
+        if (! in_array((string) $batch->status, ['queued', 'paused', 'running', 'completed'], true)) {
             abort(409, 'Partia jest już wykonywana i nie może zostać wznowiona równolegle.');
         }
         if ($batch->status === 'completed') {
