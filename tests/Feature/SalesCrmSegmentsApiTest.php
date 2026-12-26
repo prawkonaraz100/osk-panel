@@ -179,6 +179,36 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('granted', true)->count());
     }
 
+    public function test_office_bulk_preview_selects_an_explicit_page_without_truncating_the_segment(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $service->create($actor['session_id'], ['first_name' => 'A', 'last_name' => 'Partia', 'phone' => '500333221', 'source_code' => 'bulk-page'], (string) Str::uuid7());
+        $service->create($actor['session_id'], ['first_name' => 'B', 'last_name' => 'Partia', 'phone' => '500333222', 'source_code' => 'bulk-page'], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Segment stronicowany',
+            'criteria' => ['source_code' => 'bulk-page'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'create_follow_up_task',
+            'subject_type' => 'lead',
+            'title' => 'Kontakt z leadem',
+            'due_at' => now()->addDay()->toIso8601String(),
+            'selection_page' => 2,
+            'selection_per_page' => 1,
+        ])->assertOk()->assertJsonPath('count', 1)->assertJsonPath('selection.page', 2)
+            ->assertJsonPath('selection.per_page', 1)->assertJsonPath('selection.total', 2)
+            ->assertJsonPath('selection.last_page', 2)->json();
+
+        $this->assertCount(1, $preview['records']);
+        $this->assertNotEmpty($preview['preview_token']);
+    }
+
     public function test_office_student_segments_are_default_deny_while_authorized_lead_projection_remains_available(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
