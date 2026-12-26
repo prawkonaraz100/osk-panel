@@ -223,7 +223,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $batchIds = array_values(array_unique(array_map(static fn (array $result): string => $result['batch_id'], $results)));
         $this->assertCount(1, $batchIds);
         $batchId = $batchIds[0];
-        $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->count());
+        $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->count());
         $this->assertSame(2, DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->count());
         $this->assertSame(2, DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('status', 'success')->count());
         $this->assertSame(2, DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('title', 'Jedno zadanie na lead')->count());
