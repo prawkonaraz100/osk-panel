@@ -561,13 +561,13 @@ operations:
 coverage_status:
   stage3_contract_gate: PASS
   frozen_at: 2026-12-24
-  coverage_change_note: Intentional addition of three persisted student office segment management endpoints; three new HTTP requirement rows and three canonical operations, in addition to the prior office task inventory.
+  coverage_change_note: Intentional addition of two office bulk-action HTTP capabilities: an explicit preview endpoint and a durable batch-report endpoint. Both have dedicated canonical operations and requirement rows; the existing execute endpoint remains one operation.
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 334
-  unique_openapi_path_method_operations_required: 320
+  http_requirement_rows: 336
+  unique_openapi_path_method_operations_required: 322
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 310
+  direct_and_shared_http_requirements_with_operationId_mapping: 312
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
