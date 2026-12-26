@@ -4931,6 +4931,9 @@ function handleError(caught: unknown): void {
                 :aria-label="eventAccessibleLabel(item) + '. ' + (!item.instructor_id ? 'Brak instruktora. ' : '') + (!item.vehicle_id ? 'Brak pojazdu.' : '')"
                 data-testid="weekly-dispatch-unassigned"
                 :data-lesson-id="item.source_id"
+                :draggable="isFormalLesson(item) && item.status === 'planned'"
+                @dragstart="startLessonDrag($event, item)"
+                @dragend="finishLessonDrag($event)"
               >
                 <button
                   type="button"
@@ -4938,10 +4941,7 @@ function handleError(caught: unknown): void {
                   data-testid="weekly-dispatch-unassigned-drag-handle"
                   :data-lesson-id="item.source_id"
                   :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item) + '. Przeciągnij do przydziału lub wybierz, aby edytować.'"
-                  :draggable="isFormalLesson(item) && item.status === 'planned'"
                   @click="openLessonEditor(item)"
-                  @dragstart="startLessonDrag($event, item)"
-                  @dragend="finishLessonDrag($event)"
                 >
                   <small>{{ eventMeta(item) }}</small>
                   <strong>{{ eventLabel(item) }}</strong>
