@@ -64,6 +64,7 @@ final class SalesOfficeSegmentBulkActionService
             $selectionMeta = $page['meta'];
             $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'version' => $row['version']], $members);
         }
+        /** @var list<array<string, mixed>> $context */
         if ($action === 'transition_course_stage' && collect($context)->contains(
             static fn (array $record): bool => ! is_string($record['course_id'] ?? null)
                 || $record['course_id'] === ''
@@ -77,6 +78,7 @@ final class SalesOfficeSegmentBulkActionService
         if ($context === [] || count($context) > $selectionPerPage) {
             throw ValidationException::withMessages(['segment' => ['Segment musi zawierać od 1 do 50 rekordów.']]);
         }
+        /** @var array<string, mixed> $actionPayload */
         $actionPayload = match ($action) {
             'create_follow_up_task' => [
                 'title' => trim((string) ($payload['title'] ?? '')),
@@ -96,7 +98,7 @@ final class SalesOfficeSegmentBulkActionService
                 'reason' => $payload['reason'] ?? null,
             ],
         };
-        if ($action === 'create_follow_up_task' && ($actionPayload['title'] === '' || mb_strlen($actionPayload['title']) > 160)) {
+        if ($action === 'create_follow_up_task' && ($actionPayload['title'] === '' || mb_strlen((string) $actionPayload['title']) > 160)) {
             throw ValidationException::withMessages(['title' => ['Tytuł zadania jest wymagany (maks. 160 znaków).']]);
         }
         if ($action === 'assign_lead_owner' && $actionPayload['assigned_membership_id'] === '') {
@@ -108,7 +110,7 @@ final class SalesOfficeSegmentBulkActionService
         if ($action === 'transition_course_stage' && ! in_array($actionPayload['target_stage'], ['unassigned', 'theory', 'practice', 'documentation', 'word_exam', 'supplementary_training', 'training_completed'], true)) {
             throw ValidationException::withMessages(['target_stage' => ['Wybierz dozwolony etap szkolenia.']]);
         }
-        $recordIds = array_map(static fn (array $row): string => $action === 'transition_course_stage' ? $row['course_id'] : $row['id'], $context);
+        $recordIds = array_map(static fn (array $row): string => (string) ($action === 'transition_course_stage' ? $row['course_id'] : $row['id']), $context);
         $previewId = (string) Str::uuid7();
         $expiresAt = now()->addMinutes(10);
         DB::table('sales_office_bulk_action_previews')->insert([
@@ -182,7 +184,8 @@ final class SalesOfficeSegmentBulkActionService
             if ($preview->action === 'transition_course_stage' && ! isset($payload['target_stage'])) {
                 throw ValidationException::withMessages(['target_stage' => ['Wybierz etap docelowy.']]);
             }
-            $submittedPayload = match ((string) $preview->action) {
+            /** @var array<string, mixed> $submittedPayload */
+        $submittedPayload = match ((string) $preview->action) {
                 'create_follow_up_task' => [
                     'title' => (string) $payload['title'],
                     'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(),
@@ -257,6 +260,7 @@ final class SalesOfficeSegmentBulkActionService
                 ]);
             });
             $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
+            /** @var list<array<string, mixed>> $context */
             $results = [];
             foreach ($context as $record) {
                 try {
@@ -265,22 +269,22 @@ final class SalesOfficeSegmentBulkActionService
                             'title' => (string) $submittedPayload['title'],
                             'due_at' => (string) $submittedPayload['due_at'],
                             'priority' => (int) $submittedPayload['priority'],
-                            'assigned_membership_id' => $submittedPayload['assigned_membership_id'],
+                            'assigned_membership_id' => is_string($submittedPayload['assigned_membership_id'] ?? null) ? $submittedPayload['assigned_membership_id'] : null,
                         ];
                         $taskInput[$preview->subject_type === 'lead' ? 'sales_lead_id' : 'student_id'] = $record['id'];
                         $task = $this->leads->createOfficeTask($sessionId, $taskInput, $requestId);
                         $effect = ['task_id' => $task['id']];
                     } elseif ($preview->action === 'assign_lead_owner') {
-                        $lead = $this->leads->assign($sessionId, $record['id'], $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
+                        $lead = $this->leads->assign($sessionId, (string) $record['id'], (string) $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
                         $effect = ['assigned_membership_id' => $lead['assigned_membership_id'] ?? $submittedPayload['assigned_membership_id']];
                     } elseif ($preview->action === 'transition_lead_status') {
-                        $lead = $this->leads->transition($sessionId, $record['id'], $submittedPayload['target_status'], $submittedPayload['reason_code'], $requestId, '"v'.(int) $record['version'].'"');
+                        $lead = $this->leads->transition($sessionId, (string) $record['id'], (string) $submittedPayload['target_status'], is_string($submittedPayload['reason_code'] ?? null) ? $submittedPayload['reason_code'] : null, $requestId, '"v'.(int) $record['version'].'"');
                         $effect = ['status' => $lead['status'] ?? $submittedPayload['target_status']];
                     } else {
-                        $course = $this->courses->changeStage($sessionId, $record['course_id'], $submittedPayload['target_stage'], $submittedPayload['reason'], $requestId, '"v'.(int) $record['version'].'"');
+                        $course = $this->courses->changeStage($sessionId, (string) $record['course_id'], (string) $submittedPayload['target_stage'], is_string($submittedPayload['reason'] ?? null) ? $submittedPayload['reason'] : null, $requestId, '"v'.(int) $record['version'].'"');
                         $effect = ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
                     }
-                    $resultRecordId = $preview->action === 'transition_course_stage' ? $record['course_id'] : $record['id'];
+                    $resultRecordId = (string) ($preview->action === 'transition_course_stage' ? $record['course_id'] : $record['id']);
                     $results[] = ['record_id' => $resultRecordId, 'status' => 'success', 'reason' => null, 'effect' => $effect];
                 } catch (Throwable $error) {
                     $status = 'failed';
