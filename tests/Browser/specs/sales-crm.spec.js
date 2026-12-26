@@ -100,7 +100,7 @@ test('student office segment panel persists private definitions and evaluates sa
   const panel = page.getByRole('region', { name: 'Segmenty kursantów biura' })
   await expect(panel).toBeVisible()
   await panel.getByLabel('Nazwa segmentu').fill('Chromium — kursanci bez postępu')
-  await panel.getByLabel('Brak zarejestrowanego postępu').check()
+  await panel.locator('.sales-form-grid').first().getByLabel('Brak zarejestrowanego postępu').check()
   const created = responseFor(page, '/api/v1/sales/office-segments', 'POST')
   await panel.getByRole('button', { name: 'Zapisz segment' }).click()
   expect((await created).status()).toBe(201)
@@ -126,6 +126,13 @@ test('student office segment panel persists private definitions and evaluates sa
   })
   expect(evaluated.status()).toBe(200)
   expect((await evaluated.json()).subject_type).toBe('student')
+
+  const editor = panel.locator('.sales-form-grid').nth(2)
+  await editor.getByLabel('Edytuj nazwę segmentu').fill('Chromium — kursanci bez postępu — zmieniony')
+  const updated = responseFor(page, '/api/v1/sales/office-segments/' + definition.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmiany' }).click()
+  expect((await updated).status()).toBe(200)
+  await expect(panel).toContainText('Chromium — kursanci bez postępu — zmieniony')
 
   const archived = responseFor(page, '/api/v1/sales/office-segments/' + definition.id + '/archive', 'POST')
   page.once('dialog', dialog => dialog.accept())
