@@ -164,13 +164,16 @@ final class SalesOfficeSegmentBulkActionService
         if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
         }
+
         return $this->report($membership['organization_id'], $batchId);
     }
 
     private function report(string $organizationId, string $batchId): array
     {
         $batch = DB::table('sales_office_bulk_action_batches')->where('organization_id', $organizationId)->where('id', $batchId)->first();
-        if ($batch === null) abort(404);
+        if ($batch === null) {
+            abort(404);
+        }
         $rows = DB::table('sales_office_bulk_action_results')->where('organization_id', $organizationId)->where('batch_id', $batchId)->orderBy('created_at')->get();
 
         return [
