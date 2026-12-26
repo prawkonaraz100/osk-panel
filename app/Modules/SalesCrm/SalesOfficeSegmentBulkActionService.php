@@ -48,7 +48,7 @@ final class SalesOfficeSegmentBulkActionService
         $subjectType = $payload['subject_type'] ?? null;
         if (! in_array($subjectType, ['lead', 'student'], true)
             || ($subjectType === 'student' && ! in_array($action, ['create_follow_up_task', 'assign_student_owner', 'transition_course_stage'], true))
-            || ($subjectType === 'lead' && $action === 'transition_course_stage')) {
+            || ($subjectType === 'lead' && ! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'transition_lead_status'], true))) {
             throw ValidationException::withMessages(['subject_type' => ['Ta akcja wymaga obsługiwanego typu segmentu.']]);
         }
         if ($subjectType === 'lead') {
