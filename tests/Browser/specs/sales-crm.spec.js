@@ -3740,3 +3740,22 @@ test('team saved views are separate from personal views in the real CRM panel', 
   expect(privateResponse.status()).toBe(200)
   expect((await privateResponse.json()).items).toEqual([])
 })
+
+
+test('team-view readers can apply shared views but cannot manage them without the explicit manage grant', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-team-view-only'], { cwd: root, env: process.env })
+  await page.context().clearCookies()
+  await loginCrmOwner(page, owner)
+
+  const teamButton = page.getByRole('button', { name: 'Widoki zespołowe', exact: true })
+  await expect(teamButton).toBeVisible()
+  const opened = responseFor(page, '/api/v1/private-views/leads/team', 'GET')
+  await teamButton.click()
+  expect((await opened).status()).toBe(200)
+  await expect(page.getByText('Współdzielone w tej szkole')).toBeVisible()
+  await expect(page.getByLabel('Nazwa widoku')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Zapisz jako nowy' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Zastąp nazwę i filtry' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Usuń widok' })).toHaveCount(0)
+})
