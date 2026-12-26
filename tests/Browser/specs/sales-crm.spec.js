@@ -231,13 +231,10 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
     // Start a fresh authenticated session so the browser cannot retain the pre-grant
     // authorization snapshot from the deliberate default-deny checks above.
     await page.context().clearCookies()
-    await page.goto('/login', { waitUntil: 'domcontentloaded' })
-    await page.getByLabel('Login lub e-mail').fill(owner.email)
-    await page.getByLabel('Hasło', { exact: true }).fill(owner.password)
-    const refreshedLogin = responseFor(page, '/api/v1/auth/login', 'POST')
-    await page.getByRole('button', { name: 'Zaloguj się' }).click()
-    expect((await refreshedLogin).status()).toBe(200)
-    await page.goto('/sprzedaz', { waitUntil: 'domcontentloaded' })
+    // Reuse the canonical login flow: wait for the SPA's post-login dashboard
+    // redirect to finish before navigating to the CRM. Navigating immediately
+    // after the HTTP 200 races the pending redirect and Chromium aborts /sprzedaz.
+    await loginCrmOwner(page, owner)
     const salesPermissions = (await page.locator('meta[name="sales-permissions"]').getAttribute('content') ?? '').split(',')
     expect(salesPermissions).toEqual(expect.arrayContaining(['sales_leads.view', 'sales_leads.create']))
     await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeVisible()
