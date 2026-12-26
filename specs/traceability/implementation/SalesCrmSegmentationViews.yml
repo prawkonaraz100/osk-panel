@@ -65,6 +65,7 @@ changed_scope:
       - lead_bulk_execution_requires_explicit_sales_segment_actions_execute_or_execute_all_grant_at_preview_and_execution
       - uncertain_lead_bulk_execution_preserves_the_original_idempotency_key_for_safe_result_replay
       - shared_office_workspace_groups_lead_and_student_segment_panels_without_combining_their_authorization_scopes
+      - lead_office_panel_exposes_explicit_all_segment_preview_and_confirmed_server_chunks_for_owner_status_and_follow_up_actions
     remaining_runtime: []
     acceptance_evidence:
       - tests/Feature/SalesCrmSegmentsApiTest.php
