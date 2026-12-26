@@ -172,7 +172,10 @@ final class SalesOfficeSegmentService
         ];
     }
 
-    /** @param array<string,mixed> $filters */
+    /**
+     * @param array<string,mixed> $filters
+     * @return array<string,mixed>
+     */
     public function validateFilters(string $subjectType, array $filters): array
     {
         $allowed = $subjectType === 'lead'
