@@ -435,11 +435,24 @@ onMounted(async () => {
     >
       {{ notice }}
     </p>
-    <section v-if="officeReport" class="segments-preview" aria-label="Trwały raport masowej akcji">
-      <h3>Raport masowej akcji</h3>
-      <p>Łącznie: {{ officeReport.total_count }} · sukces: {{ officeReport.success_count }} · błędy: {{ officeReport.failure_count }} · konflikty: {{ officeReport.conflict_count }} · odmowy: {{ officeReport.denied_count }}</p>
+    <section
+      v-if="officeReport"
+      class="segments-preview"
+      aria-label="Trwały raport masowej akcji"
+    >
+      <h3>
+        Raport masowej akcji
+      </h3>
+      <p>
+        Łącznie: {{ officeReport.total_count }} · sukces: {{ officeReport.success_count }} · błędy: {{ officeReport.failure_count }} · konflikty: {{ officeReport.conflict_count }} · odmowy: {{ officeReport.denied_count }}
+      </p>
       <ul>
-        <li v-for="result in officeReport.results" :key="result.record_id">{{ result.record_id }} — {{ result.status }}<span v-if="result.reason">: {{ result.reason }}</span></li>
+        <li
+          v-for="result in officeReport.results"
+          :key="result.record_id"
+        >
+          {{ result.record_id }} — {{ result.status }}<span v-if="result.reason">: {{ result.reason }}</span>
+        </li>
       </ul>
     </section>
     <p
