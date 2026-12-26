@@ -495,9 +495,27 @@ onMounted(async () => {
       <p>
         Stan: {{ officeReport.status }} · wykonano: {{ officeReport.processed_count }} · pozostało: {{ officeReport.remaining_count }}
       </p>
-      <div v-if="officeReport.can_resume" class="segments-inline">
-        <button v-if="!officeReport.stop_requested" type="button" class="button ghost" :disabled="busy" @click="pauseOfficeBatch">Zatrzymaj partię</button>
-        <button type="button" class="button primary" :disabled="busy" @click="resumeOfficeBatch">Wznów partię</button>
+      <div
+        v-if="officeReport.can_resume"
+        class="segments-inline"
+      >
+        <button
+          v-if="!officeReport.stop_requested"
+          type="button"
+          class="button ghost"
+          :disabled="busy"
+          @click="pauseOfficeBatch"
+        >
+          Zatrzymaj partię
+        </button>
+        <button
+          type="button"
+          class="button primary"
+          :disabled="busy"
+          @click="resumeOfficeBatch"
+        >
+          Wznów partię
+        </button>
       </div>
       <ul>
         <li
@@ -841,9 +859,16 @@ onMounted(async () => {
           </label>
           <label v-if="supportsOfficeBulk">
             Zakres operacji
-            <select v-model="bulkSelectionMode" :disabled="busy">
-              <option value="selected">Zaznaczone leady na bieżącej stronie</option>
-              <option value="all_segment">Cały segment — partie serwerowe po 50</option>
+            <select
+              v-model="bulkSelectionMode"
+              :disabled="busy"
+            >
+              <option value="selected">
+                Zaznaczone leady na bieżącej stronie
+              </option>
+              <option value="all_segment">
+                Cały segment — partie serwerowe po 50
+              </option>
             </select>
           </label>
           <label v-if="action === 'assign_owner'">
