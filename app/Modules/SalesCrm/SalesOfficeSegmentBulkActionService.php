@@ -336,7 +336,6 @@ final class SalesOfficeSegmentBulkActionService
             });
 
             return $this->report($membership['organization_id'], $batchId);
-        
         });
     }
 
