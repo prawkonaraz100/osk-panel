@@ -23,14 +23,14 @@ final class SalesOfficeSegmentService
     /** @param  array<string,mixed>  $filters
      * @return array{subject_type:string,data:list<array<string,mixed>>,meta:array<string,mixed>}
      */
-    public function list(string $sessionId, string $subjectType, array $filters): array
+    public function list(string $sessionId, string $subjectType, array $filters, int $page = 1, int $perPage = 50): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
         if ($subjectType === 'lead') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
 
-            return $this->leads($organizationId, $filters);
+            return $this->leads($organizationId, $filters, $page, $perPage);
         }
         if ($subjectType !== 'student') {
             throw ValidationException::withMessages(['subject_type' => ['Nieobsługiwany typ segmentu.']]);
@@ -59,7 +59,7 @@ final class SalesOfficeSegmentService
             }
         }
         if ($visible === []) {
-            return ['subject_type' => 'student', 'data' => [], 'meta' => ['total' => 0]];
+            return ['subject_type' => 'student', 'data' => [], 'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => 0, 'last_page' => 1]];
         }
 
         $query = DB::table('students as s')
@@ -112,8 +112,9 @@ final class SalesOfficeSegmentService
             });
         }
 
+        $total = (clone $query)->count();
         $rows = $query->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.started_at')
-            ->limit(250)->get([
+            ->forPage($page, $perPage)->get([
                 's.id as student_id', 's.first_name', 's.last_name',
                 'c.id as course_id', 'c.training_stage', 'c.started_at',
                 'd.code as category',
@@ -129,14 +130,14 @@ final class SalesOfficeSegmentService
                 'stage' => (string) $row->training_stage,
                 'started_at' => CarbonImmutable::parse($row->started_at)->utc()->toIso8601String(),
             ])->all()),
-            'meta' => ['total' => $rows->count(), 'limit' => 250],
+            'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))],
         ];
     }
 
     /** @param  array<string,mixed>  $filters
      * @return array{subject_type:string,data:list<array<string,mixed>>,meta:array<string,mixed>}
      */
-    private function leads(string $organizationId, array $filters): array
+    private function leads(string $organizationId, array $filters, int $page, int $perPage): array
     {
         $query = DB::table('sales_leads as l')
             ->where('l.organization_id', $organizationId)
@@ -147,7 +148,8 @@ final class SalesOfficeSegmentService
                 $operator = $filters['overdue'] ? '<' : '>=';
                 $q->whereNotNull('l.next_follow_up_at')->where('l.next_follow_up_at', $operator, now()->toIso8601String());
             });
-        $rows = $query->orderBy('l.created_at')->limit(250)->get([
+        $total = (clone $query)->count();
+        $rows = $query->orderBy('l.created_at')->orderBy('l.id')->forPage($page, $perPage)->get([
             'l.id', 'l.first_name', 'l.last_name', 'l.status', 'l.assigned_membership_id',
             'l.next_follow_up_at', 'l.version', 'l.created_at',
         ]);
@@ -162,7 +164,7 @@ final class SalesOfficeSegmentService
                 'next_follow_up_at' => $row->next_follow_up_at === null ? null : CarbonImmutable::parse($row->next_follow_up_at)->utc()->toIso8601String(),
                 'version' => (int) $row->version,
             ])->all()),
-            'meta' => ['total' => $rows->count(), 'limit' => 250],
+            'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))],
         ];
     }
 
