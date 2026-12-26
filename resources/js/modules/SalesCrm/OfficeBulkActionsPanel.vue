@@ -351,12 +351,10 @@ onBeforeUnmount(() => {
     aria-label="Operacje masowe biura"
     data-testid="office-bulk-actions"
   >
-    <h3
-    >
+    <h3>
       Wspólne operacje masowe biura
     </h3>
-    <p
-    >
+    <p>
       Wybierz typ segmentu, zakres i akcję. Każde wykonanie przechodzi przez podgląd, jawne potwierdzenie i jeden trwały raport zbiorczy.
     </p>
 
@@ -689,12 +687,10 @@ onBeforeUnmount(() => {
       aria-modal="true"
       aria-label="Podgląd operacji masowej"
     >
-      <h4
-      >
+      <h4>
         Podgląd: {{ preview.count }} {{ subjectType === 'student' ? 'kursów' : 'leadów' }}
       </h4>
-      <p
-      >
+      <p>
         Dokładny zakres: {{ preview.count }} rekordów · strona {{ preview.selection.page }} z {{ preview.selection.last_page }}. Serwer wykona całość w partiach po 50 rekordów.
       </p>
       <ul>
@@ -705,10 +701,8 @@ onBeforeUnmount(() => {
           {{ record.label ?? record.name ?? record.id }} · {{ record.status ?? record.stage ?? 'rekord segmentu' }}
         </li>
       </ul>
-      <p
-        v-if="preview.count
-      >
-        50">Lista pokazuje pierwsze 50 rekordów; raport obejmuje pełny segment.
+      <p v-if="preview.count > 50">
+        Lista pokazuje pierwsze 50 rekordów; raport obejmuje pełny segment.
       </p>
       <div class="segments-confirm">
         <label>
