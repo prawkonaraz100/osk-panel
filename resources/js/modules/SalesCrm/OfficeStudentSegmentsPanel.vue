@@ -93,6 +93,7 @@ async function loadOwners() {
 async function loadSaved() {
   const result = (await api<{ data: SavedSegment[] }>('/api/v1/sales/office-segments/saved?subject_type=student')).data
   saved.value = result.data
+  window.dispatchEvent(new CustomEvent('osk-office-segments-updated', { detail: { subjectType: 'student' } }))
   if (!saved.value.some(item => item.id === selectedId.value)) selectedId.value = saved.value[0]?.id ?? ''
   if (selectedId.value) {
     syncEditor()
