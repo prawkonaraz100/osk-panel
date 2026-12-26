@@ -273,8 +273,10 @@ paths:
         - { name: subject_type, in: query, required: true, schema: { type: string, enum: [lead, student] } }
         - { name: saved_segment_id, in: query, schema: { type: string, format: uuid } }
         - { name: filters, in: query, schema: { type: object } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 50 } }
       responses:
-        '200': { description: Tenant-scoped office records matching authorized criteria }
+        '200': { description: Tenant-scoped office records with total count and explicit page/last_page metadata; no silent result truncation }
         '403': { description: Missing explicit visibility or source-data grant }
         '404': { description: Saved segment is not visible }
     post:
