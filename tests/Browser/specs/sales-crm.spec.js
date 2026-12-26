@@ -97,6 +97,9 @@ test('student office segment panel persists private definitions and evaluates sa
   await page.context().clearCookies()
   await loginCrmOwner(page, owner)
 
+  const officeWorkspace = page.getByRole('region', { name: 'Warsztat segmentacji biura' })
+  await expect(officeWorkspace).toBeVisible()
+  await expect(officeWorkspace.getByRole('heading', { name: 'Segmentacja biura — leady i kursanci' })).toBeVisible()
   const panel = page.getByRole('region', { name: 'Segmenty kursantów biura' })
   await expect(panel).toBeVisible()
   await panel.getByLabel('Nazwa segmentu').fill('Chromium — kursanci bez postępu')
