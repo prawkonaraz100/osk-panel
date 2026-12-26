@@ -474,4 +474,76 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame('contacted', DB::table('sales_leads')->where('id', $lead['id'])->value('status'));
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->whereIn('id', [$assigned['batch_id'], $changed['batch_id']])->count());
     }
+
+    public function test_office_bulk_idempotency_key_is_organization_scoped_and_actor_replay_conflicts_without_leaking_report(): void
+    {
+        $owner = FoundationSchema::actorWithSalesCrm();
+        $memberMembership = FoundationSchema::member($owner['organization_id']);
+        $memberUserId = DB::table('organization_memberships')->where('id', $memberMembership)->value('user_id');
+        $memberSessionId = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $memberSessionId,
+            'user_id' => $memberUserId,
+            'organization_membership_id' => $memberMembership,
+            'token_or_framework_session_hash' => hash('sha256', $memberSessionId),
+            'created_at' => now(),
+        ]);
+
+        foreach ([
+            $owner['membership_id'] => $owner['session_id'],
+            $memberMembership => $memberSessionId,
+        ] as $membershipId => $sessionId) {
+            foreach (['sales_leads.view', 'sales_leads.create', 'sales_segments.view', 'sales_segments.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+                FoundationSchema::grant((string) $membershipId, $permission, ['organization']);
+            }
+        }
+
+        $leadService = app(SalesLeadService::class);
+        $ownerLead = $leadService->create($owner['session_id'], [
+            'first_name' => 'Właściciel', 'last_name' => 'Partii', 'phone' => '500333881', 'source_code' => 'owner-idempotency',
+        ], (string) Str::uuid7());
+        $memberLead = $leadService->create($memberSessionId, [
+            'first_name' => 'Członek', 'last_name' => 'Partii', 'phone' => '500333882', 'source_code' => 'member-idempotency',
+        ], (string) Str::uuid7());
+
+        $ownerSession = ['auth_session_id' => $owner['session_id']];
+        $memberSession = ['auth_session_id' => $memberSessionId];
+        $ownerSegment = $this->withSession($ownerSession)->postJson('/api/v1/sales/segments', [
+            'name' => 'Owner idempotency segment', 'criteria' => ['source_code' => 'owner-idempotency'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+        $memberSegment = $this->withSession($memberSession)->postJson('/api/v1/sales/segments', [
+            'name' => 'Member idempotency segment', 'criteria' => ['source_code' => 'member-idempotency'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+
+        $ownerPreview = $this->withSession($ownerSession)->postJson('/api/v1/sales/office-segments/'.$ownerSegment['id'].'/bulk-actions/preview', [
+            'action' => 'create_follow_up_task', 'subject_type' => 'lead',
+            'title' => 'Kontakt właściciela', 'due_at' => now()->addDay()->toIso8601String(),
+        ])->assertOk()->json();
+        $memberPreview = $this->withSession($memberSession)->postJson('/api/v1/sales/office-segments/'.$memberSegment['id'].'/bulk-actions/preview', [
+            'action' => 'create_follow_up_task', 'subject_type' => 'lead',
+            'title' => 'Kontakt członka', 'due_at' => now()->addDay()->toIso8601String(),
+        ])->assertOk()->json();
+
+        $sharedKey = (string) Str::uuid7();
+        $ownerPayload = [
+            'preview_token' => $ownerPreview['preview_token'], 'confirm_count' => 1,
+            'title' => 'Kontakt właściciela', 'due_at' => $ownerPreview['effect']['due_at'],
+        ];
+        $memberPayload = [
+            'preview_token' => $memberPreview['preview_token'], 'confirm_count' => 1,
+            'title' => 'Kontakt członka', 'due_at' => $memberPreview['effect']['due_at'],
+        ];
+
+        $this->withSession($ownerSession)->postJson('/api/v1/sales/office-segments/'.$ownerSegment['id'].'/bulk-actions', $ownerPayload, [
+            'Idempotency-Key' => $sharedKey,
+        ])->assertOk()->assertJsonPath('success_count', 1);
+
+        $this->withSession($memberSession)->postJson('/api/v1/sales/office-segments/'.$memberSegment['id'].'/bulk-actions', $memberPayload, [
+            'Idempotency-Key' => $sharedKey,
+        ])->assertStatus(409);
+
+        $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->where('organization_id', $owner['organization_id'])->count());
+        $this->assertSame(1, DB::table('sales_lead_tasks')->where('organization_id', $owner['organization_id'])->count());
+        $this->assertNotSame($ownerLead['id'], $memberLead['id']);
+    }
 }
