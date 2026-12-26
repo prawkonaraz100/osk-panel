@@ -37,6 +37,7 @@ changed_scope:
       - lead_bulk_owner_assignment_reuses_sales_lead_assign_domain_command_with_record_version_precondition
       - lead_bulk_status_transition_reuses_sales_lead_transition_domain_command_with_record_version_precondition
       - student_course_stage_bulk_transition_reuses_course_enrollment_stage_command_with_course_version_precondition
+      - student_course_owner_assignment_reuses_course_enrollment_update_command_with_course_version_precondition_and_active_instructor_validation
       - office_bulk_action_replay_returns_the_existing_durable_batch_report_for_a_consumed_preview
       - office_bulk_action_execution_serializes_on_organization_and_commits_preview_domain_effects_per_record_audit_and_report_atomically
       - office_bulk_action_preview_batch_and_result_tables_are_registered_in_stage5_expand_plan_with_manual_review_and_no_automatic_down
@@ -44,7 +45,6 @@ changed_scope:
       - weekly_dispatch_resource_lesson_cards_are_native_drag_sources_with_separate_edit_action
       - crm_permission_metadata_exposes_only_explicitly_granted_team_and_student_segment_capabilities
     remaining_runtime:
-      - student_owner_assignment_in_office_bulk_action_runtime
       - dedicated_parallel_worker_and_forced_process_interruption_integration_tests_for_office_bulk_batches
       - shared_office_panel_for_all_lead_and_student_bulk_actions_with_exact_preview_and_explicit_confirmation
       - per_record_audit_for_conflict_and_denial_outcomes
