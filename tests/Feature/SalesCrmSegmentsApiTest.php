@@ -625,7 +625,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         DB::table('membership_permissions')
             ->where('membership_id', $actor['membership_id'])
             ->where('permission_code', 'courses.stage.change')
-            ->update(['granted' => false, 'updated_at' => now()]);
+            ->update(['granted' => false]);
 
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
             'preview_token' => $preview['preview_token'], 'confirm_count' => 1, 'target_stage' => 'theory',
