@@ -13,7 +13,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(\App\\Modules\\SalesCrm\\SalesCrmLeadSegmentProjection::class, \App\\Modules\\SalesCrm\\SalesCrmSegmentsService::class);
+        $this->app->bind(SalesCrmLeadSegmentProjection::class, SalesCrmSegmentsService::class);
     }
 
     /**
