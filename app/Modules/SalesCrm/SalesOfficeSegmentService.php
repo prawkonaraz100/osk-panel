@@ -69,14 +69,28 @@ final class SalesOfficeSegmentService
             ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
             ->where('s.organization_id', $organizationId)
             ->whereNull('s.archived_at')
-            ->whereNull('c.cancelled_at')
-            ->whereNull('c.completed_at')
-            ->whereNull('c.interrupted_at')
             ->when($visible !== null, fn ($q) => $q->whereIn('s.id', $visible))
             ->when(isset($filters['category']), fn ($q) => $q->where('d.code', $filters['category']))
             ->when(isset($filters['course_id']), fn ($q) => $q->where('c.id', $filters['course_id']))
-            ->when(isset($filters['status']), fn ($q) => $q->whereIn('c.training_stage', $filters['status']))
             ->when(isset($filters['stage']), fn ($q) => $q->where('c.training_stage', $filters['stage']));
+
+        if (isset($filters['status'])) {
+            $query->where(function ($statusQuery) use ($filters): void {
+                foreach ($filters['status'] as $status) {
+                    $statusQuery->orWhere(function ($stateQuery) use ($status): void {
+                        if ($status === 'active') {
+                            $stateQuery->whereNull('c.completed_at')->whereNull('c.interrupted_at')->whereNull('c.cancelled_at');
+                        } elseif ($status === 'completed') {
+                            $stateQuery->whereNotNull('c.completed_at');
+                        } elseif ($status === 'interrupted') {
+                            $stateQuery->whereNull('c.completed_at')->whereNotNull('c.interrupted_at');
+                        } elseif ($status === 'cancelled') {
+                            $stateQuery->whereNull('c.completed_at')->whereNull('c.interrupted_at')->whereNotNull('c.cancelled_at');
+                        }
+                    });
+                }
+            });
+        }
 
         if (isset($filters['overdue'])) {
             // Test each overdue charge against its own non-reversed payments.
