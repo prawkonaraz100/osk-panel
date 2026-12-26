@@ -53,7 +53,7 @@ final class SalesOfficeSegmentController
         $input = Validator::make($request->all(), [
             'subject_type' => ['required', 'in:student'],
             'name' => ['required', 'string', 'min:1', 'max:80'],
-            'filters' => ['required', 'array'],
+            'filters' => ['present', 'array'],
         ])->validate();
 
         $created = $this->segments->createSavedStudentSegment(
@@ -76,7 +76,7 @@ final class SalesOfficeSegmentController
         $this->segments->savedStudentSegmentFilters($sessionId, $segmentId);
         $input = Validator::make($request->all(), [
             'name' => ['required', 'string', 'min:1', 'max:80'],
-            'filters' => ['required', 'array'],
+            'filters' => ['present', 'array'],
         ])->validate();
         $version = $this->expectedVersion($request);
 
