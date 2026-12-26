@@ -16,7 +16,7 @@ final class Stage5SalesCrmSegmentsMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-sales-crm-segments-implementations.json';
 
-    private const REGISTRY_BLOB = '14f724c999dfc70963f388dd6ae7a73cbab66e66';
+    private const REGISTRY_BLOB = '1d82322f84043ea9dd229c89ef9a69971624358e';
 
     private const AUTHORITY_FILE = 'specs/database/sales-crm-segments.yml';
 
