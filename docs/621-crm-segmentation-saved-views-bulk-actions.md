@@ -53,3 +53,14 @@ Dla kursantów akcje muszą używać istniejących student/course services i sco
 - Chromium E2E: rzeczywisty CRM panel, zapis prywatnego i zespołowego widoku, odmowa bez grantu, segment leadów i kursantów, filtry z danych źródłowych, dokładny podgląd/zakres, potwierdzenie, mieszany sukces/błąd i brak ponowienia.
 - Pełne Implementation CI i API Contract Gate muszą być SUCCESS na identycznym finalnym SHA przed Ready/merge. Czerwień naprawiać u źródła; bez skipów, osłabiania asercji, timeout-only fixes ani rerun-maskowania.
 - Traceability: `specs/traceability/implementation/SalesCrmSegmentationViews.yml`.
+
+
+## Stan implementacji (2026-12-26)
+
+- Lead segments remain backed by the existing tenant-scoped `sales_crm_segments` resource.
+- Student office segment definitions are now persisted in the versioned `organization_settings.preferences.office_segments.student` document. Each definition is private to its creating membership, has an optimistic version, supports create/list/update/archive, and emits the existing organization-settings audit event.
+- Student segment evaluation reuses `SalesOfficeSegmentService::list`, including the existing intersection of student/course/finance/progress/calendar scopes. A saved definition cannot bypass a source permission.
+- The CRM workspace now exposes `OfficeStudentSegmentsPanel.vue` behind the explicit `crm_office_segments.view_students` grant; management controls require `crm_office_segments.manage_students`.
+- Feature tests cover persistence, optimistic concurrency, archive, audit, owner isolation and default-deny.
+
+This does **not** close the whole PR contract. Lead/student office bulk actions with independent per-record execution, partial failure and per-record audit are still not implemented. Per-view explicit team grants and grant management are still missing. The combined office panel and complete Chromium coverage for the student flows and mixed bulk outcomes are still outstanding. Keep this PR Draft; do not mark Ready or merge.
