@@ -26,6 +26,8 @@ changed_scope:
       - resources/views/app.blade.php
       - resources/js/modules/CalendarTraining/CalendarWorkspace.vue
       - tests/Feature/SalesCrmSegmentsApiTest.php
+      - student_owner_picker_staff_view_default_deny_feature_test
+      - office_bulk_all_segment_251_record_chunking_and_resume_feature_test
     completed_capabilities:
       - persisted_owner_private_student_segment_definitions_in_versioned_organization_settings
       - student_segment_create_list_update_archive_with_optimistic_versioning
@@ -40,7 +42,8 @@ changed_scope:
       - lead_bulk_status_transition_reuses_sales_lead_transition_domain_command_with_record_version_precondition
       - student_course_stage_bulk_transition_reuses_course_enrollment_stage_command_with_course_version_precondition
       - student_owner_membership_is_independent_from_lead_instructor_and_requires_active_same_tenant_membership
-      - course_owner_members_picker_is_courses_edit_default_deny_and_returns_active_memberships_only
+      - course_owner_members_picker_requires_courses_edit_and_staff_view_and_returns_active_memberships_only
+      - staff_view_is_default_deny_for_student_owner_preview_execution_and_resume
       - student_owner_assignment_uses_independent_course_enrollment_owner_membership_with_tenant_fk_active_membership_validation_and_version_precondition
       - office_bulk_action_replay_returns_the_existing_durable_batch_report_for_a_consumed_preview
       - office_bulk_action_all_segment_mode_enumerates_all_server_pages_of_50_and_returns_one_aggregate_report
