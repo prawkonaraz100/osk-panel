@@ -198,7 +198,7 @@ final class SalesOfficeSegmentBulkActionService
                 $status = 'failed';
                 if ($error instanceof AuthorizationException) {
                     $status = 'denied';
-                } elseif ($error instanceof \\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface
+                } elseif ($error instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
                     && $error->getStatusCode() === 409) {
                     $status = 'conflict';
                 }
