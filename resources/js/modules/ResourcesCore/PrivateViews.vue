@@ -92,9 +92,9 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
         Moje widoki
       </button>
       <button
+        v-if="canViewTeam"
         type="button"
         class="button ghost"
-        v-if="canViewTeam"
         :aria-pressed="team"
         :disabled="busy || pending"
         @click="openScope(true)"
@@ -121,7 +121,10 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
           v-model="selected"
           @change="choose(selected)"
         >
-          <option v-if="!team || canManageTeam" :value="-1">Nowy widok</option>
+          <option
+            v-if="!team || canManageTeam"
+            :value="-1"
+          >Nowy widok</option>
           <option
             v-for="(item, index) in snapshot.items"
             :key="item.name"
@@ -148,8 +151,8 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
         >
       </label>
       <button
-        type="button"
         v-if="!team || canManageTeam"
+        type="button"
         class="button primary"
         :disabled="!name.trim()"
         @click="run('create')"
@@ -157,8 +160,8 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
         Zapisz jako nowy
       </button>
       <button
-        type="button"
         v-if="!team || canManageTeam"
+        type="button"
         class="button ghost"
         :disabled="selected < 0 || !name.trim()"
         @click="run('update')"
