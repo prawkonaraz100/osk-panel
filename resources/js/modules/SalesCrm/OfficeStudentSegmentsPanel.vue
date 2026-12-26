@@ -598,7 +598,7 @@ onMounted(async () => {
         :disabled="bulkBusy || !rows.length || !bulkOwnerMembershipId.trim()"
         @click="previewStudentOwnerBatch"
       >
-        Podgląd przypisania opiekuna bieżącej partii
+        Podgląd przypisania właściciela bieżącej partii
       </button>
     </section>
     <p
