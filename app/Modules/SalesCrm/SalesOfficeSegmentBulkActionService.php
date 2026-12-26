@@ -483,6 +483,7 @@ final class SalesOfficeSegmentBulkActionService
                     'next_offset' => $processedCount,
                     'status' => $remainingCount === 0 ? 'completed' : 'paused',
                     'completed_at' => $remainingCount === 0 ? now() : null,
+                    'stop_requested_at' => $remainingCount === 0 ? null : $batch->stop_requested_at,
                     'updated_at' => now(),
                 ]);
             });
@@ -495,6 +496,7 @@ final class SalesOfficeSegmentBulkActionService
                 'status' => 'completed',
                 'next_offset' => $processedCount,
                 'completed_at' => now(),
+                'stop_requested_at' => null,
                 'updated_at' => now(),
             ]);
         } else {
@@ -588,6 +590,9 @@ final class SalesOfficeSegmentBulkActionService
         }
         if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
+        }
+        if (! in_array((string) $batch->status, ['queued', 'paused'], true) && $batch->status !== 'completed') {
+            abort(409, 'Partia jest już wykonywana i nie może zostać wznowiona równolegle.');
         }
         if ($batch->status === 'completed') {
             return $this->report($membership['organization_id'], $batchId);
