@@ -203,6 +203,7 @@ final class SalesOfficeSegmentService
                 throw ValidationException::withMessages(['filters.next_due_before' => ['Nieprawidłowy termin.']]);
             }
         }
+
         return $filters;
     }
 }
