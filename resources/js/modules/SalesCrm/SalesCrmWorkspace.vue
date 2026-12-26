@@ -1312,7 +1312,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :disabled="busy"
           @click="segmentsOpen = !segmentsOpen"
         >
-          Segmenty CRM
+          Segmentacja biura
         </button>
         <button
           v-if="can('sales_leads.view') && can('sales_leads.create')"
@@ -1338,25 +1338,33 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         v-if="templatesOpen && can('crm_communication_templates.view')"
         :can-manage="can('crm_communication_templates.manage')"
       />
-      <SalesCrmSegmentsPanel
-        v-if="segmentsOpen && can('sales_segments.view')"
-        :can-manage="can('sales_segments.manage') || can('sales_segments.manage_all')"
-        :can-assign="can('sales_leads.assign')"
-        :can-task="can('sales_lead_tasks.manage')"
-        :can-tag="can('sales_lead_tags.manage')"
-        :can-note="can('crm_notes.manage')"
-        :can-transition="can('sales_leads.transition')"
-      />
-      <OfficeStudentSegmentsPanel
-        v-if="can('crm_office_segments.view_students') && can('students.view') && can('courses.view')"
-        :can-view="can('crm_office_segments.view_students') && can('students.view') && can('courses.view')"
-        :can-manage="can('crm_office_segments.manage_students') && can('crm_office_segments.view_students')"
-        :can-finance="can('student_finance.view')"
-        :can-progress="can('students.progress.view')"
-        :can-calendar="can('calendar.view')"
-        :can-stage="can('courses.stage.change') && can('crm_office_segment_actions.execute_students')"
-        :can-assign-owner="can('courses.edit') && can('staff.view') && can('crm_office_segment_actions.execute_students')"
-      />
+      <section
+        v-if="(segmentsOpen && can('sales_segments.view')) || (can('crm_office_segments.view_students') && can('students.view') && can('courses.view'))"
+        class="sales-card sales-office-segmentation-workspace"
+        aria-label="Warsztat segmentacji biura"
+      >
+        <h2>Segmentacja biura — leady i kursanci</h2>
+        <p>Wybierz właściwy typ segmentu. Zakres danych i dozwolone operacje są ponownie sprawdzane według uprawnień dla leadów albo kursantów.</p>
+  <SalesCrmSegmentsPanel
+    v-if="segmentsOpen && can('sales_segments.view')"
+    :can-manage="can('sales_segments.manage') || can('sales_segments.manage_all')"
+    :can-assign="can('sales_leads.assign')"
+    :can-task="can('sales_lead_tasks.manage')"
+    :can-tag="can('sales_lead_tags.manage')"
+    :can-note="can('crm_notes.manage')"
+    :can-transition="can('sales_leads.transition')"
+  />
+  <OfficeStudentSegmentsPanel
+    v-if="can('crm_office_segments.view_students') && can('students.view') && can('courses.view')"
+    :can-view="can('crm_office_segments.view_students') && can('students.view') && can('courses.view')"
+    :can-manage="can('crm_office_segments.manage_students') && can('crm_office_segments.view_students')"
+    :can-finance="can('student_finance.view')"
+    :can-progress="can('students.progress.view')"
+    :can-calendar="can('calendar.view')"
+    :can-stage="can('courses.stage.change') && can('crm_office_segment_actions.execute_students')"
+    :can-assign-owner="can('courses.edit') && can('staff.view') && can('crm_office_segment_actions.execute_students')"
+  />
+      </section>
       <section
         v-if="importOpen"
         ref="importDialog"
