@@ -194,11 +194,12 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'criteria' => ['source_code' => 'bulk-page'],
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
 
+        $dueAt = now()->addDay()->toIso8601String();
         $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
             'action' => 'create_follow_up_task',
             'subject_type' => 'lead',
             'title' => 'Kontakt z leadem',
-            'due_at' => now()->addDay()->toIso8601String(),
+            'due_at' => $dueAt,
             'selection_page' => 2,
             'selection_per_page' => 1,
         ])->assertOk()->assertJsonPath('count', 1)->assertJsonPath('selection.page', 2)
@@ -207,6 +208,25 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $this->assertCount(1, $preview['records']);
         $this->assertNotEmpty($preview['preview_token']);
+
+        $executePayload = [
+            'preview_token' => $preview['preview_token'],
+            'confirm_count' => 1,
+            'title' => 'Kontakt z leadem',
+            'due_at' => $dueAt,
+        ];
+        $result = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', $executePayload)
+            ->assertOk()->assertJsonPath('total_count', 1)->assertJsonPath('success_count', 1)
+            ->assertJsonPath('failure_count', 0)->json();
+        $replay = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', $executePayload)
+            ->assertOk()->json();
+        $this->assertSame($result, $replay);
+        $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->where('id', $result['batch_id'])->count());
+        $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $result['batch_id'])->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$result['batch_id'])
+            ->assertOk()->assertJsonPath('success_count', 1);
     }
 
     public function test_office_student_segments_are_default_deny_while_authorized_lead_projection_remains_available(): void
