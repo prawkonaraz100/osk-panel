@@ -17,7 +17,7 @@ final class SalesOfficeSegmentBulkActionService
     public function __construct(
         private readonly TenantAuthorizer $tenant,
         private readonly SalesOfficeSegmentService $officeSegments,
-        private readonly SalesCrmSegmentsService $leadSegments,
+        private readonly SalesCrmLeadSegmentProjection $leadSegments,
         private readonly SalesLeadService $leads,
         private readonly AtomicAuditOutbox $audit,
     ) {}
