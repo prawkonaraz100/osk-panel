@@ -14,12 +14,14 @@ final class SalesOfficeSegmentBulkActionController
     public function preview(Request $request, string $segmentId): JsonResponse
     {
         $input = Validator::make($request->all(), [
-            'action' => ['required', 'in:create_follow_up_task'],
+            'action' => ['required', 'in:create_follow_up_task,assign_lead_owner,transition_lead_status'],
             'subject_type' => ['required', 'in:lead,student'],
-            'title' => ['required', 'string', 'min:1', 'max:160'],
-            'due_at' => ['required', 'date'],
+            'title' => ['sometimes', 'required_if:action,create_follow_up_task', 'string', 'min:1', 'max:160'],
+            'due_at' => ['sometimes', 'required_if:action,create_follow_up_task', 'date'],
             'priority' => ['sometimes', 'integer', 'between:1,3'],
-            'assigned_membership_id' => ['sometimes', 'nullable', 'uuid'],
+            'assigned_membership_id' => ['sometimes', 'required_if:action,assign_lead_owner', 'nullable', 'uuid'],
+            'target_status' => ['sometimes', 'required_if:action,transition_lead_status', 'in:contacted,qualified,offer_sent,lost,withdrawn,new'],
+            'reason_code' => ['sometimes', 'nullable', 'string', 'max:64'],
             'selection_page' => ['sometimes', 'integer', 'min:1'],
             'selection_per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ])->validate();
@@ -37,10 +39,12 @@ final class SalesOfficeSegmentBulkActionController
         $input = Validator::make($request->all(), [
             'preview_token' => ['required', 'string', 'max:20000'],
             'confirm_count' => ['required', 'integer', 'min:1', 'max:50'],
-            'title' => ['required', 'string', 'min:1', 'max:160'],
-            'due_at' => ['required', 'date'],
+            'title' => ['sometimes', 'string', 'min:1', 'max:160'],
+            'due_at' => ['sometimes', 'date'],
             'priority' => ['sometimes', 'integer', 'between:1,3'],
             'assigned_membership_id' => ['sometimes', 'nullable', 'uuid'],
+            'target_status' => ['sometimes', 'string', 'in:contacted,qualified,offer_sent,lost,withdrawn,new'],
+            'reason_code' => ['sometimes', 'nullable', 'string', 'max:64'],
         ])->validate();
 
         return response()->json($this->actions->execute($this->sessionId($request), $segmentId, $input['preview_token'], (int) $input['confirm_count'], $input, (string) $idempotencyKey, (string) $request->attributes->get('request_id')))
