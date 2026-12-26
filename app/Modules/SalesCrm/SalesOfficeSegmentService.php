@@ -4,7 +4,7 @@ namespace App\Modules\SalesCrm;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
-use ResourceDomainException;
+use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -193,6 +193,14 @@ final class SalesOfficeSegmentService
         ];
     }
 
+    public function authorizeSavedStudentSegmentManagement(string $sessionId): void
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.manage_students');
+    }
+
     /** @param array<string,mixed> $filters
      * @return array<string,mixed>
      */
@@ -276,7 +284,7 @@ final class SalesOfficeSegmentService
             $item = $items[$segmentId] ?? null;
             if (! is_array($item) || ($item['archived_at'] ?? null) !== null
                 || (string) ($item['owner_membership_id'] ?? '') !== (string) $membership['id']) {
-                throw new ResourceDomainException('Segment not found.', 404);
+                throw ResourceDomainException::notFound('Segment not found.');
             }
             if ((int) $item['version'] !== $expectedVersion) {
                 throw ResourceDomainException::conflict('Segment changed; reload before saving.');
@@ -327,7 +335,7 @@ final class SalesOfficeSegmentService
             $item = $items[$segmentId] ?? null;
             if (! is_array($item) || ($item['archived_at'] ?? null) !== null
                 || (string) ($item['owner_membership_id'] ?? '') !== (string) $membership['id']) {
-                throw new ResourceDomainException('Segment not found.', 404);
+                throw ResourceDomainException::notFound('Segment not found.');
             }
             if ((int) $item['version'] !== $expectedVersion) {
                 throw ResourceDomainException::conflict('Segment changed; reload before archiving.');
@@ -366,7 +374,7 @@ final class SalesOfficeSegmentService
         $item = ($preferences['office_segments']['student'] ?? [])[$segmentId] ?? null;
         if (! is_array($item) || ($item['archived_at'] ?? null) !== null
             || (string) ($item['owner_membership_id'] ?? '') !== (string) $membership['id']) {
-            throw new ResourceDomainException('Segment not found.', 404);
+            throw ResourceDomainException::notFound('Segment not found.');
         }
 
         return (array) $item['filters'];
