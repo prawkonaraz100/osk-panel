@@ -109,7 +109,7 @@ final class SalesOfficeSegmentBulkActionService
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $requestId): array
+    public function execute(string $sessionId, string $segmentId, string $token, int $confirmCount, array $payload, string $idempotencyKey, string $requestId): array
     {
         $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
         $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -123,6 +123,23 @@ final class SalesOfficeSegmentBulkActionService
             abort(409, 'Podgląd wygasł lub nie istnieje.');
         }
         $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
+        $requestHash = hash('sha256', json_encode([
+            'segment_id' => $segmentId,
+            'preview_selection_hash' => (string) $preview->selection_hash,
+            'confirm_count' => $confirmCount,
+        ], JSON_THROW_ON_ERROR));
+        $existingByKey = DB::table('sales_office_bulk_action_batches')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('idempotency_key', $idempotencyKey)
+            ->where('actor_membership_id', $membership['id'])
+            ->first();
+        if ($existingByKey !== null) {
+            if (! hash_equals((string) $existingByKey->request_hash, $requestHash)) {
+                abort(409, 'Klucz idempotencji został już użyty dla innego zakresu lub payloadu.');
+            }
+
+            return $this->report($membership['organization_id'], (string) $existingByKey->id);
+        }
         $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
         $submittedPayload = ['title' => (string) $payload['title'], 'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(), 'priority' => (int) ($payload['priority'] ?? 2), 'assigned_membership_id' => $payload['assigned_membership_id'] ?? null];
         if ($expectedPayload !== $submittedPayload) {
@@ -149,7 +166,7 @@ final class SalesOfficeSegmentBulkActionService
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_segments.view');
         }
         $batchId = (string) Str::uuid7();
-        DB::transaction(function () use ($preview, $batchId, $membership, $ids): void {
+        DB::transaction(function () use ($preview, $batchId, $membership, $ids, $idempotencyKey, $requestHash): void {
             $affected = DB::table('sales_office_bulk_action_previews')->where('id', $preview->id)
                 ->whereNull('consumed_at')->update(['consumed_at' => now(), 'updated_at' => now()]);
             if ($affected !== 1) {
@@ -159,7 +176,8 @@ final class SalesOfficeSegmentBulkActionService
                 'id' => $batchId, 'organization_id' => $membership['organization_id'], 'preview_id' => $preview->id,
                 'actor_membership_id' => $membership['id'], 'subject_type' => $preview->subject_type,
                 'segment_id' => $preview->segment_id, 'action' => $preview->action, 'total_count' => count($ids),
-                'success_count' => 0, 'failure_count' => 0, 'executed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                'success_count' => 0, 'failure_count' => 0, 'idempotency_key' => $idempotencyKey,
+                'request_hash' => $requestHash, 'executed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
             ]);
         });
         $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
