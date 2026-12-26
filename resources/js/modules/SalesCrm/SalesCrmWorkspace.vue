@@ -34,6 +34,7 @@ const CommunicationTemplatesPanel = defineAsyncComponent(() => import('./Communi
 const segmentsOpen = ref(false)
 const SalesCrmSegmentsPanel = defineAsyncComponent(() => import('./SalesCrmSegmentsPanel.vue'))
 const OfficeStudentSegmentsPanel = defineAsyncComponent(() => import('./OfficeStudentSegmentsPanel.vue'))
+const OfficeBulkActionsPanel = defineAsyncComponent(() => import('./OfficeBulkActionsPanel.vue'))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
@@ -1353,6 +1354,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :can-tag="can('sales_lead_tags.manage')"
           :can-note="can('crm_notes.manage')"
           :can-transition="can('sales_leads.transition')"
+          :show-office-bulk-actions="false"
         />
         <OfficeStudentSegmentsPanel
           v-if="can('crm_office_segments.view_students') && can('students.view') && can('courses.view')"
@@ -1364,6 +1366,19 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :can-calendar="can('calendar.view')"
           :can-stage="can('courses.stage.change') && can('crm_office_segment_actions.execute_students')"
           :can-assign-owner="can('courses.edit') && can('staff.view') && can('crm_office_segment_actions.execute_students')"
+          :show-bulk-actions="false"
+        />
+        <OfficeBulkActionsPanel
+          v-if="segmentsOpen || (can('crm_office_segments.view_students') && can('students.view') && can('courses.view'))"
+          :active="segmentsOpen || (can('crm_office_segments.view_students') && can('students.view') && can('courses.view'))"
+          :can-lead-view="segmentsOpen && can('sales_segments.view')"
+          :can-lead-assign="can('sales_leads.assign')"
+          :can-lead-task="can('sales_lead_tasks.manage')"
+          :can-lead-transition="can('sales_leads.transition')"
+          :can-student-view="can('crm_office_segments.view_students') && can('students.view') && can('courses.view')"
+          :can-student-task="can('sales_lead_tasks.manage') && can('crm_office_segment_actions.execute_students')"
+          :can-student-stage="can('courses.stage.change') && can('crm_office_segment_actions.execute_students')"
+          :can-student-owner="can('courses.edit') && can('staff.view') && can('crm_office_segment_actions.execute_students')"
         />
       </section>
       <section
