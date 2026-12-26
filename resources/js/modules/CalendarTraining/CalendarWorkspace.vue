@@ -4829,11 +4829,13 @@ function handleError(caught: unknown): void {
                 data-testid="weekly-dispatch-unassigned"
                 :data-lesson-id="item.source_id"
               >
-                <article
-                  class="weekly-dispatch-lesson"
+                <button
+                  type="button"
+                  class="weekly-dispatch-lesson weekly-dispatch-lesson-open"
                   data-testid="weekly-dispatch-unassigned-drag-handle"
-                  :aria-label="eventAccessibleLabel(item)"
+                  :aria-label="eventAccessibleLabel(item) + '. Przeciągnij do przydziału lub wybierz, aby edytować.'"
                   :draggable="isFormalLesson(item) && item.status === 'planned'"
+                  @click="openLessonEditor(item)"
                   @dragstart="startLessonDrag($event, item)"
                   @dragend="finishLessonDrag($event)"
                 >
@@ -4842,14 +4844,6 @@ function handleError(caught: unknown): void {
                   <span class="dispatch-missing">
                     {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
                   </span>
-                </article>
-                <button
-                  type="button"
-                  class="dispatch-edit"
-                  :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item)"
-                  @click="openLessonEditor(item)"
-                >
-                  Edytuj / przypisz
                 </button>
               </div>
             </section>
@@ -7455,6 +7449,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-lesson-open[draggable='true'] { -webkit-user-drag: element; user-select: none; }
 .weekly-dispatch-lesson[draggable='true'] { -webkit-user-drag: element; user-select: none; }
 .weekly-dispatch-lesson-open { display:grid; gap:3px; width:100%; padding:0; border:0; background:transparent; color:inherit; text-align:left; font:inherit; cursor:pointer; }
+.weekly-dispatch-lesson.weekly-dispatch-lesson-open { padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; }
 .weekly-dispatch-lesson span { overflow-wrap:anywhere; }
 .weekly-dispatch-quick-create { min-height:36px; width:100%; margin-top:5px; padding:6px 8px; border:1px dashed #b78d19; border-radius:7px; background:#fffdf5; color:#6c550b; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
 .weekly-dispatch-quick-create:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
