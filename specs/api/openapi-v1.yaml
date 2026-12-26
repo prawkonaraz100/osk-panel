@@ -144,6 +144,7 @@ paths:
   /students/{studentId}/learning-accounts/{accountId}/access-handoffs/{handoffId}/pdf: { $ref: './paths/students-courses.yaml#/paths/~1students~1{studentId}~1learning-accounts~1{accountId}~1access-handoffs~1{handoffId}~1pdf' }
   /students/{studentId}/progress: { $ref: './paths/students-courses.yaml#/paths/~1students~1{studentId}~1progress' }
 
+  /course-owner-members: { $ref: './paths/students-courses.yaml#/paths/~1course-owner-members' }
   /students/{studentId}/course-enrollments: { $ref: './paths/students-courses.yaml#/paths/~1students~1{studentId}~1course-enrollments' }
   /course-enrollments/{courseEnrollmentId}: { $ref: './paths/students-courses.yaml#/paths/~1course-enrollments~1{courseEnrollmentId}' }
   /course-enrollments/{courseEnrollmentId}/cancel: { $ref: './paths/students-courses.yaml#/paths/~1course-enrollments~1{courseEnrollmentId}~1cancel' }
