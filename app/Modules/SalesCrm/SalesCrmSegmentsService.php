@@ -731,6 +731,9 @@ final class SalesCrmSegmentsService
                 'id' => $id,
                 'first_name' => (string) $row->first_name,
                 'last_name' => (string) $row->last_name,
+                // Stable display contract consumed by office segment previews and
+                // other projections; do not make callers reconstruct labels.
+                'label' => trim((string) $row->first_name.' '.(string) $row->last_name),
                 'status' => (string) $row->status,
                 'assigned_membership_id' => $row->assigned_membership_id === null ? null : (string) $row->assigned_membership_id,
                 'version' => (int) $row->version,
