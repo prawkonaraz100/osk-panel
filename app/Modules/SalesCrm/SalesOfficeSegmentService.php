@@ -87,14 +87,14 @@ final class SalesOfficeSegmentService
                 ->whereNotNull('ch.due_at')
                 ->where('ch.due_at', '<', now()->toIso8601String())
                 ->whereRaw(
-                    'ch.amount_minor > COALESCE(('
+                    DB::raw('ch.amount_minor > COALESCE(('
                     .DB::table('student_payments as p')
                         ->whereColumn('p.organization_id', 'ch.organization_id')
                         ->whereColumn('p.charge_id', 'ch.id')
                         ->whereNull('p.reversed_at')
                         ->selectRaw('SUM(p.amount_minor)')
                         ->toSql()
-                    .'), 0)'
+                    .'), 0)')
                 );
             $filters['overdue'] ? $query->whereExists($hasOverdueBalance) : $query->whereNotExists($hasOverdueBalance);
         }
@@ -104,7 +104,7 @@ final class SalesOfficeSegmentService
                 ->whereColumn('h.organization_id', 'c.organization_id')
                 ->whereColumn('h.course_enrollment_id', 'c.id')
                 ->selectRaw('COALESCE(SUM(h.minutes),0)');
-            $query->whereRaw('('.$progress->toSql().') '.($filters['no_progress'] ? '<=' : '>').' 0');
+            $query->whereRaw(DB::raw('('.$progress->toSql().') '.($filters['no_progress'] ? '<=' : '>').' 0'));
             $query->addBinding($progress->getBindings(), 'where');
         }
 
@@ -127,14 +127,14 @@ final class SalesOfficeSegmentService
 
         return [
             'subject_type' => 'student',
-            'data' => $rows->map(static fn ($row): array => [
+            'data' => array_values($rows->map(static fn ($row): array => [
                 'id' => (string) $row->student_id,
                 'course_id' => (string) $row->course_id,
                 'label' => trim((string) $row->first_name.' '.(string) $row->last_name),
                 'category' => (string) $row->category,
                 'stage' => (string) $row->training_stage,
                 'started_at' => CarbonImmutable::parse($row->started_at)->utc()->toIso8601String(),
-            ])->all(),
+            ])->all()),
             'meta' => ['total' => $rows->count(), 'limit' => 250],
         ];
     }
@@ -160,14 +160,14 @@ final class SalesOfficeSegmentService
 
         return [
             'subject_type' => 'lead',
-            'data' => $rows->map(static fn ($row): array => [
+            'data' => array_values($rows->map(static fn ($row): array => [
                 'id' => (string) $row->id,
                 'label' => trim((string) $row->first_name.' '.(string) $row->last_name),
                 'status' => (string) $row->status,
                 'assigned_membership_id' => $row->assigned_membership_id === null ? null : (string) $row->assigned_membership_id,
                 'next_follow_up_at' => $row->next_follow_up_at === null ? null : CarbonImmutable::parse($row->next_follow_up_at)->utc()->toIso8601String(),
                 'version' => (int) $row->version,
-            ])->all(),
+            ])->all()),
             'meta' => ['total' => $rows->count(), 'limit' => 250],
         ];
     }
