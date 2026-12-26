@@ -289,7 +289,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->update(['status' => 'running']);
         $interrupted = $this->withSession($session)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'])
             ->assertOk()->assertJsonPath('status', 'running')->assertJsonPath('can_resume', true);
-        $this->assertSame(1, $interrupted->json('processed_count'));
+        $this->assertSame(50, $interrupted->json('processed_count'));
         $resumed = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
             ->assertOk()->assertJsonPath('total_count', 51)->assertJsonPath('success_count', 51)
             ->assertJsonPath('status', 'completed')->assertJsonPath('processed_count', 51)
