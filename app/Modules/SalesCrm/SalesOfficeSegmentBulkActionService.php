@@ -24,7 +24,7 @@ final class SalesOfficeSegmentBulkActionService
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    public function preview(string $sessionId, string $segmentId, string $action, array $payload, string $requestId): array
+    public function preview(string $sessionId, string $segmentId, string $action, array $payload, string $requestId, int $selectionPage = 1, int $selectionPerPage = 50): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
@@ -39,15 +39,22 @@ final class SalesOfficeSegmentBulkActionService
         if ($subjectType === 'lead') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segments.view');
-            $members = $this->leadSegments->leads($sessionId, $segmentId, 1, 50)['data'];
-            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'label' => $row['label']], $members);
+            $page = $this->leadSegments->leads($sessionId, $segmentId, $selectionPage, $selectionPerPage);
+            $members = $page['data'];
+            $selectionMeta = $page['meta'];
+            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'label' => $row['label'], 'status' => $row['status'] ?? null, 'version' => $row['version'] ?? null], $members);
         } else {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
             $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $segmentId);
-            $members = $this->officeSegments->list($sessionId, 'student', $filters)['data'];
-            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label']], $members);
+            $page = $this->officeSegments->list($sessionId, 'student', $filters, $selectionPage, $selectionPerPage);
+            $members = $page['data'];
+            $selectionMeta = $page['meta'];
+            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage']], $members);
         }
-        if ($context === [] || count($context) > 50) {
+        if ($selectionPage < 1 || $selectionPerPage < 1 || $selectionPerPage > 50) {
+            throw ValidationException::withMessages(['selection_page' => ['Wybierz prawidłową, jawną partię segmentu (1–50 rekordów).']]);
+        }
+        if ($context === [] || count($context) > $selectionPerPage) {
             throw ValidationException::withMessages(['segment' => ['Segment musi zawierać od 1 do 50 rekordów.']]);
         }
         $title = trim((string) ($payload['title'] ?? ''));
@@ -72,6 +79,7 @@ final class SalesOfficeSegmentBulkActionService
         return [
             'preview_token' => Crypt::encryptString(json_encode(['id' => $previewId, 'organization_id' => $organizationId, 'actor_membership_id' => $membership['id']], JSON_THROW_ON_ERROR)),
             'subject_type' => $subjectType, 'action' => $action, 'count' => count($context),
+            'selection' => ['page' => $selectionMeta['page'], 'per_page' => $selectionMeta['per_page'], 'total' => $selectionMeta['total'], 'last_page' => $selectionMeta['last_page']],
             'records' => $context, 'effect' => ['title' => $title, 'due_at' => $dueAt->toIso8601String(), 'assigned_membership_id' => $assignee],
             'expires_at' => $expiresAt->toIso8601String(),
         ];
