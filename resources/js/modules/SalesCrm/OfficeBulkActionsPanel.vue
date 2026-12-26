@@ -482,7 +482,7 @@ onBeforeUnmount(() => {
     <section v-if="report" class="sales-card" role="status" aria-label="Trwały raport masowej akcji">
       <h4>Trwały raport masowej akcji</h4>
       <p>Łącznie: {{ report.total_count }} · sukces: {{ report.success_count }} · błędy: {{ report.failure_count }} · konflikty: {{ report.conflict_count }} · odmowy: {{ report.denied_count }}</p>
-      <p>Stan: {{ report.status }} · wykonano: {{ report.processed_count }} · pozostało: {{ report.remaining_count }} · raport: {{ report.batch_id }}</p>
+      <p>Stan: {{ report.status }} · wykonano: {{ report.processed_count }} · pozostało: {{ report.remaining_count }} · Raport: {{ report.batch_id }}</p>
       <button v-if="report.can_resume && !report.stop_requested" type="button" class="button secondary" :disabled="busy" @click="pauseBatch">Zatrzymaj przed kolejną partią</button>
       <button v-if="report.can_resume" type="button" class="button primary" :disabled="busy" @click="resumeBatch">Wznów następne 50 rekordów</button>
       <ul>
