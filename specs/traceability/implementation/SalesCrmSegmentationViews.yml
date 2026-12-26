@@ -32,6 +32,7 @@ changed_scope:
       - student_segment_default_deny_and_owner_isolation_feature_coverage
       - team_saved_views_separate_view_and_manage_grants_with_default_deny
       - student_segment_ui_exposes_status_stage_course_category_finance_progress_and_due_date_criteria_under_individual_grants
+      - office_student_segment_results_use_explicit_pages_with_total_and_last_page_metadata_instead_of_silent_250_record_truncation
       - weekly_dispatch_resource_lesson_cards_are_native_drag_sources_with_separate_edit_action
       - crm_permission_metadata_exposes_only_explicitly_granted_team_and_student_segment_capabilities
     remaining_runtime:
