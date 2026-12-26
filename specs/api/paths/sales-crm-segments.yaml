@@ -510,14 +510,6 @@ paths:
         '404': { description: Batch is not visible }
         '409': { description: Source preview or batch state is unavailable }
 
- }
-                                    overdue: { type: boolean }
-                                    no_progress: { type: boolean }
-                                    next_due_before: { type: string, format: date-time }
-      responses:
-        '201': { description: Private persisted student segment created }
-        '403': { description: Missing explicit student segment management grant }
-        '422': { description: Unsupported or unauthorized criteria }
 
   /sales/office-segments/saved:
     get:
