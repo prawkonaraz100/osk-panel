@@ -95,7 +95,7 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
         $permissions = [...$permissions, 'crm_saved_views.view_team', 'crm_saved_views.manage_team'];
     }
     if ($withOfficeSegments) {
-        $permissions = [...$permissions, 'students.view', 'courses.view', 'student_finance.view', 'students.progress.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'];
+        $permissions = [...$permissions, 'students.view', 'courses.view', 'student_finance.view', 'students.progress.view', 'calendar.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'];
     }
     $existingGrants = DB::table('membership_permissions as p')
         ->join('membership_permission_scopes as s', static function ($join): void {
