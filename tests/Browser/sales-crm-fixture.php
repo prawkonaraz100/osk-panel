@@ -137,7 +137,7 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
         // segment panel while granting the student-specific mutation capability.
         $permissions = [...$permissions, 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute', 'students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'staff.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'];
     }
-if ($withOfficeBulkActions) {
+    if ($withOfficeBulkActions) {
         $permissions = [...$permissions, 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute'];
     }
     $existingGrants = DB::table('membership_permissions as p')
