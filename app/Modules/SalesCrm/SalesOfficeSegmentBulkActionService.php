@@ -206,14 +206,18 @@ final class SalesOfficeSegmentBulkActionService
                 'payload' => $submittedPayload,
                 'confirm_count' => $confirmCount,
             ], JSON_THROW_ON_ERROR));
+            // The database uniqueness boundary is organization + key, not actor + key.
+            // Look up that exact boundary before attempting an insert so a key replayed
+            // by another membership is a deterministic conflict instead of a unique-key
+            // violation (and cannot disclose the original actor's report).
             $existingByKey = DB::table('sales_office_bulk_action_batches')
                 ->where('organization_id', $membership['organization_id'])
                 ->where('idempotency_key', $idempotencyKey)
-                ->where('actor_membership_id', $membership['id'])
                 ->first();
             if ($existingByKey !== null) {
-                if (! hash_equals((string) $existingByKey->request_hash, $requestHash)) {
-                    abort(409, 'Klucz idempotencji został już użyty dla innego zakresu lub payloadu.');
+                if ((string) $existingByKey->actor_membership_id !== (string) $membership['id']
+                    || ! hash_equals((string) $existingByKey->request_hash, $requestHash)) {
+                    abort(409, 'Klucz idempotencji został już użyty dla innego wykonawcy, zakresu lub payloadu.');
                 }
 
                 return $this->report($membership['organization_id'], (string) $existingByKey->id);
