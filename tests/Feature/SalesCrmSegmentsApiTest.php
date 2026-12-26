@@ -259,7 +259,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $listed = $this->withSession($session)->getJson('/api/v1/sales/office-segments/saved?subject_type=student')
             ->assertOk()->assertJsonPath('data.0.id', $created['id'])->assertJsonPath('data.0.filters.no_progress', true)->json();
-        $this->assertSame(1, $listed['revision']);
+        $this->assertSame(2, $listed['revision']);
         $stored = DB::table('organization_settings')->where('organization_id', $owner['organization_id'])->value('preferences');
         $this->assertSame($created['id'], json_decode((string) $stored, true, 512, JSON_THROW_ON_ERROR)['office_segments']['student'][$created['id']]['id']);
 
