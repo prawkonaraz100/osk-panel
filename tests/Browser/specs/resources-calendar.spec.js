@@ -238,11 +238,13 @@ async function dragLessonToTarget(source, targetDay) {
   // element directly (or through their existing dedicated handle).
   const weeklyActionHandle = source.locator('button.weekly-dispatch-lesson-open')
   let draggableSource
-  if (await weeklyActionHandle.count() > 0) {
+  if (await source.getAttribute('draggable') === 'true') {
+    // Weekly resource cards are the native drag surface; the nested button
+    // remains an independent click action and is intentionally not draggable.
+    draggableSource = source
+  } else if (await weeklyActionHandle.count() > 0) {
     draggableSource = weeklyActionHandle
     expect(await source.evaluate((container, handle) => container.contains(handle), await draggableSource.elementHandle())).toBe(true)
-  } else if (await source.getAttribute('draggable') === 'true') {
-    draggableSource = source
   } else {
     draggableSource = source.locator('[draggable="true"]')
   }
@@ -335,11 +337,11 @@ async function dragLessonToTarget(source, targetDay) {
     }
     return null
   })
-  expect(sourceProbe, 'native drag must expose an in-bounds threshold path on the dedicated lesson action handle').not.toBeNull()
+  expect(sourceProbe, 'native drag must expose an in-bounds threshold path on the actual draggable lesson surface').not.toBeNull()
   if (!sourceProbe) throw new Error('Nie znaleziono wewnętrznej ścieżki rozpoczęcia przeciągania karty jazdy.')
   const sourcePoint = sourceProbe.point
   const dragThresholdPoint = sourceProbe.dragPoint
-  expect(sourceProbe.containsHit, 'native drag must begin on the dedicated lesson action handle').toBe(true)
+  expect(sourceProbe.containsHit, 'native drag must begin on the actual draggable lesson surface').toBe(true)
 
   // Select a real hit-tested point inside the requested drop boundary. A
   // fixed heading/center coordinate is not portable across day cells,
@@ -416,7 +418,7 @@ async function dragLessonToTarget(source, targetDay) {
     // Only after dragstart is observed do we traverse to the drop target.
     await page.mouse.move(dragThresholdPoint.x, dragThresholdPoint.y, { steps: 4 })
     const dragStartedFromHandle = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart' && event.source))
-    expect(dragStartedFromHandle, 'native Chromium drag must start from the dedicated lesson action handle before traversing to the target').toBe(true)
+    expect(dragStartedFromHandle, 'native Chromium drag must start from the actual draggable lesson surface before traversing to the target').toBe(true)
     await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
   } finally {
     await page.mouse.up()
