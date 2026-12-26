@@ -795,6 +795,17 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->where('status', 'success')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
         $this->assertSame($ownerMembershipId, app(CourseEnrollmentService::class)->get($actor['session_id'], $course['id'])['owner_membership_id']);
+        // Student-only operators can read and control their own batch without a
+        // sales_lead_tasks.view grant; access follows the batch subject's domain.
+        $this->withSession($session)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'])
+            ->assertOk()->assertJsonPath('subject_type', 'student');
+        DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->update([
+            'status' => 'paused', 'next_offset' => 0, 'completed_at' => null, 'stop_requested_at' => null,
+        ]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/pause')
+            ->assertOk()->assertJsonPath('status', 'paused')->assertJsonPath('stop_requested', true);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
+            ->assertOk()->assertJsonPath('status', 'completed')->assertJsonPath('processed_count', 1);
         $foreignOrganization = FoundationSchema::actorWithSalesCrm();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
             'action' => 'assign_student_owner', 'subject_type' => 'student',
