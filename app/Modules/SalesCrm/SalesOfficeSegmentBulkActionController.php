@@ -32,6 +32,8 @@ final class SalesOfficeSegmentBulkActionController
 
     public function execute(Request $request, string $segmentId): JsonResponse
     {
+        $idempotencyKey = $request->header('Idempotency-Key');
+        Validator::make(['idempotency_key' => $idempotencyKey], ['idempotency_key' => ['required', 'uuid']])->validate();
         $input = Validator::make($request->all(), [
             'preview_token' => ['required', 'string', 'max:20000'],
             'confirm_count' => ['required', 'integer', 'min:1', 'max:50'],
@@ -41,7 +43,7 @@ final class SalesOfficeSegmentBulkActionController
             'assigned_membership_id' => ['sometimes', 'nullable', 'uuid'],
         ])->validate();
 
-        return response()->json($this->actions->execute($this->sessionId($request), $segmentId, $input['preview_token'], (int) $input['confirm_count'], $input, (string) $request->attributes->get('request_id')))
+        return response()->json($this->actions->execute($this->sessionId($request), $segmentId, $input['preview_token'], (int) $input['confirm_count'], $input, (string) $idempotencyKey, (string) $request->attributes->get('request_id')))
             ->header('Cache-Control', 'private, no-store');
     }
 
