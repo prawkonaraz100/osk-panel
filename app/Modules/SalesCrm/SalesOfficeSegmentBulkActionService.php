@@ -648,7 +648,6 @@ final class SalesOfficeSegmentBulkActionService
 
     /**
      * @param  array<string, mixed>  $membership
-     * @param  object  $batch
      */
     private function requireBatchReportVisibility(string $sessionId, array $membership, object $batch): void
     {
