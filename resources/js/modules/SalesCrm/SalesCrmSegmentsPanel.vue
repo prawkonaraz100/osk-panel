@@ -927,9 +927,12 @@ onMounted(async () => {
           <label v-if="action === 'transition_stage'">
             Nowy etap
             <select v-model="targetStatus">
+              <option value="new">Nowy</option>
               <option value="contacted">Kontakt</option>
               <option value="qualified">Zakwalifikowany</option>
               <option value="offer_sent">Oferta wysłana</option>
+              <option value="lost">Utracony</option>
+              <option value="withdrawn">Wycofany</option>
             </select>
           </label>
           <button
