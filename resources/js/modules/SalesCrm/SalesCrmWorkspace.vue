@@ -33,6 +33,7 @@ const templatesOpen = ref(false)
 const CommunicationTemplatesPanel = defineAsyncComponent(() => import('./CommunicationTemplatesPanel.vue'))
 const segmentsOpen = ref(false)
 const SalesCrmSegmentsPanel = defineAsyncComponent(() => import('./SalesCrmSegmentsPanel.vue'))
+const OfficeStudentSegmentsPanel = defineAsyncComponent(() => import('./OfficeStudentSegmentsPanel.vue'))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
@@ -1345,6 +1346,13 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         :can-tag="can('sales_lead_tags.manage')"
         :can-note="can('crm_notes.manage')"
         :can-transition="can('sales_leads.transition')"
+      />
+      <OfficeStudentSegmentsPanel
+        v-if="can('crm_office_segments.view_students')"
+        :can-view="can('crm_office_segments.view_students')"
+        :can-manage="can('crm_office_segments.manage_students')"
+        :can-finance="can('student_finance.view')"
+        :can-progress="can('students.progress.view')"
       />
       <section
         v-if="importOpen"
