@@ -863,7 +863,16 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => $ownerMembershipId,
         ])->assertOk()->assertJsonPath('count', 2)->json();
 
-        DB::table('course_enrollments')->where('id', $courseIds[1])->increment('version', 1, ['updated_at' => now()]);
+        // Simulate a legitimate concurrent edit after preview. Going through
+        // CourseEnrollmentService preserves the lifecycle-history invariant;
+        // a raw version increment would be rejected by the PostgreSQL guard.
+        app(CourseEnrollmentService::class)->update(
+            $actor['session_id'],
+            $courseIds[1],
+            ['owner_membership_id' => $actor['membership_id']],
+            (string) Str::uuid7(),
+            '"v1"',
+        );
         $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
             'preview_token' => $preview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $ownerMembershipId,
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
@@ -876,7 +885,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->json();
 
         $this->assertSame($ownerMembershipId, DB::table('course_enrollments')->where('id', $courseIds[0])->value('owner_membership_id'));
-        $this->assertNull(DB::table('course_enrollments')->where('id', $courseIds[1])->value('owner_membership_id'));
+        $this->assertSame($actor['membership_id'], DB::table('course_enrollments')->where('id', $courseIds[1])->value('owner_membership_id'));
         $this->assertSame(2, DB::table('course_enrollments')->whereIn('id', $courseIds)->where('lead_instructor_id', $instructor['id'])->count());
         $this->assertEqualsCanonicalizing(['success', 'conflict'], array_column($report['results'], 'status'));
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
