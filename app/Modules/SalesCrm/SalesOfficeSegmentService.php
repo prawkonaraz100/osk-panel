@@ -20,7 +20,7 @@ final class SalesOfficeSegmentService
         private readonly StudentCourseScopeAuthorizer $studentScope,
     ) {}
 
-    /** @param array<string,mixed> $filters
+    /** @param  array<string,mixed>  $filters
      * @return array{subject_type:string,data:list<array<string,mixed>>,meta:array<string,mixed>}
      */
     public function list(string $sessionId, string $subjectType, array $filters): array
@@ -139,7 +139,7 @@ final class SalesOfficeSegmentService
         ];
     }
 
-    /** @param array<string,mixed> $filters
+    /** @param  array<string,mixed>  $filters
      * @return array{subject_type:string,data:list<array<string,mixed>>,meta:array<string,mixed>}
      */
     private function leads(string $organizationId, array $filters): array
@@ -173,7 +173,7 @@ final class SalesOfficeSegmentService
     }
 
     /**
-     * @param array<string,mixed> $filters
+     * @param  array<string,mixed>  $filters
      * @return array<string,mixed>
      */
     public function validateFilters(string $subjectType, array $filters): array
