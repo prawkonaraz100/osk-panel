@@ -195,8 +195,14 @@ office_views:
 
 office_segments:
   purpose: typed lead_and_student_segmentation_without_duplicate_source_records
-  storage: controlled_stage5_crm_office_segments
-  columns: [id, organization_id, owner_membership_id, name, subject_type, criteria, version, archived_at, created_at, updated_at]
+  storage_by_subject:
+    lead: existing_sales_crm_segments
+    student_saved_definitions: organization_settings.preferences.office_segments.student
+  student_saved_definitions:
+    versioned_with_organization_settings: true
+    visibility: creator_membership_only
+    evaluation: existing_authorized_student_course_finance_progress_projections
+  no_duplicate_student_or_course_source_records: true
   subject_type: [lead, student]
   criteria:
     server_whitelisted: true
