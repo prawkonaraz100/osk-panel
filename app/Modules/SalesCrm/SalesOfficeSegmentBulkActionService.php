@@ -50,6 +50,7 @@ final class SalesOfficeSegmentBulkActionService
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
         }
         $subjectType = $payload['subject_type'] ?? null;
+        $allSegment = ($payload['selection_mode'] ?? 'current_page') === 'all_segment';
         if (! in_array($subjectType, ['lead', 'student'], true)
             || ($subjectType === 'student' && ! in_array($action, ['create_follow_up_task', 'assign_student_owner', 'transition_course_stage'], true))
             || ($subjectType === 'lead' && ! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'transition_lead_status'], true))) {
@@ -81,6 +82,14 @@ final class SalesOfficeSegmentBulkActionService
                 }
                 $members = array_map(static fn (string $id): array => $found[$id], $requestedIds);
                 $selectionMeta = ['page' => 1, 'per_page' => count($members), 'total' => count($members), 'last_page' => 1];
+            } elseif ($allSegment) {
+                $firstPage = $this->leadSegments->leads($sessionId, $segmentId, 1, 50);
+                $members = [];
+                for ($pageNumber = 1; $pageNumber <= (int) $firstPage['meta']['last_page']; $pageNumber++) {
+                    $candidatePage = $pageNumber === 1 ? $firstPage : $this->leadSegments->leads($sessionId, $segmentId, $pageNumber, 50);
+                    array_push($members, ...$candidatePage['data']);
+                }
+                $selectionMeta = ['page' => 1, 'per_page' => 50, 'total' => (int) $firstPage['meta']['total'], 'last_page' => (int) $firstPage['meta']['last_page']];
             } else {
                 $page = $this->leadSegments->leads($sessionId, $segmentId, $selectionPage, $selectionPerPage);
                 $members = $page['data'];
@@ -90,9 +99,19 @@ final class SalesOfficeSegmentBulkActionService
         } else {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
             $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $segmentId);
-            $page = $this->officeSegments->list($sessionId, 'student', $filters, $selectionPage, $selectionPerPage);
-            $members = $page['data'];
-            $selectionMeta = $page['meta'];
+            if ($allSegment) {
+                $firstPage = $this->officeSegments->list($sessionId, 'student', $filters, 1, 50);
+                $members = [];
+                for ($pageNumber = 1; $pageNumber <= (int) $firstPage['meta']['last_page']; $pageNumber++) {
+                    $candidatePage = $pageNumber === 1 ? $firstPage : $this->officeSegments->list($sessionId, 'student', $filters, $pageNumber, 50);
+                    array_push($members, ...$candidatePage['data']);
+                }
+                $selectionMeta = ['page' => 1, 'per_page' => 50, 'total' => (int) $firstPage['meta']['total'], 'last_page' => (int) $firstPage['meta']['last_page']];
+            } else {
+                $page = $this->officeSegments->list($sessionId, 'student', $filters, $selectionPage, $selectionPerPage);
+                $members = $page['data'];
+                $selectionMeta = $page['meta'];
+            }
             $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'lead_instructor_id' => $row['lead_instructor_id'], 'owner_membership_id' => $row['owner_membership_id'], 'version' => $row['version']], $members);
         }
         /** @var list<array<string, mixed>> $context */
@@ -106,7 +125,7 @@ final class SalesOfficeSegmentBulkActionService
         if ($selectionPage < 1 || $selectionPerPage < 1 || $selectionPerPage > 50) {
             throw ValidationException::withMessages(['selection_page' => ['Wybierz prawidłową, jawną partię segmentu (1–50 rekordów).']]);
         }
-        if ($context === [] || count($context) > $selectionPerPage) {
+        if ($context === [] || (! $allSegment && count($context) > $selectionPerPage)) {
             throw ValidationException::withMessages(['segment' => ['Segment musi zawierać od 1 do 50 rekordów.']]);
         }
         /** @var array<string, mixed> $actionPayload */
