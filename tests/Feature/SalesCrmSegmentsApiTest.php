@@ -819,6 +819,42 @@ final class SalesCrmSegmentsApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['assigned_membership_id']);
     }
 
+    public function test_student_owner_picker_and_bulk_preview_require_explicit_staff_visibility(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'visibility.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Instruktor', 'last_name' => 'Widoczny', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $student = app(StudentService::class)->create($actor['session_id'], [
+            'first_name' => 'Kursant', 'last_name' => 'BezWidocznosci', 'pesel' => '02070803628',
+        ], (string) Str::uuid7());
+        $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
+            'training_type' => 'basic', 'driving_category_code' => 'B', 'pkk_number' => 'STAFF-VIEW-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $instructor['id'],
+        ], (string) Str::uuid7());
+        $ownerMembershipId = FoundationSchema::member($actor['organization_id']);
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Brak grantu widoczności pracowników', 'filters' => ['course_id' => $course['id']],
+        ])->assertCreated()->json();
+
+        $this->withSession($session)->getJson('/api/v1/course-owner-members')->assertForbidden();
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => $ownerMembershipId,
+        ])->assertForbidden();
+
+        FoundationSchema::grant($actor['membership_id'], 'staff.view', ['organization']);
+        $this->withSession($session)->getJson('/api/v1/course-owner-members')
+            ->assertOk()->assertJsonFragment(['id' => $ownerMembershipId]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => $ownerMembershipId,
+        ])->assertOk()->assertJsonPath('count', 1);
+    }
+
     public function test_office_bulk_idempotency_key_is_organization_scoped_and_actor_replay_conflicts_without_leaking_report(): void
     {
         $owner = FoundationSchema::actorWithSalesCrm();
