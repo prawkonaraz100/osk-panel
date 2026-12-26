@@ -134,6 +134,7 @@ async function loadSegments(keepSelection = true) {
   error.value = ''
   try {
     segments.value = (await api<{ data: Segment[] }>('/api/v1/sales/segments')).data.data
+    window.dispatchEvent(new CustomEvent('osk-office-segments-updated', { detail: { subjectType: 'lead' } }))
     if (!keepSelection || !segments.value.some(segment => segment.id === selectedSegmentId.value)) {
       selectedSegmentId.value = segments.value[0]?.id ?? ''
     }
