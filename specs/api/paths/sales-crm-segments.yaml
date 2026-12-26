@@ -267,19 +267,75 @@ paths:
       operationId: salesOfficeSegmentsList
       x-requirement-id: sales.office_segments.list
       x-permission: [sales_leads.view, crm_office_segments.view_students]
-      x-runtime-status: planned
-      description: Lists authorized typed lead/student segments. Each subject projection is separately permission- and scope-gated; student segments are not exposed without the explicit student-segment grant and underlying student visibility.
+      x-runtime-status: implemented
+      description: Returns a tenant-scoped lead or student office projection. Student results require explicit office visibility and the intersection of each underlying source permission/scope. A saved_segment_id may select an owned, persisted student definition.
+      parameters:
+        - { name: subject_type, in: query, required: true, schema: { type: string, enum: [lead, student] } }
+        - { name: saved_segment_id, in: query, schema: { type: string, format: uuid } }
+        - { name: filters, in: query, schema: { type: object } }
       responses:
-        '200': { description: Tenant-scoped authorized office segment definitions }
-        '403': { description: Missing explicit visibility grant }
+        '200': { description: Tenant-scoped office records matching authorized criteria }
+        '403': { description: Missing explicit visibility or source-data grant }
+        '404': { description: Saved segment is not visible }
     post:
       tags: [SalesCRM]
       operationId: salesOfficeSegmentsCreate
       x-requirement-id: sales.office_segments.create
-      x-permission: [sales_leads.view, crm_office_segments.manage_students]
-      x-runtime-status: planned
-      description: Creates a typed, server-whitelisted lead or student segment using only existing tenant-scoped source projections. Creation does not change source records.
+      x-permission: [crm_office_segments.view_students, crm_office_segments.manage_students]
+      x-runtime-status: implemented
+      description: Persists a private student office segment definition in versioned organization settings. Definitions are visible only to their owner; filters are server-whitelisted. Lead definitions continue to use the durable sales segment resource.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, subject_type, filters]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                subject_type: { type: string, const: student }
+                filters: { type: object }
+      responses:
+        '201': { description: Private persisted student segment created }
+        '403': { description: Missing explicit student segment management grant }
+        '422': { description: Unsupported or unauthorized criteria }
+
+  /sales/office-segments/saved:
+    get:
+      tags: [SalesCRM]
+      operationId: salesOfficeStudentSegmentsSavedList
+      x-requirement-id: sales.office_segments.saved.list
+      x-permission: [crm_office_segments.view_students]
+      x-runtime-status: implemented
+      description: Lists active student segment definitions owned by the active membership only.
       parameters:
+        - { name: subject_type, in: query, required: true, schema: { type: string, const: student } }
+      responses:
+        '200': { description: Private saved student segment definitions and settings revision }
+        '403': { description: Missing explicit student segment visibility grant }
+
+  /sales/office-segments/{segmentId}:
+    patch:
+      tags: [SalesCRM]
+      operationId: salesOfficeStudentSegmentUpdate
+      x-requirement-id: sales.office_segments.saved.update
+      x-permission: [crm_office_segments.view_students, crm_office_segments.manage_students]
+      x-runtime-status: implemented
+      description: Updates an owned student segment using optimistic versioning.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string, pattern: '^"v[1-9][0-9]*"
+  /sales/office-segments/{segmentId}/bulk-actions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkAction
+      x-requirement-id: sales.office_segments.bulk_action
+      x-permission: [sales_leads.view, crm_office_segment_actions.execute_students]
+      x-runtime-status: planned
+      description: Previews and explicitly confirms an exact selection of up to 50 leads or students, then runs independent authorized in-app domain commands. Returns per-record success, conflict, denial or unknown outcome with audit evidence. Partial failures do not trigger retries. No messaging, delivery providers, delete, finance mutation or payment action exists.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
@@ -288,15 +344,81 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [name, subject_type, criteria]
+              required: [action, record_ids, confirm_count]
+              properties:
+                action: { type: string, enum: [assign_owner, create_follow_up_task, transition_status] }
+                record_ids: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+                confirm_count: { type: integer, minimum: 1, maximum: 50 }
+                payload: { type: object }
+      responses:
+        '200': { description: Per-record partial result report with audit references }
+        '403': { description: Missing explicit action or source-data permission }
+        '409': { description: Stale segment, changed authorization or selection conflict }
+        '422': { description: Invalid action, selection or confirmation }
+ } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, filters]
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
-                subject_type: { type: string, enum: [lead, student] }
-                criteria: { type: object }
+                filters: { type: object }
       responses:
-        '201': { description: Typed segment created }
-        '403': { description: Missing explicit subject management or source-data permission }
-        '422': { description: Unsupported or unauthorized criteria }
+        '200': { description: Updated student segment and incremented version }
+        '403': { description: Missing explicit management grant }
+        '404': { description: Segment is not owned by the active membership }
+        '409': { description: Stale version }
+
+  /sales/office-segments/{segmentId}/archive:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeStudentSegmentArchive
+      x-requirement-id: sales.office_segments.saved.archive
+      x-permission: [crm_office_segments.view_students, crm_office_segments.manage_students]
+      x-runtime-status: implemented
+      description: Archives an owned student segment definition without changing source records.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string, pattern: '^"v[1-9][0-9]*"
+  /sales/office-segments/{segmentId}/bulk-actions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesOfficeSegmentsBulkAction
+      x-requirement-id: sales.office_segments.bulk_action
+      x-permission: [sales_leads.view, crm_office_segment_actions.execute_students]
+      x-runtime-status: planned
+      description: Previews and explicitly confirms an exact selection of up to 50 leads or students, then runs independent authorized in-app domain commands. Returns per-record success, conflict, denial or unknown outcome with audit evidence. Partial failures do not trigger retries. No messaging, delivery providers, delete, finance mutation or payment action exists.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, record_ids, confirm_count]
+              properties:
+                action: { type: string, enum: [assign_owner, create_follow_up_task, transition_status] }
+                record_ids: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+                confirm_count: { type: integer, minimum: 1, maximum: 50 }
+                payload: { type: object }
+      responses:
+        '200': { description: Per-record partial result report with audit references }
+        '403': { description: Missing explicit action or source-data permission }
+        '409': { description: Stale segment, changed authorization or selection conflict }
+        '422': { description: Invalid action, selection or confirmation }
+ } }
+      responses:
+        '200': { description: Archived segment and incremented version }
+        '403': { description: Missing explicit management grant }
+        '404': { description: Segment is not owned by the active membership }
+        '409': { description: Stale version }
 
   /sales/office-segments/{segmentId}/bulk-actions:
     post:
