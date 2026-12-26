@@ -23,6 +23,7 @@ final class SalesOfficeSegmentBulkActionController
         ])->validate();
         $subject = $input['subject_type'];
         unset($input['subject_type']);
+
         return response()->json($this->actions->preview($this->sessionId($request), $segmentId, $input['action'], ['subject_type' => $subject, ...$input], (string) $request->attributes->get('request_id')))
             ->header('Cache-Control', 'private, no-store');
     }
@@ -37,6 +38,7 @@ final class SalesOfficeSegmentBulkActionController
             'priority' => ['sometimes', 'integer', 'between:1,3'],
             'assigned_membership_id' => ['sometimes', 'nullable', 'uuid'],
         ])->validate();
+
         return response()->json($this->actions->execute($this->sessionId($request), $segmentId, $input['preview_token'], (int) $input['confirm_count'], $input, (string) $request->attributes->get('request_id')))
             ->header('Cache-Control', 'private, no-store');
     }
@@ -50,7 +52,10 @@ final class SalesOfficeSegmentBulkActionController
     private function sessionId(Request $request): string
     {
         $sessionId = $request->session()->get('auth_session_id');
-        if (! is_string($sessionId) || $sessionId === '') throw new AuthenticationException('Authenticated application session required.');
+        if (! is_string($sessionId) || $sessionId === '') {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+
         return $sessionId;
     }
 }
