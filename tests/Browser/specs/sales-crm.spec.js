@@ -3840,7 +3840,8 @@ test('office student owner assignment reports mixed per-record outcomes without 
   expect((await preview).status()).toBe(200)
   await expect(panel.getByRole('dialog')).toContainText('Dokładny zakres: 2 kursów')
 
-  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'bump-course-version', courseIds[1]], { cwd: root, env: process.env })
+  const bumpedCourseVersion = execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'bump-course-version', courseIds[1]], { cwd: root, env: process.env, encoding: 'utf8' })
+  expect(bumpedCourseVersion.trim()).toBe('COURSE_VERSION_BUMPED=2')
   page.once('dialog', dialog => dialog.accept())
   const executed = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions', 'POST')
   await panel.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
