@@ -737,16 +737,13 @@ onBeforeUnmount(() => {
       role="status"
       aria-label="Trwały raport masowej akcji"
     >
-      <h4
-      >
+      <h4>
         Trwały raport masowej akcji
       </h4>
-      <p
-      >
+      <p>
         Łącznie: {{ report.total_count }} · sukces: {{ report.success_count }} · błędy: {{ report.failure_count }} · konflikty: {{ report.conflict_count }} · odmowy: {{ report.denied_count }}
       </p>
-      <p
-      >
+      <p>
         Stan: {{ report.status }} · wykonano: {{ report.processed_count }} · pozostało: {{ report.remaining_count }} · Raport: {{ report.batch_id }}
       </p>
       <button
