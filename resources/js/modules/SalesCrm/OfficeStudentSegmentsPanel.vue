@@ -135,43 +135,146 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="sales-card" aria-labelledby="office-student-segments-title">
-    <h2 id="office-student-segments-title">Segmenty kursantów biura</h2>
-    <p>Segmenty są prywatne dla autora. Filtry korzystają z uprawnień i zakresów danych kursantów, kursów, finansów i postępu.</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <div v-if="canManage" class="sales-form-grid">
+  <section
+    class="sales-card"
+    aria-labelledby="office-student-segments-title"
+  >
+    <h2 id="office-student-segments-title">
+      Segmenty kursantów biura
+    </h2>
+    <p>
+      Segmenty są prywatne dla autora. Filtry korzystają z uprawnień i zakresów danych kursantów, kursów, finansów i postępu.
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="notice"
+      role="status"
+    >
+      {{ notice }}
+    </p>
+    <div
+      v-if="canManage"
+      class="sales-form-grid"
+    >
       <label>
         Nazwa segmentu
-        <input v-model="name" maxlength="80" placeholder="np. Kursanci bez postępu" :disabled="busy">
+        <input
+          v-model="name"
+          maxlength="80"
+          placeholder="np. Kursanci bez postępu"
+          :disabled="busy"
+        >
       </label>
-      <label v-if="canFinance"><input v-model="overdue" type="checkbox" :disabled="busy"> Zaległość finansowa</label>
-      <label v-if="canProgress"><input v-model="noProgress" type="checkbox" :disabled="busy"> Brak zarejestrowanego postępu</label>
-      <button type="button" class="button primary" :disabled="busy || !name.trim()" @click="createSegment">Zapisz segment</button>
+      <label v-if="canFinance">
+        <input
+          v-model="overdue"
+          type="checkbox"
+          :disabled="busy"
+        >
+        Zaległość finansowa
+      </label>
+      <label v-if="canProgress">
+        <input
+          v-model="noProgress"
+          type="checkbox"
+          :disabled="busy"
+        >
+        Brak zarejestrowanego postępu
+      </label>
+      <button
+        type="button"
+        class="button primary"
+        :disabled="busy || !name.trim()"
+        @click="createSegment"
+      >
+        Zapisz segment
+      </button>
     </div>
     <div class="sales-form-grid">
       <label>
         Zapisane segmenty
-        <select v-model="selectedId" :disabled="busy" @change="selectSegment">
-          <option value="">Wybierz segment</option>
-          <option v-for="item in saved" :key="item.id" :value="item.id">{{ item.name }}</option>
+        <select
+          v-model="selectedId"
+          :disabled="busy"
+          @change="selectSegment"
+        >
+          <option value="">
+            Wybierz segment
+          </option>
+          <option
+            v-for="item in saved"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.name }}
+          </option>
         </select>
       </label>
-      <button v-if="selected && canManage" type="button" class="button secondary" :disabled="busy" @click="archiveSegment">Archiwizuj segment</button>
+      <button
+        v-if="selected && canManage"
+        type="button"
+        class="button secondary"
+        :disabled="busy"
+        @click="archiveSegment"
+      >
+        Archiwizuj segment
+      </button>
     </div>
-    <div v-if="selected && canManage" class="sales-form-grid">
+    <div
+      v-if="selected && canManage"
+      class="sales-form-grid"
+    >
       <label>
         Edytuj nazwę segmentu
-        <input v-model="editName" maxlength="80" :disabled="busy">
+        <input
+          v-model="editName"
+          maxlength="80"
+          :disabled="busy"
+        >
       </label>
-      <label v-if="canFinance"><input v-model="editOverdue" type="checkbox" :disabled="busy"> Zaległość finansowa</label>
-      <label v-if="canProgress"><input v-model="editNoProgress" type="checkbox" :disabled="busy"> Brak zarejestrowanego postępu</label>
-      <button type="button" class="button secondary" :disabled="busy || !editName.trim()" @click="updateSegment">Zapisz zmiany</button>
+      <label v-if="canFinance">
+        <input
+          v-model="editOverdue"
+          type="checkbox"
+          :disabled="busy"
+        >
+        Zaległość finansowa
+      </label>
+      <label v-if="canProgress">
+        <input
+          v-model="editNoProgress"
+          type="checkbox"
+          :disabled="busy"
+        >
+        Brak zarejestrowanego postępu
+      </label>
+      <button
+        type="button"
+        class="button secondary"
+        :disabled="busy || !editName.trim()"
+        @click="updateSegment"
+      >
+        Zapisz zmiany
+      </button>
     </div>
-    <p v-if="selected">Wybrano: {{ selected.name }} · wersja {{ selected.version }}</p>
-    <p v-if="!rows.length && selected">Brak kursantów spełniających zapisane kryteria.</p>
+    <p v-if="selected">
+      Wybrano: {{ selected.name }} · wersja {{ selected.version }}
+    </p>
+    <p v-if="!rows.length && selected">
+      Brak kursantów spełniających zapisane kryteria.
+    </p>
     <ul v-else>
-      <li v-for="row in rows" :key="row.id + ':' + row.course_id">{{ row.label }} — {{ row.category }} — {{ row.stage }}</li>
+      <li
+        v-for="row in rows"
+        :key="row.id + ':' + row.course_id"
+      >
+        {{ row.label }} — {{ row.category }} — {{ row.stage }}
+      </li>
     </ul>
   </section>
 </template>
