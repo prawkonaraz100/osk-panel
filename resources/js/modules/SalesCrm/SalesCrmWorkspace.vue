@@ -1354,6 +1354,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         :can-finance="can('student_finance.view')"
         :can-progress="can('students.progress.view')"
         :can-calendar="can('calendar.view')"
+        :can-stage="can('courses.stage.change')"
       />
       <section
         v-if="importOpen"
