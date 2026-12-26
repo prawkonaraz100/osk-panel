@@ -16,7 +16,7 @@ final class SalesCrmSegmentsContractTest extends TestCase
         $this->assertSame(2, $plan->nodeCount());
         $this->assertSame(2, $plan->implementedNodeCount());
         $this->assertSame(6, $plan->implementedStepCount());
-        $this->assertSame(['preflight', 'expand', 'validate'], array_merge(
+        $this->assertSame(['preflight', 'expand', 'expand', 'expand', 'expand', 'validate'], array_merge(
             array_column($plan->phaseSteps('preflight'), 'phase'),
             array_column($plan->phaseSteps('expand'), 'phase'),
             array_column($plan->phaseSteps('validate'), 'phase'),
