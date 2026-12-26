@@ -5,24 +5,50 @@ import { api } from '../ResourcesCore/api'
 type SavedSegment = { id: string; subject_type: 'student'; name: string; filters: Record<string, unknown>; owner_membership_id: string; version: number; created_at: string; updated_at: string }
 type StudentRow = { id: string; course_id: string; label: string; category: string; stage: string; started_at: string }
 
-const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean }>()
+const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean }>()
 const saved = ref<SavedSegment[]>([])
 const selectedId = ref('')
 const rows = ref<StudentRow[]>([])
 const name = ref('')
 const editName = ref('')
-const editOverdue = ref(false)
-const editNoProgress = ref(false)
-const overdue = ref(false)
-const noProgress = ref(false)
+const editOverdue = ref<'' | 'true' | 'false'>('')
+const editNoProgress = ref<'' | 'true' | 'false'>('')
+const overdue = ref<'' | 'true' | 'false'>('')
+const noProgress = ref<'' | 'true' | 'false'>('')
+const status = ref<string[]>([])
+const stage = ref('')
+const courseId = ref('')
+const category = ref('')
+const nextDueBefore = ref('')
+const editStatus = ref<string[]>([])
+const editStage = ref('')
+const editCourseId = ref('')
+const editCategory = ref('')
+const editNextDueBefore = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const selected = computed(() => saved.value.find(item => item.id === selectedId.value) ?? null)
-const filters = computed(() => ({
-  ...(props.canFinance && overdue.value ? { overdue: true } : {}),
-  ...(props.canProgress && noProgress.value ? { no_progress: true } : {}),
-}))
+function buildFilters(
+  overdueValue: '' | 'true' | 'false',
+  noProgressValue: '' | 'true' | 'false',
+  statuses: string[],
+  stageValue: string,
+  courseValue: string,
+  categoryValue: string,
+  dueValue: string,
+) {
+  return {
+    ...(props.canFinance && overdueValue !== '' ? { overdue: overdueValue === 'true' } : {}),
+    ...(props.canProgress && noProgressValue !== '' ? { no_progress: noProgressValue === 'true' } : {}),
+    ...(statuses.length ? { status: statuses } : {}),
+    ...(stageValue ? { stage: stageValue } : {}),
+    ...(courseValue.trim() ? { course_id: courseValue.trim() } : {}),
+    ...(categoryValue.trim() ? { category: categoryValue.trim().toUpperCase() } : {}),
+    ...(props.canCalendar && dueValue ? { next_due_before: dueValue } : {}),
+  }
+}
+const filters = computed(() => buildFilters(overdue.value, noProgress.value, status.value, stage.value, courseId.value, category.value, nextDueBefore.value))
 
 async function loadSaved() {
   const result = (await api<{ data: SavedSegment[] }>('/api/v1/sales/office-segments/saved?subject_type=student')).data
@@ -40,8 +66,13 @@ async function loadSaved() {
 function syncEditor() {
   const item = selected.value
   editName.value = item?.name ?? ''
-  editOverdue.value = item?.filters.overdue === true
-  editNoProgress.value = item?.filters.no_progress === true
+  editOverdue.value = typeof item?.filters.overdue === 'boolean' ? String(item.filters.overdue) as 'true' | 'false' : ''
+  editNoProgress.value = typeof item?.filters.no_progress === 'boolean' ? String(item.filters.no_progress) as 'true' | 'false' : ''
+  editStatus.value = Array.isArray(item?.filters.status) ? item.filters.status.filter((value): value is string => typeof value === 'string') : []
+  editStage.value = typeof item?.filters.stage === 'string' ? item.filters.stage : ''
+  editCourseId.value = typeof item?.filters.course_id === 'string' ? item.filters.course_id : ''
+  editCategory.value = typeof item?.filters.category === 'string' ? item.filters.category : ''
+  editNextDueBefore.value = typeof item?.filters.next_due_before === 'string' ? item.filters.next_due_before : ''
 }
 
 async function selectSegment() {
@@ -89,10 +120,7 @@ async function updateSegment() {
       headers: { 'If-Match': '"v' + item.version + '"' },
       body: JSON.stringify({
         name: editName.value.trim(),
-        filters: {
-          ...(props.canFinance && editOverdue.value ? { overdue: true } : {}),
-          ...(props.canProgress && editNoProgress.value ? { no_progress: true } : {}),
-        },
+        filters: buildFilters(editOverdue.value, editNoProgress.value, editStatus.value, editStage.value, editCourseId.value, editCategory.value, editNextDueBefore.value),
       }),
     })
     notice.value = 'Zapisano zmiany segmentu.'
@@ -171,20 +199,57 @@ onMounted(async () => {
         >
       </label>
       <label v-if="canFinance">
-        <input
-          v-model="overdue"
-          type="checkbox"
-          :disabled="busy"
-        >
         Zaległość finansowa
+        <select v-model="overdue" :disabled="busy">
+          <option value="">Dowolna</option>
+          <option value="true">Zaległość</option>
+          <option value="false">Bez zaległości</option>
+        </select>
       </label>
       <label v-if="canProgress">
-        <input
-          v-model="noProgress"
-          type="checkbox"
-          :disabled="busy"
-        >
-        Brak zarejestrowanego postępu
+        Postęp szkolenia
+        <select v-model="noProgress" :disabled="busy">
+          <option value="">Dowolny</option>
+          <option value="true">Brak postępu</option>
+          <option value="false">Ma postęp</option>
+        </select>
+      </label>
+      <label>
+        Statusy kursu
+        <select v-model="status" multiple :disabled="busy" aria-label="Statusy kursu">
+          <option value="enrolled">Zapisany</option>
+          <option value="theory">Teoria</option>
+          <option value="practical">Praktyka</option>
+          <option value="internal_exam">Egzamin wewnętrzny</option>
+          <option value="state_exam">Egzamin państwowy</option>
+          <option value="completed">Ukończony</option>
+          <option value="interrupted">Przerwany</option>
+        </select>
+      </label>
+      <label>
+        Etap kursu
+        <select v-model="stage" :disabled="busy">
+          <option value="">Dowolny etap</option>
+          <option value="enrolled">Zapisany</option>
+          <option value="theory">Teoria</option>
+          <option value="practical">Praktyka</option>
+          <option value="internal_exam">Egzamin wewnętrzny</option>
+          <option value="state_exam">Egzamin państwowy</option>
+          <option value="completed">Ukończony</option>
+          <option value="interrupted">Przerwany</option>
+        </select>
+      </label>
+      <label>
+        Kategoria prawa jazdy
+        <input v-model="category" maxlength="16" placeholder="np. B" :disabled="busy">
+      </label>
+      <label>
+        ID kursu
+        <input v-model="courseId" placeholder="UUID kursu" :disabled="busy">
+      </label>
+      <label v-if="canCalendar">
+        Termin jazdy do (ISO 8601)
+        <input v-model="nextDueBefore" placeholder="2027-01-31T23:59:59Z" :disabled="busy">
       </label>
       <button
         type="button"
@@ -238,20 +303,57 @@ onMounted(async () => {
         >
       </label>
       <label v-if="canFinance">
-        <input
-          v-model="editOverdue"
-          type="checkbox"
-          :disabled="busy"
-        >
         Zaległość finansowa
+        <select v-model="editOverdue" :disabled="busy">
+          <option value="">Dowolna</option>
+          <option value="true">Zaległość</option>
+          <option value="false">Bez zaległości</option>
+        </select>
       </label>
       <label v-if="canProgress">
-        <input
-          v-model="editNoProgress"
-          type="checkbox"
-          :disabled="busy"
-        >
-        Brak zarejestrowanego postępu
+        Postęp szkolenia
+        <select v-model="editNoProgress" :disabled="busy">
+          <option value="">Dowolny</option>
+          <option value="true">Brak postępu</option>
+          <option value="false">Ma postęp</option>
+        </select>
+      </label>
+      <label>
+        Statusy kursu
+        <select v-model="editStatus" multiple :disabled="busy" aria-label="Statusy kursu">
+          <option value="enrolled">Zapisany</option>
+          <option value="theory">Teoria</option>
+          <option value="practical">Praktyka</option>
+          <option value="internal_exam">Egzamin wewnętrzny</option>
+          <option value="state_exam">Egzamin państwowy</option>
+          <option value="completed">Ukończony</option>
+          <option value="interrupted">Przerwany</option>
+        </select>
+      </label>
+      <label>
+        Etap kursu
+        <select v-model="editStage" :disabled="busy">
+          <option value="">Dowolny etap</option>
+          <option value="enrolled">Zapisany</option>
+          <option value="theory">Teoria</option>
+          <option value="practical">Praktyka</option>
+          <option value="internal_exam">Egzamin wewnętrzny</option>
+          <option value="state_exam">Egzamin państwowy</option>
+          <option value="completed">Ukończony</option>
+          <option value="interrupted">Przerwany</option>
+        </select>
+      </label>
+      <label>
+        Kategoria prawa jazdy
+        <input v-model="editCategory" maxlength="16" placeholder="np. B" :disabled="busy">
+      </label>
+      <label>
+        ID kursu
+        <input v-model="editCourseId" placeholder="UUID kursu" :disabled="busy">
+      </label>
+      <label v-if="canCalendar">
+        Termin jazdy do (ISO 8601)
+        <input v-model="editNextDueBefore" placeholder="2027-01-31T23:59:59Z" :disabled="busy">
       </label>
       <button
         type="button"
