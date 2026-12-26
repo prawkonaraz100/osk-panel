@@ -185,7 +185,7 @@ final class SalesOfficeSegmentBulkActionService
                 throw ValidationException::withMessages(['target_stage' => ['Wybierz etap docelowy.']]);
             }
             /** @var array<string, mixed> $submittedPayload */
-        $submittedPayload = match ((string) $preview->action) {
+            $submittedPayload = match ((string) $preview->action) {
                 'create_follow_up_task' => [
                     'title' => (string) $payload['title'],
                     'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(),
