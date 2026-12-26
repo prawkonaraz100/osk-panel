@@ -137,6 +137,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
         Route::post('/sales/office-segments/{segmentId}/bulk-actions/preview', [SalesOfficeSegmentBulkActionController::class, 'preview'])->whereUuid('segmentId');
         Route::post('/sales/office-segments/{segmentId}/bulk-actions', [SalesOfficeSegmentBulkActionController::class, 'execute'])->whereUuid('segmentId');
         Route::get('/sales/office-segments/bulk-action-reports/{batchId}', [SalesOfficeSegmentBulkActionController::class, 'report'])->whereUuid('batchId');
+        Route::post('/sales/office-segments/bulk-action-reports/{batchId}/pause', [SalesOfficeSegmentBulkActionController::class, 'pause'])->whereUuid('batchId');
+        Route::post('/sales/office-segments/bulk-action-reports/{batchId}/resume', [SalesOfficeSegmentBulkActionController::class, 'resume'])->whereUuid('batchId');
         Route::get('/sales/segments', [SalesCrmSegmentsController::class, 'index']);
         Route::post('/sales/segments', [SalesCrmSegmentsController::class, 'store']);
         Route::post('/sales/segments/{segmentId}/snapshots', [SalesCrmSegmentsController::class, 'snapshot'])->whereUuid('segmentId');
