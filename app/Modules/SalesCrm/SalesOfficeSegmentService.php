@@ -287,7 +287,7 @@ final class SalesOfficeSegmentService
                     throw ValidationException::withMessages(['name' => ['Segment o tej nazwie już istnieje.']]);
                 }
             }
-            $before = ['fields' => ['name' => $item['name'], 'filters' => $item['filters']], 'version' => $expectedVersion];
+            $before = ['fields' => ['office_segments'], 'version' => (int) $settings->version];
             $item['name'] = $name;
             $item['filters'] = $filters;
             $item['version'] = $expectedVersion + 1;
