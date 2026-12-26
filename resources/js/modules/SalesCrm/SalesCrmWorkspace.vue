@@ -1348,9 +1348,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         :can-transition="can('sales_leads.transition')"
       />
       <OfficeStudentSegmentsPanel
-        v-if="can('crm_office_segments.view_students')"
-        :can-view="can('crm_office_segments.view_students')"
-        :can-manage="can('crm_office_segments.manage_students')"
+        v-if="can('crm_office_segments.view_students') && can('students.view') && can('courses.view')"
+        :can-view="can('crm_office_segments.view_students') && can('students.view') && can('courses.view')"
+        :can-manage="can('crm_office_segments.manage_students') && can('crm_office_segments.view_students')"
         :can-finance="can('student_finance.view')"
         :can-progress="can('students.progress.view')"
       />
