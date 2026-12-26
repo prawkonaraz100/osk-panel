@@ -123,9 +123,15 @@ final class SalesOfficeSegmentBulkActionService
             abort(409, 'Podgląd wygasł lub nie istnieje.');
         }
         $ids = json_decode((string) $preview->record_ids, true, 512, JSON_THROW_ON_ERROR);
+        $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
+        $submittedPayload = ['title' => (string) $payload['title'], 'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(), 'priority' => (int) ($payload['priority'] ?? 2), 'assigned_membership_id' => $payload['assigned_membership_id'] ?? null];
+        if ($expectedPayload !== $submittedPayload) {
+            abort(409, 'Dane akcji różnią się od zatwierdzonego podglądu.');
+        }
         $requestHash = hash('sha256', json_encode([
             'segment_id' => $segmentId,
             'preview_selection_hash' => (string) $preview->selection_hash,
+            'payload' => $submittedPayload,
             'confirm_count' => $confirmCount,
         ], JSON_THROW_ON_ERROR));
         $existingByKey = DB::table('sales_office_bulk_action_batches')
@@ -139,11 +145,6 @@ final class SalesOfficeSegmentBulkActionService
             }
 
             return $this->report($membership['organization_id'], (string) $existingByKey->id);
-        }
-        $expectedPayload = json_decode((string) $preview->action_payload, true, 512, JSON_THROW_ON_ERROR);
-        $submittedPayload = ['title' => (string) $payload['title'], 'due_at' => CarbonImmutable::parse((string) $payload['due_at'])->utc()->toIso8601String(), 'priority' => (int) ($payload['priority'] ?? 2), 'assigned_membership_id' => $payload['assigned_membership_id'] ?? null];
-        if ($expectedPayload !== $submittedPayload) {
-            abort(409, 'Dane akcji różnią się od zatwierdzonego podglądu.');
         }
         if ($confirmCount !== count($ids)) {
             abort(422, 'Potwierdzona liczba nie odpowiada podglądowi.');
