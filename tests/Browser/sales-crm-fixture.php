@@ -70,6 +70,7 @@ $withTeamViews = ($argv[2] ?? '') === 'with-team-views';
 $withTeamViewOnly = ($argv[2] ?? '') === 'with-team-view-only';
 $withOfficeSegments = ($argv[2] ?? '') === 'with-office-segments';
 $withOfficeBulkActions = ($argv[2] ?? '') === 'with-office-bulk-actions';
+$withOfficeStudentBulkActions = ($argv[2] ?? '') === 'with-office-student-bulk-actions';
 if ($withStudentAttention) {
     $argumentOffset = 3;
 }
@@ -84,6 +85,22 @@ if (($argv[2] ?? '') === 'bump-lead-version') {
         ->increment('version', 1, ['updated_at' => now()]);
     if ($updated !== 1) {
         throw new RuntimeException('Synthetic lead was not found for version bump.');
+    }
+
+    exit(0);
+}
+
+if (($argv[2] ?? '') === 'bump-course-version') {
+    $courseId = $argv[3] ?? '';
+    if (! Str::isUuid($courseId)) {
+        throw new RuntimeException('Synthetic course ID required for version bump.');
+    }
+    $updated = DB::table('course_enrollments')
+        ->where('organization_id', (string) $membership->organization_id)
+        ->where('id', $courseId)
+        ->increment('version', 1, ['updated_at' => now()]);
+    if ($updated !== 1) {
+        throw new RuntimeException('Synthetic course was not found for version bump.');
     }
 
     exit(0);
@@ -117,6 +134,9 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
     }
     if ($withOfficeSegments) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'student_finance.view', 'students.progress.view', 'calendar.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'];
+    }
+    if ($withOfficeStudentBulkActions) {
+        $permissions = [...$permissions, 'students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'];
     }
     if ($withOfficeBulkActions) {
         $permissions = [...$permissions, 'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute'];
