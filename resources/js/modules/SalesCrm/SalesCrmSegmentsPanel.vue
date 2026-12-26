@@ -348,7 +348,6 @@ async function executeAction() {
   error.value = ''
   try {
     if (officeMode.value) {
-      const officeAction = action.value === 'assign_owner' ? 'assign_lead_owner' : 'transition_lead_status'
       const officePayload = action.value === 'assign_owner'
         ? { assigned_membership_id: actionAssignee.value }
         : { target_status: targetStatus.value }
@@ -863,7 +862,7 @@ onMounted(async () => {
           <button
             type="button"
             class="button primary"
-            :disabled="busy || selectedLeadIds.length === 0 || !actionOptions.some(option => option.value === action)"
+            :disabled="busy || officeOutcomeUnknown || selectedLeadIds.length === 0 || !actionOptions.some(option => option.value === action)"
             @click="prepareAction"
           >
             Przygotuj podgląd operacji
