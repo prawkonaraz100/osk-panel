@@ -54,7 +54,7 @@ final class SalesOfficeSegmentService
             if ((string) $scope['membership']['id'] !== (string) $membership['id']) {
                 throw new AuthorizationException('Office context changed.');
             }
-            if (! $scope['unrestricted']) {
+            if (!$scope['unrestricted']) {
                 $visible = $visible === null ? $scope['student_ids'] : array_values(array_intersect($visible, $scope['student_ids']));
             }
         }
@@ -175,4 +175,3 @@ final class SalesOfficeSegmentService
         return (new SalesOfficeSegmentCriteria)->validate($subjectType, $filters);
     }
 }
-
