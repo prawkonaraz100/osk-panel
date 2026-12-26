@@ -26,8 +26,6 @@ changed_scope:
       - resources/views/app.blade.php
       - resources/js/modules/CalendarTraining/CalendarWorkspace.vue
       - tests/Feature/SalesCrmSegmentsApiTest.php
-      - student_owner_picker_staff_view_default_deny_feature_test
-      - office_bulk_all_segment_251_record_chunking_and_resume_feature_test
     completed_capabilities:
       - persisted_owner_private_student_segment_definitions_in_versioned_organization_settings
       - student_segment_create_list_update_archive_with_optimistic_versioning
@@ -74,6 +72,8 @@ changed_scope:
     remaining_runtime: []
     acceptance_evidence:
       - tests/Feature/SalesCrmSegmentsApiTest.php
+      - student_owner_picker_staff_view_default_deny_feature_test
+      - office_bulk_all_segment_251_record_chunking_and_resume_feature_test
       - tests/Browser/specs/sales-crm.spec.js
       - tests/Browser/sales-crm-fixture.php
       - chromium_team_saved_views_are_separate_from_personal_views_and_reader_grants_are_enforced
