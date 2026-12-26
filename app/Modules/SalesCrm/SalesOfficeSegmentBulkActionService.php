@@ -362,6 +362,7 @@ final class SalesOfficeSegmentBulkActionService
      */
     private function processBatch(string $sessionId, array $membership, object $preview, string $batchId, array $submittedPayload, string $requestId): array
     {
+        $this->requireBatchExecutionGrants($sessionId, $membership['organization_id'], $preview);
         /** @var list<array<string, mixed>> $context */
         $context = json_decode((string) $preview->record_context, true, 512, JSON_THROW_ON_ERROR);
         $existingIds = DB::table('sales_office_bulk_action_results')
@@ -505,6 +506,34 @@ final class SalesOfficeSegmentBulkActionService
         }
 
         return $this->report($membership['organization_id'], $batchId);
+    }
+
+    private function requireBatchExecutionGrants(string $sessionId, string $organizationId, object $preview): void
+    {
+        if ($preview->subject_type === 'student') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
+            if ($preview->action === 'create_follow_up_task') {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
+            } elseif ($preview->action === 'assign_student_owner') {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.edit');
+            } elseif ($preview->action === 'transition_course_stage') {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
+            }
+
+            return;
+        }
+
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segments.view');
+        $this->requireLeadBulkExecutionGrant($sessionId, $organizationId);
+        if ($preview->action === 'create_follow_up_task') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
+        } elseif ($preview->action === 'assign_lead_owner') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.assign');
+        } elseif ($preview->action === 'transition_lead_status') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.transition');
+        }
     }
 
     private function requireLeadBulkExecutionGrant(string $sessionId, string $organizationId): void
