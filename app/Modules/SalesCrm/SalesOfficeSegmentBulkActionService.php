@@ -259,6 +259,8 @@ final class SalesOfficeSegmentBulkActionService
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
             } elseif ($preview->action === 'transition_lead_status') {
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.transition');
+            } elseif ($preview->action === 'transition_course_stage') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.stage.change');
             }
             if ($preview->subject_type === 'student') {
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segment_actions.execute_students');
