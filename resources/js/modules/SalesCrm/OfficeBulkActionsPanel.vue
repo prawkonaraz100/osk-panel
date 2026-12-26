@@ -300,6 +300,7 @@ watch(action, async () => {
   await loadMembers()
 })
 watch(selectedSegmentId, clearPreview)
+watch([selectionMode, ownerMembershipId, taskTitle, taskDueAt, taskAssignee, targetLeadStatus, targetCourseStage, reason], clearPreview)
 watch(() => props.active, async active => {
   if (active) await loadSegments()
   else clearPreview()
@@ -363,7 +364,7 @@ onBeforeUnmount(() => {
       <label v-if="selectedSegment && actionOptions.length">
         Zakres operacji
         <select v-model="selectionMode" :disabled="busy">
-          <option value="current_page">Bieżąca partia (maks. 50)</option>
+          <option value="current_page">Pierwsze 50 rekordów segmentu</option>
           <option value="all_segment">Cały segment — partie serwerowe po 50</option>
         </select>
       </label>
