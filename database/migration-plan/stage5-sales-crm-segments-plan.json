@@ -3,7 +3,7 @@
   "extension_id": "sales_crm_segments_v1",
   "source": {
     "authority_path": "specs/database/sales-crm-segments.yml",
-    "authority_git_blob": "d6c27dad04d2b3cb74b9ebdccaa92a754da13ee9"
+    "authority_git_blob": "2ea106a7e1c43d071d194f99981645f058e28043"
   },
   "phase_order": [
     "preflight",
