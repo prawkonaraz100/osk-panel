@@ -44,14 +44,7 @@ final class SalesOfficeSegmentBulkActionService
             $page = $this->leadSegments->leads($sessionId, $segmentId, $selectionPage, $selectionPerPage);
             $members = $page['data'];
             $selectionMeta = $page['meta'];
-            $context = array_map(static function (array $row): array {
-                $label = trim((string) ($row['label'] ?? ''));
-                if ($label === '') {
-                    throw ValidationException::withMessages(['segment' => ['Rekord segmentu nie ma prawidłowej etykiety prezentacyjnej. Odśwież segment i spróbuj ponownie.']]);
-                }
-
-                return ['id' => $row['id'], 'label' => $label, 'status' => $row['status'] ?? null, 'version' => $row['version'] ?? null];
-            }, $members);
+            $context = array_map([self::class, 'leadPreviewRecord'], $members);
         } else {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
             $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $segmentId);
@@ -92,6 +85,24 @@ final class SalesOfficeSegmentBulkActionService
             'records' => $context, 'effect' => ['title' => $title, 'due_at' => $dueAt->toIso8601String(), 'assigned_membership_id' => $assignee],
             'expires_at' => $expiresAt->toIso8601String(),
         ];
+    }
+
+    /**
+     * @param  array<string,mixed>  $row
+     * @return array{id:string,label:string,status:mixed,version:mixed}
+     */
+    public static function leadPreviewRecord(array $row): array
+    {
+        $label = trim((string) ($row['label'] ?? ''));
+        if ($label === '') {
+            throw ValidationException::withMessages(['segment' => ['Rekord segmentu nie ma prawidłowej etykiety prezentacyjnej. Odśwież segment i spróbuj ponownie.']]);
+        }
+
+        if (! isset($row['id']) || ! is_string($row['id']) || $row['id'] === '') {
+            throw ValidationException::withMessages(['segment' => ['Rekord segmentu nie ma prawidłowego identyfikatora. Odśwież segment i spróbuj ponownie.']]);
+        }
+
+        return ['id' => $row['id'], 'label' => $label, 'status' => $row['status'] ?? null, 'version' => $row['version'] ?? null];
     }
 
     /**
