@@ -712,15 +712,6 @@ paths:
         '404': { description: Batch is not visible }
         '409': { description: Source preview or batch state is unavailable }
 
- }
-                                    overdue: { type: boolean }
-                                    no_progress: { type: boolean }
-                                    next_due_before: { type: string, format: date-time }
-      responses:
-        '200': { description: Updated student segment and incremented version }
-        '403': { description: Missing explicit management grant }
-        '404': { description: Segment is not owned by the active membership }
-        '409': { description: Stale version }
 
   /sales/office-segments/{segmentId}/archive:
     post:
