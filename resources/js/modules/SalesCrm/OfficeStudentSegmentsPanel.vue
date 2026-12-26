@@ -5,6 +5,7 @@ import { api } from '../ResourcesCore/api'
 type SavedSegment = { id: string; subject_type: 'student'; name: string; filters: Record<string, unknown>; owner_membership_id: string; version: number; created_at: string; updated_at: string }
 type StudentRow = { id: string; course_id: string; label: string; category: string; stage: string; started_at: string }
 type StudentPageMeta = { page: number; per_page: number; total: number; last_page: number }
+type InstructorOption = { id: string; label: string }
 type BulkPreview = { action: string; preview_token: string; count: number; records: Array<{ id: string; course_id: string; label: string; stage: string }>; selection: StudentPageMeta; expires_at: string }
 type BulkReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; results: Array<{ record_id: string; status: string; reason: string | null; effect: Record<string, unknown> | null }> }
 
@@ -34,6 +35,7 @@ const error = ref('')
 const notice = ref('')
 const bulkTargetStage = ref('theory')
 const bulkInstructorId = ref('')
+const instructors = ref<InstructorOption[]>([])
 const bulkReason = ref('')
 const bulkPreview = ref<BulkPreview | null>(null)
 const bulkReport = ref<BulkReport | null>(null)
@@ -61,6 +63,17 @@ function buildFilters(
 }
 const filters = computed(() => buildFilters(overdue.value, noProgress.value, status.value, stage.value, courseId.value, category.value, nextDueBefore.value))
 
+async function loadInstructors() {
+  if (!props.canAssignOwner) return
+  const first = (await api<{ data: Array<{ id: string; first_name: string; last_name: string; staff_type_codes: string[]; archived_at: string | null }>; meta: { last_page: number } }>('/api/v1/staff?per_page=100&page=1')).data
+  const all = [...first.data]
+  for (let page = 2; page <= first.meta.last_page; page += 1) {
+    const next = (await api<{ data: typeof first.data }>('/api/v1/staff?per_page=100&page=' + page)).data
+    all.push(...next.data)
+  }
+  instructors.value = all.filter(item => item.archived_at === null && item.staff_type_codes.includes('Instructor')).map(item => ({ id: item.id, label: item.first_name + ' ' + item.last_name }))
+  if (!instructors.value.some(item => item.id === bulkInstructorId.value)) bulkInstructorId.value = ''
+}
 async function loadSaved() {
   const result = (await api<{ data: SavedSegment[] }>('/api/v1/sales/office-segments/saved?subject_type=student')).data
   saved.value = result.data
@@ -137,6 +150,7 @@ async function updateSegment() {
       }),
     })
     notice.value = 'Zapisano zmiany segmentu.'
+    await loadInstructors()
     await loadSaved()
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się zmienić segmentu.'
@@ -571,8 +585,11 @@ onMounted(async () => {
       aria-label="Masowe przypisanie opiekuna szkolenia"
     >
       <label>
-        ID opiekuna szkolenia (aktywnego instruktora)
-        <input v-model="bulkInstructorId" autocomplete="off" placeholder="UUID profilu instruktora" :disabled="bulkBusy">
+        Opiekun szkolenia (aktywny instruktor)
+        <select v-model="bulkInstructorId" :disabled="bulkBusy">
+          <option value="">Wybierz instruktora</option>
+          <option v-for="instructor in instructors" :key="instructor.id" :value="instructor.id">{{ instructor.label }}</option>
+        </select>
       </label>
       <button type="button" class="button secondary" :disabled="bulkBusy || !rows.length || !bulkInstructorId.trim()" @click="previewStudentOwnerBatch">
         Podgląd przypisania opiekuna bieżącej partii
