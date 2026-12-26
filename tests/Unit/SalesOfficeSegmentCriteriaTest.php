@@ -14,7 +14,8 @@ final class SalesOfficeSegmentCriteriaTest extends TestCase
         $courseId = '123e4567-e89b-42d3-a456-426614174000';
 
         $validated = $criteria->validate('student', [
-            'status' => ['theory', 'practical'],
+            'status' => ['active', 'completed'],
+            'stage' => 'practice',
             'course_id' => $courseId,
             'category' => 'B',
             'overdue' => true,
@@ -22,7 +23,8 @@ final class SalesOfficeSegmentCriteriaTest extends TestCase
             'next_due_before' => '2027-01-15T12:00:00+01:00',
         ]);
 
-        self::assertSame(['theory', 'practical'], $validated['status']);
+        self::assertSame(['active', 'completed'], $validated['status']);
+        self::assertSame('practice', $validated['stage']);
         self::assertSame($courseId, $validated['course_id']);
         self::assertSame('B', $validated['category']);
         self::assertSame('2027-01-15T11:00:00+00:00', $validated['next_due_before']);
@@ -34,7 +36,8 @@ final class SalesOfficeSegmentCriteriaTest extends TestCase
 
         foreach ([
             ['raw_sql' => '1=1'],
-            ['status' => ['completed', 'made_up']],
+            ['status' => ['active', 'made_up']],
+            ['stage' => 'made_up'],
             ['status' => 'theory'],
             ['course_id' => 'not-a-uuid'],
             ['overdue' => 'yes'],
