@@ -8,6 +8,10 @@ meta:
   source_design: docs/567-sales-crm-a29-private-segments-bulk-actions.md
 
 principles:
+  student_office_segment_definitions_are_persisted_in_versioned_organization_settings: true
+  student_office_segment_visibility_defaults_to_creator_only: true
+  student_office_segment_updates_require_optimistic_version: true
+  student_office_segment_filters_reuse_existing_authorized_source_projections: true
   segment_owner_is_active_same_organization_membership: true
   segment_visibility_defaults_to_owner_only: true
   organization_wide_visibility_requires_explicit_permission: true
