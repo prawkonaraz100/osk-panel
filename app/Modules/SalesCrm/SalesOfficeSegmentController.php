@@ -18,6 +18,8 @@ final class SalesOfficeSegmentController
             'subject_type' => ['required', 'in:lead,student'],
             'filters' => ['sometimes', 'array'],
             'saved_segment_id' => ['sometimes', 'uuid'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ])->validate();
 
         $filters = $input['filters'] ?? [];
@@ -28,8 +30,10 @@ final class SalesOfficeSegmentController
             $filters = $this->segments->savedStudentSegmentFilters($sessionId, $input['saved_segment_id']);
         }
         $filters = $this->segments->validateFilters($input['subject_type'], $filters);
+        $page = (int) ($input['page'] ?? 1);
+        $perPage = (int) ($input['per_page'] ?? 50);
 
-        return response()->json($this->segments->list($sessionId, $input['subject_type'], $filters))
+        return response()->json($this->segments->list($sessionId, $input['subject_type'], $filters, $page, $perPage))
             ->header('Cache-Control', 'private, no-store');
     }
 
