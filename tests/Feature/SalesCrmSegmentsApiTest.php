@@ -472,6 +472,6 @@ final class SalesCrmSegmentsApiTest extends TestCase
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()->assertJsonPath('success_count', 1)->json();
 
         $this->assertSame('contacted', DB::table('sales_leads')->where('id', $lead['id'])->value('status'));
-        $this->assertSame(1, DB::table('sales_office_bulk_action_batches')->whereIn('id', [$assigned['batch_id'], $changed['batch_id']])->count());
+        $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->whereIn('id', [$assigned['batch_id'], $changed['batch_id']])->count());
     }
 }
