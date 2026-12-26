@@ -296,7 +296,9 @@ final class FoundationSchema
             && Schema::hasTable('sales_office_bulk_action_batches')
             && Schema::hasTable('sales_office_bulk_action_results')
             && Schema::hasColumn('sales_office_bulk_action_batches', 'idempotency_key')
-            && Schema::hasColumn('sales_office_bulk_action_batches', 'request_hash')) {
+            && Schema::hasColumn('sales_office_bulk_action_batches', 'request_hash')
+            && Schema::hasColumn('sales_office_bulk_action_batches', 'conflict_count')
+            && Schema::hasColumn('sales_office_bulk_action_batches', 'denied_count')) {
             return;
         }
 
