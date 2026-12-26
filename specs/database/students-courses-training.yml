@@ -150,6 +150,16 @@ same_tenant_integrity:
       match: MATCH_SIMPLE
       on_update: RESTRICT
       on_delete: RESTRICT
+    owner_membership_same_organization:
+      source_table: course_enrollments
+      source_columns: [organization_id, owner_membership_id]
+      target_table: organization_memberships
+      target_columns: [organization_id, id]
+      nullable_relation: true
+      match: MATCH_SIMPLE
+      on_update: RESTRICT
+      on_delete: RESTRICT
+      semantics: independent_office_owner_not_training_instructor
     location_same_organization:
       source_table: course_enrollments
       source_columns: [organization_id, location_id]
