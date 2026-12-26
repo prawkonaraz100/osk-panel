@@ -830,6 +830,59 @@ final class SalesCrmSegmentsApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['assigned_membership_id']);
     }
 
+    public function test_office_student_owner_bulk_action_records_stale_course_snapshot_as_conflict(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'staff.create', 'staff.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'stale-owner.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Instruktor', 'last_name' => 'BezZmian', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $courseIds = [];
+        for ($index = 0; $index < 2; $index++) {
+            $student = app(StudentService::class)->create($actor['session_id'], [
+                'first_name' => 'Kursant', 'last_name' => 'Konflikt '.$index,
+                'pesel' => $index === 0 ? '02070803628' : '03270803629',
+            ], (string) Str::uuid7());
+            $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
+                'training_type' => 'basic', 'driving_category_code' => 'B',
+                'pkk_number' => 'STALE-OWNER-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $instructor['id'],
+            ], (string) Str::uuid7());
+            $courseIds[] = $course['id'];
+        }
+
+        $session = ['auth_session_id' => $actor['session_id']];
+        $ownerMembershipId = FoundationSchema::member($actor['organization_id']);
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Właściciel z kontrolą wersji', 'filters' => [],
+        ])->assertCreated()->json();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_owner', 'subject_type' => 'student', 'assigned_membership_id' => $ownerMembershipId,
+        ])->assertOk()->assertJsonPath('count', 2)->json();
+
+        DB::table('course_enrollments')->where('id', $courseIds[1])->increment('version', 1, ['updated_at' => now()]);
+        $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $ownerMembershipId,
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('total_count', 2)
+            ->assertJsonPath('success_count', 1)
+            ->assertJsonPath('conflict_count', 1)
+            ->assertJsonPath('failure_count', 0)
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('processed_count', 2)
+            ->json();
+
+        $this->assertSame($ownerMembershipId, DB::table('course_enrollments')->where('id', $courseIds[0])->value('owner_membership_id'));
+        $this->assertNull(DB::table('course_enrollments')->where('id', $courseIds[1])->value('owner_membership_id'));
+        $this->assertSame(2, DB::table('course_enrollments')->whereIn('id', $courseIds)->where('lead_instructor_id', $instructor['id'])->count());
+        $this->assertEqualsCanonicalizing(['success', 'conflict'], array_column($report['results'], 'status'));
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_conflicted')->count());
+    }
+
     public function test_student_owner_picker_and_bulk_preview_require_explicit_staff_visibility(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
