@@ -4,7 +4,7 @@ import { api, ApiError } from './api'
 
 type View = { name: string; filters: T }
 type Snapshot = { revision: string; items: View[] }
-const props = defineProps<{ area: string; label: string; filters: T; busy: boolean }>()
+const props = defineProps<{ area: string; label: string; filters: T; busy: boolean; canViewTeam: boolean; canManageTeam: boolean }>()
 const emit = defineEmits<{ apply: [filters: T] }>()
 const snapshot = shallowRef<Snapshot>()
 const pending = ref(false)
@@ -38,7 +38,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
     if (!previous || action === 'open' || action === 'apply') {
       const current = (await api<Snapshot>(path)).data
       snapshot.value = current
-      choose(-1)
+      choose(team.value && !props.canManageTeam && current.items.length > 0 ? 0 : -1)
       if (action === 'apply') {
         const view = current.items[index]
         if (previous?.revision !== current.revision || !view || props.busy) {
@@ -94,6 +94,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
       <button
         type="button"
         class="button ghost"
+        v-if="canViewTeam"
         :aria-pressed="team"
         :disabled="busy || pending"
         @click="openScope(true)"
@@ -120,7 +121,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
           v-model="selected"
           @change="choose(selected)"
         >
-          <option :value="-1">Nowy widok</option>
+          <option v-if="!team || canManageTeam" :value="-1">Nowy widok</option>
           <option
             v-for="(item, index) in snapshot.items"
             :key="item.name"
@@ -138,7 +139,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
       >
         Zastosuj widok
       </button>
-      <label>Nazwa widoku
+      <label v-if="!team || canManageTeam">Nazwa widoku
         <input
           v-model="name"
           maxlength="60"
@@ -148,6 +149,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
       </label>
       <button
         type="button"
+        v-if="!team || canManageTeam"
         class="button primary"
         :disabled="!name.trim()"
         @click="run('create')"
@@ -156,6 +158,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
       </button>
       <button
         type="button"
+        v-if="!team || canManageTeam"
         class="button ghost"
         :disabled="selected < 0 || !name.trim()"
         @click="run('update')"
@@ -164,6 +167,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
       </button>
       <button
         type="button"
+        v-if="!team || canManageTeam"
         class="button ghost"
         :disabled="selected < 0"
         @click="run('delete')"
