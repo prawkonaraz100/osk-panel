@@ -553,6 +553,12 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
             'subject_type' => 'student', 'name' => 'Bez grantu', 'filters' => [],
         ])->assertForbidden();
+
+        FoundationSchema::grant($actor['membership_id'], 'crm_office_segments.view_students', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'crm_office_segments.manage_students', ['organization']);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Wszyscy kursanci', 'filters' => [],
+        ])->assertCreated()->assertJsonPath('filters', []);
     }
 
     public function test_office_lead_bulk_owner_assignment_and_status_transition_use_existing_domain_commands(): void
