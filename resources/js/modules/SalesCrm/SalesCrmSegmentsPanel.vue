@@ -42,14 +42,17 @@ type OfficePreview = { preview_token: string; count: number; selection: { page: 
 type OfficeReport = { batch_id: string; total_count: number; success_count: number; failure_count: number; conflict_count: number; denied_count: number; status: string; processed_count: number; remaining_count: number; can_resume: boolean; stop_requested: boolean; results: Array<{ record_id: string; status: string; reason: string | null }> }
 type Action = 'assign_owner' | 'create_task' | 'add_tag' | 'remove_tag' | 'append_note' | 'transition_stage'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   canManage: boolean
   canAssign: boolean
   canTask: boolean
   canTag: boolean
   canNote: boolean
   canTransition: boolean
-}>()
+  showOfficeBulkActions?: boolean
+}>(), {
+  showOfficeBulkActions: true,
+})
 
 const segments = ref<Segment[]>([])
 const selectedSegmentId = ref('')
@@ -75,9 +78,9 @@ const criteriaCreatedTo = ref('')
 const snapshotName = ref('')
 const renameName = ref('')
 
-const action = ref<Action>('assign_owner')
+const action = ref<Action>(props.showOfficeBulkActions ? 'assign_owner' : (props.canTag ? 'add_tag' : 'append_note'))
 const bulkSelectionMode = ref<'selected' | 'all_segment'>('selected')
-const supportsOfficeBulk = computed(() => ['assign_owner', 'create_task', 'transition_stage'].includes(action.value))
+const supportsOfficeBulk = computed(() => props.showOfficeBulkActions && ['assign_owner', 'create_task', 'transition_stage'].includes(action.value))
 const actionAssignee = ref('')
 const taskTitle = ref('')
 const taskDueAt = ref('')
@@ -97,14 +100,14 @@ const selectedSegment = computed(() => segments.value.find(segment => segment.id
 const selectedRows = computed(() => rows.value.filter(row => selectedLeadIds.value.includes(row.id)))
 const actionOptions = computed(() => {
   const options: Array<{ value: Action; label: string }> = []
-  if (props.canAssign) options.push({ value: 'assign_owner', label: 'Przypisz właściciela leadów' })
-  if (props.canTask) options.push({ value: 'create_task', label: 'Utwórz zadanie follow-up' })
+  if (props.showOfficeBulkActions && props.canAssign) options.push({ value: 'assign_owner', label: 'Przypisz właściciela leadów' })
+  if (props.showOfficeBulkActions && props.canTask) options.push({ value: 'create_task', label: 'Utwórz zadanie follow-up' })
   if (props.canTag) {
     options.push({ value: 'add_tag', label: 'Dodaj tag' })
     options.push({ value: 'remove_tag', label: 'Usuń tag' })
   }
   if (props.canNote) options.push({ value: 'append_note', label: 'Dodaj notatkę' })
-  if (props.canTransition) options.push({ value: 'transition_stage', label: 'Zmień etap lejka' })
+  if (props.showOfficeBulkActions && props.canTransition) options.push({ value: 'transition_stage', label: 'Zmień etap lejka' })
   return options
 })
 const availableTags = computed(() => {
@@ -168,7 +171,7 @@ async function loadLeads() {
 }
 
 async function loadMembers() {
-  if (!props.canAssign && !props.canTask) return
+  if (!props.showOfficeBulkActions || (!props.canAssign && !props.canTask)) return
   try {
     members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data
   } catch {
@@ -835,15 +838,15 @@ onMounted(async () => {
         </div>
 
         <section
-          v-if="selectedSegment.can_execute"
+          v-if="selectedSegment.can_execute && actionOptions.length > 0"
           class="segments-actions"
           aria-label="Operacje zbiorcze"
         >
           <h3>
-            Bezpieczna operacja zbiorcza
+            {{ props.showOfficeBulkActions ? 'Bezpieczna operacja zbiorcza' : 'Operacje atomowe leadów' }}
           </h3>
           <p>
-            Wybierz rekordy z bieżącej strony albo cały segment. Przypisanie, status i zadania używają trwałych partii serwerowych do 50 rekordów z jednym raportem; tagi i notatki pozostają atomowe.
+            {{ props.showOfficeBulkActions ? 'Wspólny panel biura obsługuje podgląd, potwierdzenie i trwałe partie dla leadów oraz kursantów. Tagi i notatki pozostają atomowe.' : 'Tagi i notatki pozostają atomowe. Operacje statusów, właścicieli i zadań wykonuje wspólny panel biura poniżej.' }}
           </p>
           <label>
             Operacja
