@@ -74,6 +74,8 @@ final class SalesOfficeSegmentService
             ->whereNull('c.interrupted_at')
             ->when($visible !== null, fn ($q) => $q->whereIn('s.id', $visible))
             ->when(isset($filters['category']), fn ($q) => $q->where('d.code', $filters['category']))
+            ->when(isset($filters['course_id']), fn ($q) => $q->where('c.id', $filters['course_id']))
+            ->when(isset($filters['status']), fn ($q) => $q->whereIn('c.training_stage', $filters['status']))
             ->when(isset($filters['stage']), fn ($q) => $q->where('c.training_stage', $filters['stage']));
 
         if (isset($filters['overdue'])) {
@@ -170,35 +172,5 @@ final class SalesOfficeSegmentService
      */
     public function validateFilters(string $subjectType, array $filters): array
     {
-        $allowed = $subjectType === 'lead'
-            ? ['status', 'category', 'overdue']
-            : ['category', 'stage', 'overdue', 'no_progress', 'next_due_before'];
-        if (array_diff(array_keys($filters), $allowed) !== []) {
-            throw ValidationException::withMessages(['filters' => ['Nieznane kryterium segmentu.']]);
-        }
-        if (isset($filters['status'])) {
-            $statuses = array_values(array_unique((array) $filters['status']));
-            if (array_diff($statuses, self::LEAD_STATUSES) !== []) {
-                throw ValidationException::withMessages(['filters.status' => ['Nieobsługiwany status.']]);
-            }
-            $filters['status'] = $statuses;
-        }
-        if (isset($filters['stage']) && ! in_array($filters['stage'], self::COURSE_STAGES, true)) {
-            throw ValidationException::withMessages(['filters.stage' => ['Nieobsługiwany etap kursu.']]);
-        }
-        foreach (['overdue', 'no_progress'] as $flag) {
-            if (isset($filters[$flag]) && ! is_bool($filters[$flag])) {
-                throw ValidationException::withMessages(['filters.'.$flag => ['Wartość musi być logiczna.']]);
-            }
-        }
-        if (isset($filters['next_due_before'])) {
-            try {
-                CarbonImmutable::parse($filters['next_due_before']);
-            } catch (\Throwable) {
-                throw ValidationException::withMessages(['filters.next_due_before' => ['Nieprawidłowy termin.']]);
-            }
-        }
-
-        return $filters;
-    }
-}
+        return (new SalesOfficeSegmentCriteria)->validate($subjectType, $filters);
+    }}
