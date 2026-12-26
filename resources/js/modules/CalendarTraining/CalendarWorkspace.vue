@@ -2065,17 +2065,19 @@ function dropWeeklyDispatchBoardAtPosition(event: DragEvent): void {
   const board = event.currentTarget
   if (!(board instanceof HTMLElement)) return
 
-  // Native Chromium may retarget a drop to the resource wrapper rather than
-  // the day or availability child. Resolve the physical point once at the
-  // board boundary, then dispatch to the matching domain handler. This keeps
-  // weekly dispatch drops independent of nested capture/bubble ordering.
+  // Chromium may retarget a native drop to the board instead of the nested
+  // day/availability element. The rendered day cells share the
+  // weekly-dispatch-day class; their stable test ids identify resource kind.
+  // Resolve the physical pointer location against those actual DOM contracts.
+  const instructorSelector = '.weekly-dispatch-day[data-testid="weekly-dispatch-instructor-day"]'
+  const vehicleSelector = '.weekly-dispatch-day[data-testid="weekly-dispatch-vehicle-day"]'
   const pointTargets = document.elementsFromPoint(event.clientX, event.clientY)
   const day = pointTargets
     .map(target => target instanceof Element
-      ? target.closest<HTMLElement>('.weekly-dispatch-instructor-day, .weekly-dispatch-vehicle-day')
+      ? target.closest<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`)
       : null)
     .find((candidate): candidate is HTMLElement => Boolean(candidate && board.contains(candidate)))
-    ?? Array.from(board.querySelectorAll<HTMLElement>('.weekly-dispatch-instructor-day, .weekly-dispatch-vehicle-day'))
+    ?? Array.from(board.querySelectorAll<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`))
       .find(candidate => {
         const bounds = candidate.getBoundingClientRect()
         return event.clientX >= bounds.left && event.clientX <= bounds.right
@@ -2090,14 +2092,23 @@ function dropWeeklyDispatchBoardAtPosition(event: DragEvent): void {
   event.preventDefault()
   event.stopPropagation()
 
+  // Prefer the actual hit-tested slot, with a geometry fallback for browser
+  // retargeting/overlays. A slot is valid only when it belongs to this day and
+  // to the resource represented by the day cell.
   const slotTarget = pointTargets
     .map(target => target instanceof Element
       ? target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
       : null)
     .find((candidate): candidate is HTMLElement => Boolean(candidate && day.contains(candidate)))
+    ?? Array.from(day.querySelectorAll<HTMLElement>('.weekly-dispatch-availability-drop-target'))
+      .find(candidate => {
+        const bounds = candidate.getBoundingClientRect()
+        return event.clientX >= bounds.left && event.clientX <= bounds.right
+          && event.clientY >= bounds.top && event.clientY <= bounds.bottom
+      })
   const slotId = slotTarget?.dataset.slotId
 
-  if (day.matches('.weekly-dispatch-instructor-day')) {
+  if (day.matches(instructorSelector)) {
     const slot = slotId
       ? instructorAvailabilitySlots.value.find(candidate => candidate.id === slotId && candidate.instructor_id === resourceId)
       : undefined
