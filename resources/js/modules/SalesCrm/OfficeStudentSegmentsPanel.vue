@@ -4,11 +4,13 @@ import { api } from '../ResourcesCore/api'
 
 type SavedSegment = { id: string; subject_type: 'student'; name: string; filters: Record<string, unknown>; owner_membership_id: string; version: number; created_at: string; updated_at: string }
 type StudentRow = { id: string; course_id: string; label: string; category: string; stage: string; started_at: string }
+type StudentPageMeta = { page: number; per_page: number; total: number; last_page: number }
 
 const props = defineProps<{ canView: boolean; canManage: boolean; canFinance: boolean; canProgress: boolean; canCalendar: boolean }>()
 const saved = ref<SavedSegment[]>([])
 const selectedId = ref('')
 const rows = ref<StudentRow[]>([])
+const pageMeta = ref<StudentPageMeta>({ page: 1, per_page: 50, total: 0, last_page: 1 })
 const name = ref('')
 const editName = ref('')
 const editOverdue = ref<'' | 'true' | 'false'>('')
@@ -59,6 +61,7 @@ async function loadSaved() {
     await loadRows()
   } else {
     rows.value = []
+    pageMeta.value = { page: 1, per_page: 50, total: 0, last_page: 1 }
     editName.value = ''
   }
 }
@@ -80,12 +83,13 @@ async function selectSegment() {
   await loadRows()
 }
 
-async function loadRows() {
+async function loadRows(page = 1) {
   if (!selectedId.value) return
-  const result = (await api<{ data: StudentRow[] }>(
-    '/api/v1/sales/office-segments?subject_type=student&saved_segment_id=' + encodeURIComponent(selectedId.value),
+  const result = (await api<{ data: StudentRow[]; meta: StudentPageMeta }>(
+    '/api/v1/sales/office-segments?subject_type=student&saved_segment_id=' + encodeURIComponent(selectedId.value) + '&page=' + page + '&per_page=50',
   )).data
   rows.value = result.data
+  pageMeta.value = result.meta
 }
 
 async function createSegment() {
@@ -421,6 +425,9 @@ onMounted(async () => {
     <p v-if="selected">
       Wybrano: {{ selected.name }} · wersja {{ selected.version }}
     </p>
+    <p v-if="selected">
+      Wyniki: {{ pageMeta.total }} · strona {{ pageMeta.page }} z {{ pageMeta.last_page }} · jawne partie po {{ pageMeta.per_page }} rekordów.
+    </p>
     <p v-if="!rows.length && selected">
       Brak kursantów spełniających zapisane kryteria.
     </p>
@@ -432,5 +439,13 @@ onMounted(async () => {
         {{ row.label }} — {{ row.category }} — {{ row.stage }}
       </li>
     </ul>
+    <div v-if="selected && pageMeta.last_page > 1" class="view-scope-actions" aria-label="Stronicowanie segmentu">
+      <button type="button" class="button ghost" :disabled="busy || pageMeta.page <= 1" @click="loadRows(pageMeta.page - 1)">
+        Poprzednia partia
+      </button>
+      <button type="button" class="button ghost" :disabled="busy || pageMeta.page >= pageMeta.last_page" @click="loadRows(pageMeta.page + 1)">
+        Następna partia
+      </button>
+    </div>
   </section>
 </template>
