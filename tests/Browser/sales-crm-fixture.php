@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Modules\SalesCrm\SalesCrmSegmentsService;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\StaffService;
+use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -157,7 +159,7 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
         $permissions = [...$permissions, 'crm_saved_views.view_team'];
     }
     if ($withOfficeSegments) {
-        $permissions = [...$permissions, 'students.view', 'courses.view', 'student_finance.view', 'students.progress.view', 'calendar.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'];
+        $permissions = [...$permissions, 'students.view', 'students.create', 'courses.view', 'courses.stage.change', 'staff.create', 'student_finance.view', 'students.progress.view', 'calendar.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'];
     }
     if ($withOfficeStudentBulkActions) {
         // This scenario exercises the shared office workspace, not a student-only
@@ -281,7 +283,55 @@ if (! $featureEnabled) {
     throw new RuntimeException('Sales CRM fixture did not persist explicit synthetic feature access.');
 }
 
-if ($withTeamViews || $withTeamViewOnly || $withOfficeSegments || $withOfficeStudentBulkActions) {
+if ($withOfficeSegments) {
+    $sessionId = DB::table('auth_sessions')
+        ->where('organization_membership_id', (string) $membership->id)
+        ->orderByDesc('created_at')
+        ->value('id');
+    if (! is_string($sessionId) || $sessionId === '') {
+        throw new RuntimeException('Authenticated browser session required for office student segment fixture.');
+    }
+
+    $suffix = str_replace('-', '', (string) Str::uuid7());
+    $instructor = app(StaffService::class)->create($sessionId, [
+        'email' => 'office-segment-instructor-'.$suffix.'@example.test',
+        'first_name' => 'Instruktor',
+        'last_name' => 'SegmentFixture',
+        'staff_type_codes' => ['Instructor'],
+        'category_ids' => [],
+        'location_ids' => [],
+    ], (string) Str::uuid7());
+    $student = app(StudentService::class)->create($sessionId, [
+        'first_name' => 'Kursant',
+        'last_name' => 'SegmentFixture',
+        'birth_date' => '1990-01-01',
+        'no_pesel' => true,
+    ], (string) Str::uuid7());
+    $course = app(CourseEnrollmentService::class)->create($sessionId, $student['id'], [
+        'training_type' => 'basic',
+        'driving_category_code' => 'B',
+        'pkk_number' => 'OFFICE-SEGMENT-'.$suffix,
+        'started_at' => '2026-09-11T08:00:00+02:00',
+        'lead_instructor_id' => $instructor['id'],
+    ], (string) Str::uuid7());
+    app(CourseEnrollmentService::class)->changeStage(
+        $sessionId,
+        $course['id'],
+        'practice',
+        'Browser fixture: aktywny kurs na etapie praktyki',
+        (string) Str::uuid7(),
+        '"v1"',
+    );
+
+    fwrite(STDOUT, json_encode([
+        'student_id' => $student['id'],
+        'course_id' => $course['id'],
+        'lead_instructor_id' => $instructor['id'],
+    ], JSON_THROW_ON_ERROR));
+    exit(0);
+}
+
+if ($withTeamViews || $withTeamViewOnly || $withOfficeStudentBulkActions) {
     // These modes provision permissions and feature access only; no timestamp pairs follow.
     exit(0);
 }
