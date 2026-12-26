@@ -521,7 +521,7 @@ final class SalesOfficeSegmentBulkActionService
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.view');
-        DB::transaction(function () use ($membership, $batchId): void {
+        DB::transaction(function () use ($membership, $batchId, $sessionId): void {
             $batch = DB::table('sales_office_bulk_action_batches')
                 ->where('organization_id', $membership['organization_id'])
                 ->where('id', $batchId)
@@ -531,7 +531,7 @@ final class SalesOfficeSegmentBulkActionService
                 abort(404);
             }
             if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
-                $this->tenant->requireOrganizationPermission($this->tenant->sessionForMembership($membership['id']), $membership['organization_id'], 'sales_lead_tasks.manage');
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
             }
             if ($batch->status !== 'completed') {
                 DB::table('sales_office_bulk_action_batches')->where('id', $batchId)->update([
