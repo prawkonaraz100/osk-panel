@@ -34,6 +34,7 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const bulkTargetStage = ref('theory')
+const bulkSelectionMode = ref<'current_page' | 'all_segment'>('current_page')
 const bulkOwnerMembershipId = ref('')
 const owners = ref<OwnerOption[]>([])
 const bulkReason = ref('')
@@ -206,7 +207,7 @@ async function previewStudentOwnerBatch() {
   try {
     const result = (await api<BulkPreview>('/api/v1/sales/office-segments/' + selectedId.value + '/bulk-actions/preview', {
       method: 'POST',
-      body: JSON.stringify({ action: 'assign_student_owner', subject_type: 'student', assigned_membership_id: bulkOwnerMembershipId.value.trim(), selection_page: pageMeta.value.page, selection_per_page: pageMeta.value.per_page }),
+      body: JSON.stringify({ action: 'assign_student_owner', subject_type: 'student', assigned_membership_id: bulkOwnerMembershipId.value.trim(), selection_mode: bulkSelectionMode.value, selection_page: pageMeta.value.page, selection_per_page: pageMeta.value.per_page }),
     })).data
     bulkPreview.value = result
   } catch (caught) {
@@ -542,6 +543,13 @@ onMounted(async () => {
       aria-label="Masowa zmiana etapu kursów"
     >
       <label>
+        Zakres operacji
+        <select v-model="bulkSelectionMode" :disabled="bulkBusy">
+          <option value="current_page">Bieżąca partia (maks. 50)</option>
+          <option value="all_segment">Cały segment — jawne partie po 50</option>
+        </select>
+      </label>
+      <label>
         Docelowy etap
         <select
           v-model="bulkTargetStage"
@@ -578,6 +586,13 @@ onMounted(async () => {
       class="sales-form-grid"
       aria-label="Masowe przypisanie właściciela kursanta"
     >
+      <label>
+        Zakres operacji
+        <select v-model="bulkSelectionMode" :disabled="bulkBusy">
+          <option value="current_page">Bieżąca partia (maks. 50)</option>
+          <option value="all_segment">Cały segment — jawne partie po 50</option>
+        </select>
+      </label>
       <label>
         Właściciel kursanta (aktywny członek OSK)
         <select
