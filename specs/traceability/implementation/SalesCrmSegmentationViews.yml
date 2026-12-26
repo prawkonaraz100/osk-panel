@@ -28,11 +28,11 @@ changed_scope:
       - student_segment_create_list_update_archive_with_optimistic_versioning
       - student_segment_filter_evaluation_reuses_authorized_student_course_finance_progress_projections
       - student_segment_default_deny_and_owner_isolation_feature_coverage
+      - team_saved_views_separate_view_and_manage_grants_with_default_deny
     remaining_runtime:
       - student_and_lead_office_bulk_action_preview_confirm_execute_with_per_record_partial_results_and_no_retry
       - per_record_audit_for_success_conflict_and_denial_outcomes
       - complete_combined_office_panel_for_leads_and_students
-      - explicit_per_view_team_grants_and_grant_management_ui
       - full_chromium_e2e_for_student_segments_and_mixed_bulk_action_outcomes
     acceptance_evidence_in_progress:
       - tests/Feature/SalesCrmSegmentsApiTest.php
