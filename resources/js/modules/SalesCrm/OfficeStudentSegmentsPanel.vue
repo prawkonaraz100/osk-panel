@@ -495,7 +495,10 @@ onMounted(async () => {
     >
       <label>
         Docelowy etap
-        <select v-model="bulkTargetStage" :disabled="bulkBusy">
+        <select
+          v-model="bulkTargetStage"
+          :disabled="bulkBusy"
+        >
           <option value="unassigned">Nieprzypisany</option>
           <option value="theory">Teoria</option>
           <option value="practice">Praktyka</option>
@@ -507,7 +510,11 @@ onMounted(async () => {
       </label>
       <label>
         Powód / kontekst (opcjonalnie)
-        <input v-model="bulkReason" maxlength="500" :disabled="bulkBusy">
+        <input
+          v-model="bulkReason"
+          maxlength="500"
+          :disabled="bulkBusy"
+        >
       </label>
       <button
         type="button"
@@ -518,27 +525,64 @@ onMounted(async () => {
         Podgląd zmiany etapu bieżącej partii
       </button>
     </section>
-    <p v-if="bulkError" role="alert">{{ bulkError }}</p>
-    <section v-if="bulkPreview" class="sales-card" role="dialog" aria-modal="true" aria-labelledby="student-bulk-preview-title">
-      <h3 id="student-bulk-preview-title">Potwierdzenie zmiany etapu</h3>
-      <p>Dokładny zakres: {{ bulkPreview.count }} kursów · strona {{ bulkPreview.selection.page }} z {{ bulkPreview.selection.last_page }}.</p>
+    <p
+      v-if="bulkError"
+      role="alert"
+    >
+      {{ bulkError }}
+    </p>
+    <section
+      v-if="bulkPreview"
+      class="sales-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="student-bulk-preview-title"
+    >
+      <h3 id="student-bulk-preview-title">
+        Potwierdzenie zmiany etapu
+      </h3>
+      <p>
+        Dokładny zakres: {{ bulkPreview.count }} kursów · strona {{ bulkPreview.selection.page }} z {{ bulkPreview.selection.last_page }}.
+      </p>
       <ul>
-        <li v-for="record in bulkPreview.records" :key="record.course_id">
+        <li
+          v-for="record in bulkPreview.records"
+          :key="record.course_id"
+        >
           {{ record.label }} — {{ record.stage }} → {{ bulkTargetStage }}
         </li>
       </ul>
-      <button type="button" class="button primary" :disabled="bulkBusy" @click="executeCourseStageBatch">
+      <button
+        type="button"
+        class="button primary"
+        :disabled="bulkBusy"
+        @click="executeCourseStageBatch"
+      >
         Potwierdź i wykonaj
       </button>
-      <button type="button" class="button ghost" :disabled="bulkBusy" @click="bulkPreview = null">
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="bulkBusy"
+        @click="bulkPreview = null"
+      >
         Anuluj
       </button>
     </section>
-    <section v-if="bulkReport" class="sales-card" role="status">
+    <section
+      v-if="bulkReport"
+      class="sales-card"
+      role="status"
+    >
       <h3>Raport masowej zmiany etapu</h3>
-      <p>Łącznie: {{ bulkReport.total_count }} · sukces: {{ bulkReport.success_count }} · błędy: {{ bulkReport.failure_count }} · konflikty: {{ bulkReport.conflict_count }} · odmowy: {{ bulkReport.denied_count }}</p>
+      <p>
+        Łącznie: {{ bulkReport.total_count }} · sukces: {{ bulkReport.success_count }} · błędy: {{ bulkReport.failure_count }} · konflikty: {{ bulkReport.conflict_count }} · odmowy: {{ bulkReport.denied_count }}
+      </p>
       <ul>
-        <li v-for="result in bulkReport.results" :key="result.record_id">
+        <li
+          v-for="result in bulkReport.results"
+          :key="result.record_id"
+        >
           {{ result.record_id }} — {{ result.status }}<span v-if="result.reason">: {{ result.reason }}</span>
         </li>
       </ul>
