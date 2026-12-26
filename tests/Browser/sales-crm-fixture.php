@@ -65,6 +65,7 @@ $membership = DB::table('organization_memberships as m')
 $argumentOffset = 2;
 $withStudentAttention = ($argv[2] ?? '') === 'with-student-attention';
 $withTeamViews = ($argv[2] ?? '') === 'with-team-views';
+$withOfficeSegments = ($argv[2] ?? '') === 'with-office-segments';
 if ($withStudentAttention) {
     $argumentOffset = 3;
 }
@@ -92,6 +93,9 @@ DB::transaction(function () use ($membership, $withStudentAttention, $withTeamVi
     }
     if ($withTeamViews) {
         $permissions = [...$permissions, 'crm_saved_views.view_team', 'crm_saved_views.manage_team'];
+    }
+    if ($withOfficeSegments) {
+        $permissions = [...$permissions, 'students.view', 'courses.view', 'student_finance.view', 'students.progress.view', 'crm_office_segments.view_students', 'crm_office_segments.manage_students'];
     }
     $existingGrants = DB::table('membership_permissions as p')
         ->join('membership_permission_scopes as s', static function ($join): void {
