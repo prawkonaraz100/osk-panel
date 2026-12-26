@@ -678,6 +678,11 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->where('status', 'success')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_succeeded')->count());
         $this->assertSame($ownerMembershipId, app(CourseEnrollmentService::class)->get($actor['session_id'], $course['id'])['owner_membership_id']);
+        $foreignOrganization = FoundationSchema::actorWithSalesCrm();
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_owner', 'subject_type' => 'student',
+            'assigned_membership_id' => $foreignOrganization['membership_id'],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['assigned_membership_id']);
     }
 
     public function test_office_bulk_idempotency_key_is_organization_scoped_and_actor_replay_conflicts_without_leaking_report(): void
