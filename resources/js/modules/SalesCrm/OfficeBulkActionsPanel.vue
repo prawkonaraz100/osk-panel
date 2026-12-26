@@ -54,7 +54,8 @@ const subjectType = ref<SubjectType>(props.canStudentView && !props.canLeadView 
 const segments = ref<SegmentOption[]>([])
 const selectedSegmentId = ref('')
 const action = ref('')
-const selectionMode = ref<'current_page' | 'all_segment'>('current_page')
+const selectionMode = ref<'selected' | 'current_page' | 'all_segment'>('current_page')
+const leadSelection = ref<{ segmentId: string; ids: string[] }>({ segmentId: '', ids: [] })
 const members = ref<MemberOption[]>([])
 const ownerMembershipId = ref('')
 const taskTitle = ref('')
@@ -75,6 +76,9 @@ let loadSequence = 0
 let memberSequence = 0
 
 const selectedSegment = computed(() => segments.value.find(segment => segment.id === selectedSegmentId.value) ?? null)
+const hasSelectedLeadIds = computed(() => subjectType.value === 'lead'
+  && leadSelection.value.segmentId === selectedSegmentId.value
+  && leadSelection.value.ids.length > 0)
 const subjectOptions = computed(() => [
   ...(props.canLeadView ? [{ value: 'lead', label: 'Leady' }] : []),
   ...(props.canStudentView ? [{ value: 'student', label: 'Kursanci' }] : []),
@@ -104,6 +108,7 @@ const canPrepare = computed(() => Boolean(
   props.active
   && selectedSegment.value
   && actionOptions.value.some(option => option.value === action.value)
+  && (selectionMode.value !== 'selected' || hasSelectedLeadIds.value)
   && (!isOwnerAction.value || ownerMembershipId.value)
   && (action.value !== 'create_follow_up_task' || (taskTitle.value.trim() && taskDueAt.value)),
 ))
@@ -210,6 +215,7 @@ async function preparePreview() {
           selection_mode: selectionMode.value,
           selection_page: 1,
           selection_per_page: 50,
+          ...(selectionMode.value === 'selected' ? { selection_ids: leadSelection.value.ids } : {}),
           ...actionPayload(),
         }),
       },
@@ -313,8 +319,16 @@ function handleOfficeSegmentsUpdated(event: Event) {
   }
 }
 
+function handleOfficeSelectionUpdated(event: Event) {
+  const detail = (event as CustomEvent<{ subjectType?: SubjectType; segmentId?: string; ids?: string[] }>).detail
+  if (detail?.subjectType === 'lead' && detail.segmentId) {
+    leadSelection.value = { segmentId: detail.segmentId, ids: Array.isArray(detail.ids) ? detail.ids : [] }
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('osk-office-segments-updated', handleOfficeSegmentsUpdated)
+  window.addEventListener('osk-office-segment-selection-updated', handleOfficeSelectionUpdated)
   if (props.active) {
     await loadSegments()
     await loadMembers()
@@ -323,6 +337,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('osk-office-segments-updated', handleOfficeSegmentsUpdated)
+  window.removeEventListener('osk-office-segment-selection-updated', handleOfficeSelectionUpdated)
 })
 </script>
 
@@ -439,6 +454,8 @@ onBeforeUnmount(() => {
       </label>
     </section>
 
+    <p v-if="subjectType === 'lead' && hasSelectedLeadIds">Zaznaczono {{ leadSelection.ids.length }} leadów w panelu segmentu. Możesz wykonać akcję na zaznaczeniu albo na całym segmencie.</p>
+
     <button
       v-if="selectedSegment && actionOptions.length"
       type="button"
@@ -452,6 +469,7 @@ onBeforeUnmount(() => {
     <p v-if="loading" role="status">Ładowanie segmentów…</p>
     <p v-else-if="!segments.length && !error">Brak segmentów dostępnych do operacji dla tej roli.</p>
     <p v-else-if="selectedSegment && !actionOptions.length">Brak grantów do wykonania operacji dla wybranego typu segmentu.</p>
+    <p v-if="selectionMode === 'selected' && !hasSelectedLeadIds" role="alert">Zaznaczenie wygasło lub dotyczy innego segmentu. Wybierz bieżącą partię albo zaznacz rekordy ponownie.</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
 
