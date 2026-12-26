@@ -283,6 +283,9 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $paused = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/pause')
             ->assertOk()->assertJsonPath('status', 'paused')->assertJsonPath('stop_requested', true);
+        // Simulate a worker/process interruption after committed records: the persisted
+        // checkpoint can remain in "running" state and must still be recoverable.
+        DB::table('sales_office_bulk_action_batches')->where('id', $report['batch_id'])->update(['status' => 'running']);
         $resumed = $this->withSession($session)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/resume')
             ->assertOk()->assertJsonPath('total_count', 51)->assertJsonPath('success_count', 51)
             ->assertJsonPath('status', 'completed')->assertJsonPath('processed_count', 51)
