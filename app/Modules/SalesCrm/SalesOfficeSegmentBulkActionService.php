@@ -219,7 +219,12 @@ final class SalesOfficeSegmentBulkActionService
                     $membership['organization_id'],
                     $membership['id'],
                     $membership['user_id'],
-                    $result['status'] === 'success' ? 'sales_office_segment.bulk_action.record_succeeded' : 'sales_office_segment.bulk_action.record_failed',
+                    match ($result['status']) {
+                        'success' => 'sales_office_segment.bulk_action.record_succeeded',
+                        'conflict' => 'sales_office_segment.bulk_action.record_conflicted',
+                        'denied' => 'sales_office_segment.bulk_action.record_denied',
+                        default => 'sales_office_segment.bulk_action.record_failed',
+                    },
                     $preview->subject_type === 'lead' ? 'sales_lead' : 'student',
                     $result['record_id'],
                     $requestId,
