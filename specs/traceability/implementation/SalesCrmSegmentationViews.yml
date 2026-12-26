@@ -75,3 +75,4 @@ changed_scope:
       - chromium_team_saved_views_are_separate_from_personal_views_and_reader_grants_are_enforced
       - chromium_student_owner_assignment_reports_mixed_per_record_outcomes_without_changing_instructors
       - chromium_shared_office_workspace_renders_lead_and_student_segment_panels_together
+      - chromium_office_lead_panel_executes_whole_segment_follow_up_task_with_exact_preview_and_single_durable_report
