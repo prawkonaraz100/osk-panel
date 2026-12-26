@@ -233,18 +233,17 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
-  // Resource-week cards are semantic containers; their nested action button
-  // owns native dragging. Other calendar surfaces expose the draggable
-  // element directly (or through their existing dedicated handle).
+  // Weekly resource cards expose their visible action button as the actual
+  // draggable surface. Prefer that handle over any legacy draggable ancestor:
+  // Chromium starts native HTML drag from the hit-tested element, and a
+  // draggable article behind a nested button is not a reliable gesture source.
   const weeklyActionHandle = source.locator('button.weekly-dispatch-lesson-open')
   let draggableSource
-  if (await source.getAttribute('draggable') === 'true') {
-    // Weekly resource cards are the native drag surface; the nested button
-    // remains an independent click action and is intentionally not draggable.
-    draggableSource = source
-  } else if (await weeklyActionHandle.count() > 0) {
+  if (await weeklyActionHandle.count() > 0 && await weeklyActionHandle.getAttribute('draggable') === 'true') {
     draggableSource = weeklyActionHandle
     expect(await source.evaluate((container, handle) => container.contains(handle), await draggableSource.elementHandle())).toBe(true)
+  } else if (await source.getAttribute('draggable') === 'true') {
+    draggableSource = source
   } else {
     draggableSource = source.locator('[draggable="true"]')
   }
@@ -5420,8 +5419,8 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const instructorSourceDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"][data-resource-id="' + fixture.instructor.id + '"]')
   const source = instructorSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   const sourceHandle = source.locator('button.weekly-dispatch-lesson-open')
-  await expect(source).toHaveAttribute('draggable', 'true')
-  await expect(sourceHandle).not.toHaveAttribute('draggable', 'true')
+  await expect(source).not.toHaveAttribute('draggable', 'true')
+  await expect(sourceHandle).toHaveAttribute('draggable', 'true')
   const instructorTargetDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-16"][data-resource-id="' + fixture.instructor.id + '"]')
   await expect(instructorTargetDay.getByTestId('weekly-dispatch-resource-day-summary')).toContainText('0 jazd')
   await expect(instructorTargetDay.locator('.weekly-dispatch-lesson')).toHaveCount(0)
