@@ -550,6 +550,85 @@ test('calendar creates a complete weekly series of practical driving lessons fro
   expect(new Set(projectedSeries.map(item => item.source_id)).size).toBe(3)
 })
 
+
+test('office manages a mixed recurring driving series through preview, explicit reschedule and reasoned cancellation', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'recurring-series-office-lifecycle')
+  const created = await dashboardMutation(page, '/api/v1/calendar/driving-lessons/series', {
+    course_enrollment_id: fixture.courseId,
+    starts_at: '2027-01-08T10:00:00+01:00',
+    ends_at: '2027-01-08T11:00:00+01:00',
+    weeks: 2,
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+    display_name: 'Seria do zarządzania',
+  })
+  expect(created.series_id).toBeTruthy()
+  expect(created.created).toHaveLength(2)
+  const historical = created.created[0]
+  const future = created.created[1]
+  await dashboardMutation(page, '/api/v1/training-sessions/' + historical.id + '/cancel', { reason: 'Termin historyczny anulowany przed zmianą serii' })
+
+  await page.getByTestId('open-recurring-series-manager').click()
+  const manager = page.getByTestId('recurring-series-manager')
+  await expect(manager).toBeVisible()
+  const picker = manager.getByLabel('Wybierz serię')
+  await expect(picker.locator('option')).toHaveCount(2)
+  await picker.selectOption(created.series_id)
+  const historicalRow = manager.getByTestId('series-manager-occurrence-' + historical.id)
+  const futureRow = manager.getByTestId('series-manager-occurrence-' + future.id)
+  await expect(historicalRow).toContainText('cancelled')
+  await expect(historicalRow.getByRole('checkbox')).toBeDisabled()
+  await expect(futureRow.getByRole('checkbox')).toBeEnabled()
+
+  let mutationRequests = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && /\/calendar\/driving-lesson-series\/[^/]+\/(changes|cancellations)$/.test(new URL(request.url()).pathname)) mutationRequests++
+  })
+  await futureRow.getByRole('checkbox').check()
+  const startInput = futureRow.locator('input[type="datetime-local"]').nth(0)
+  const endInput = futureRow.locator('input[type="datetime-local"]').nth(1)
+  await expect(startInput).toHaveValue('2027-01-15T10:00')
+  await startInput.fill('2027-01-15T11:00')
+  await endInput.fill('2027-01-15T12:00')
+  const previewResponse = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname.endsWith('/changes/preview'))
+  await manager.getByRole('button', { name: 'Sprawdź wybrane terminy' }).click()
+  expect((await previewResponse).status()).toBe(200)
+  await expect(manager.getByTestId('recurring-series-change-preview')).toContainText('1 możliwych')
+  await expect(manager.getByTestId('confirm-recurring-series-change')).toBeEnabled()
+  expect(mutationRequests).toBe(0)
+
+  const rescheduleResponse = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname.endsWith('/changes'))
+  await manager.getByTestId('confirm-recurring-series-change').click()
+  expect((await rescheduleResponse).status()).toBe(200)
+  await expect(manager.getByTestId('recurring-series-change-results')).toContainText('planned')
+  await expect(manager.getByTestId('recurring-series-change-results')).toContainText('v2')
+  expect(mutationRequests).toBe(1)
+
+  await manager.getByLabel('Operacja').selectOption('cancel')
+  await futureRow.getByRole('checkbox').check()
+  await manager.getByLabel('Powód anulowania').fill('Zmiana planu instruktora')
+  const cancelPreview = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname.endsWith('/changes/preview'))
+  await manager.getByRole('button', { name: 'Sprawdź wybrane terminy' }).click()
+  expect((await cancelPreview).status()).toBe(200)
+  await expect(manager.getByTestId('confirm-recurring-series-change')).toBeEnabled()
+  const cancelResponse = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname.endsWith('/cancellations'))
+  await manager.getByTestId('confirm-recurring-series-change').click()
+  expect((await cancelResponse).status()).toBe(200)
+  await expect(manager.getByTestId('recurring-series-change-results')).toContainText('cancelled')
+  await expect(manager.getByTestId('series-manager-occurrence-' + future.id).getByRole('checkbox')).toBeDisabled()
+  const calendar = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  const seriesEvents = calendar.filter(item => item.recurring_series_id === created.series_id)
+  expect(seriesEvents).toHaveLength(2)
+  expect(seriesEvents.find(item => item.source_id === historical.id)?.status).toBe('cancelled')
+  expect(seriesEvents.find(item => item.source_id === future.id)?.status).toBe('cancelled')
+  expect(mutationRequests).toBe(2)
+})
+
 // Real form regression for the demo report: 3 December, 16:00–17:00.
 test('dashboard demo regression: form events and formal lesson on the third at 16:00 survive reload and Today once', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
