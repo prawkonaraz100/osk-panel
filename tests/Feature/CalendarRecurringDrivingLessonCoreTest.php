@@ -237,6 +237,168 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(12, DB::table('calendar_resource_claims')->count());
     }
 
+
+    public function test_series_has_persistent_tenant_scoped_identity_and_canonical_occurrence_links(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        $seriesId = $created['series_id'];
+        $this->assertSame(1, DB::table('recurring_driving_lesson_series')->where('id', $seriesId)->count());
+        $this->assertSame(2, DB::table('recurring_driving_lesson_series_occurrences')->where('series_id', $seriesId)->count());
+        $this->assertSame(2, DB::table('recurring_driving_lesson_series_events')->where('series_id', $seriesId)->where('event_type', 'occurrence_created')->count());
+
+        $session = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
+        $detail = $session->getJson('/api/v1/calendar/driving-lesson-series/'.$seriesId);
+        $detail->assertOk()->assertJsonPath('id', $seriesId)->assertJsonCount(2, 'occurrences')
+            ->assertJsonPath('occurrences.0.editable', true);
+        $session->getJson('/api/v1/calendar/driving-lesson-series')->assertOk()->assertJsonCount(1);
+        $foreign = FoundationSchema::actor();
+        FoundationSchema::grant($foreign['membership_id'], 'training_sessions.view', ['organization']);
+        $this->withSession(['auth_session_id' => $foreign['session_id']])
+            ->getJson('/api/v1/calendar/driving-lesson-series/'.$seriesId)->assertNotFound();
+    }
+
+    public function test_series_reschedule_preview_is_read_only_then_confirmation_updates_every_selected_occurrence_once(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        $updates = array_map(fn (array $lesson): array => [
+            'training_session_id' => $lesson['id'], 'version' => $lesson['version'],
+            'starts_at' => CarbonImmutable::parse($lesson['starts_at'])->addHour()->toIso8601String(),
+            'ends_at' => CarbonImmutable::parse($lesson['ends_at'])->addHour()->toIso8601String(),
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+        ], $created['created']);
+        $before = DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->orderBy('id')->pluck('starts_at')->all();
+        $claimsBefore = DB::table('calendar_resource_claims')->whereIn('training_session_id', array_column($updates, 'training_session_id'))->count();
+        $session = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
+        $preview = $session->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
+            'operation' => 'reschedule', 'updates' => $updates,
+        ]);
+        $preview->assertOk()->assertJsonPath('can_confirm', true)->assertJsonPath('eligible_count', 2)->assertJsonPath('blocked_count', 0);
+        $this->assertSame($before, DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->orderBy('id')->pluck('starts_at')->all());
+        $this->assertSame($claimsBefore, DB::table('calendar_resource_claims')->whereIn('training_session_id', array_column($updates, 'training_session_id'))->count());
+
+        $body = ['expected_series_version' => 1, 'updates' => $updates];
+        $key = (string) Str::uuid7();
+        $first = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', $body);
+        $first->assertOk()->assertJsonPath('updated_count', 2)->assertJsonPath('series_version', 2);
+        $replay = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', $body);
+        $replay->assertOk()->assertExactJson($first->json());
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->where('version', 2)->count());
+        $this->assertSame(2, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_rescheduled')->count());
+        $this->assertSame(2, (int) DB::table('recurring_driving_lesson_series')->where('id', $created['series_id'])->value('version'));
+    }
+
+    public function test_series_reschedule_rolls_back_all_occurrences_when_any_resource_conflict_appears(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        $lessons = $created['created'];
+        app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'starts_at' => '2027-01-15T12:00:00+01:00',
+            'ends_at' => '2027-01-15T13:00:00+01:00',
+            'instructor_id' => $fixture['instructor']['id'],
+        ], (string) Str::uuid7());
+        $updates = [
+            ['training_session_id' => $lessons[0]['id'], 'version' => 1, 'starts_at' => '2027-01-08T11:00:00+01:00', 'ends_at' => '2027-01-08T12:00:00+01:00', 'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null],
+            ['training_session_id' => $lessons[1]['id'], 'version' => 1, 'starts_at' => '2027-01-15T12:00:00+01:00', 'ends_at' => '2027-01-15T13:00:00+01:00', 'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null],
+        ];
+        $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', ['operation' => 'reschedule', 'updates' => $updates]);
+        $preview->assertOk()->assertJsonPath('can_confirm', false)->assertJsonPath('results.0.eligible', true)->assertJsonPath('results.1.eligible', false);
+        $before = DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->orderBy('id')->get(['id', 'starts_at', 'version'])->toArray();
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', ['expected_series_version' => 1, 'updates' => $updates]);
+        $response->assertStatus(409);
+        $after = DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->orderBy('id')->get(['id', 'starts_at', 'version'])->toArray();
+        $this->assertSame(json_encode($before), json_encode($after));
+        $this->assertSame(0, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_rescheduled')->count());
+    }
+
+    public function test_series_cancellation_requires_reason_and_never_changes_terminal_occurrence_history(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        $first = $created['created'][0];
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/training-sessions/'.$first['id'].'/cancel', ['reason' => 'Zmiana planu kursanta'])->assertOk();
+        $second = $created['created'][1];
+        $updates = [['training_session_id' => $second['id'], 'version' => 1]];
+        $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
+                'operation' => 'cancel', 'reason' => 'Zmiana grafiku OSK', 'updates' => $updates,
+            ]);
+        $preview->assertOk()->assertJsonPath('can_confirm', true);
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/cancellations', [
+                'expected_series_version' => 1, 'reason' => 'Zmiana grafiku OSK', 'updates' => $updates,
+            ]);
+        $response->assertOk()->assertJsonPath('cancelled_count', 1);
+        $this->assertSame('cancelled', DB::table('training_sessions')->where('id', $first['id'])->value('status'));
+        $this->assertSame('Zmiana planu kursanta', DB::table('training_sessions')->where('id', $first['id'])->value('cancellation_reason'));
+        $this->assertSame('cancelled', DB::table('training_sessions')->where('id', $second['id'])->value('status'));
+        $this->assertSame('Zmiana grafiku OSK', DB::table('training_sessions')->where('id', $second['id'])->value('cancellation_reason'));
+        $this->assertSame(2, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_cancelled')->count());
+    }
+
+    public function test_series_reschedule_rechecks_expired_resource_documents_at_preview_and_confirmation(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        DB::table('staff_documents')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
+            'staff_profile_id' => $fixture['instructor']['id'], 'document_type' => 'medical_exam',
+            'valid_until' => '2027-01-01', 'created_at' => now(), 'created_by_user_id' => $fixture['actor']['user_id'],
+        ]);
+        $lesson = $created['created'][0];
+        $updates = [[
+            'training_session_id' => $lesson['id'], 'version' => 1,
+            'starts_at' => CarbonImmutable::parse($lesson['starts_at'])->addHour()->toIso8601String(),
+            'ends_at' => CarbonImmutable::parse($lesson['ends_at'])->addHour()->toIso8601String(),
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+        ]];
+        $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', ['operation' => 'reschedule', 'updates' => $updates]);
+        $preview->assertOk()->assertJsonPath('can_confirm', false)->assertJsonPath('results.0.document_checks.blocked', true);
+        $before = DB::table('training_sessions')->where('id', $lesson['id'])->value('starts_at');
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', ['expected_series_version' => 1, 'updates' => $updates]);
+        $response->assertStatus(409);
+        $this->assertSame($before, DB::table('training_sessions')->where('id', $lesson['id'])->value('starts_at'));
+    }
+
+    public function test_series_view_and_mutation_remain_default_deny_without_automatic_grants(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.view')->delete();
+        DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.view')->delete();
+        DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->delete();
+        DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->delete();
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'])->assertForbidden();
+        $this->assertFalse(DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.view')->exists());
+        $this->assertFalse(DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->exists());
+        $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.view')->exists());
+        $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->exists());
+    }
+
+    /** @return array<string,mixed> */
+    private function createFutureSeries(array $fixture, int $weeks): array
+    {
+        $payload = $this->payload($fixture, $weeks);
+        $payload['starts_at'] = '2027-01-08T10:00:00+01:00';
+        $payload['ends_at'] = '2027-01-08T11:00:00+01:00';
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
+        $response->assertCreated();
+        return $response->json();
+    }
+
     /** @return array<string,mixed> */
     private function fixture(): array
     {
