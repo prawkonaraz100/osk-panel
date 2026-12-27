@@ -363,4 +363,4 @@ Dla każdej grupy permissions:
 
 ### OSK office bulk-action permissions
 
-The `sales_crm_bulk_actions` permission group contains `courses.interrupt`, `courses.resume` and `students.owner.assign`. All three use the `student_scoped` profile and are absent from default role-template grants. The group is explicitly excluded from the Owner registration template; an organization must grant each permission deliberately. The existing course-enrollment owner permission remains separate from the Student-record owner permission.
+The `sales_crm_bulk_actions` permission group contains `courses.interrupt`, `courses.resume` and `students.owner.assign`. The course lifecycle commands use the `student_scoped` profile; `students.owner.assign` uses the `organization_only` profile so an explicitly authorized office operator can assign the Student record owner independently of course enrollment. All three are absent from default role-template grants. The group is explicitly excluded from the Owner registration template; an organization must grant each permission deliberately. The existing course-enrollment owner permission remains separate from the Student-record owner permission.

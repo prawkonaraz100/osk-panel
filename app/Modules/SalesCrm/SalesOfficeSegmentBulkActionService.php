@@ -154,12 +154,28 @@ final class SalesOfficeSegmentBulkActionService
             }
         }
         /** @var list<array<string, mixed>> $context */
-        if (in_array($action, ['transition_course_stage', 'assign_student_owner', 'cancel_course', 'restore_course', 'interrupt_course', 'resume_course'], true) && collect($context)->contains(
-            static fn (array $record): bool => ! is_string($record['course_id'] ?? null)
-                || $record['course_id'] === ''
-                || (int) ($record['version'] ?? 0) < 1,
+        $excludedWithoutCourseCount = 0;
+        $courseActions = ['transition_course_stage', 'assign_student_owner', 'cancel_course', 'restore_course', 'interrupt_course', 'resume_course'];
+        if ($subjectType === 'student' && in_array($action, $courseActions, true)) {
+            $beforeCourseFiltering = count($context);
+            $context = array_values(array_filter(
+                $context,
+                static fn (array $record): bool => is_string($record['course_id'] ?? null) && $record['course_id'] !== '',
+            ));
+            $excludedWithoutCourseCount = $beforeCourseFiltering - count($context);
+            if ($allSegment) {
+                $selectionMeta = [
+                    'page' => 1,
+                    'per_page' => 50,
+                    'total' => count($context),
+                    'last_page' => max(1, (int) ceil(count($context) / 50)),
+                ];
+            }
+        }
+        if (in_array($action, $courseActions, true) && collect($context)->contains(
+            static fn (array $record): bool => (int) ($record['version'] ?? 0) < 1,
         )) {
-            throw ValidationException::withMessages(['segment' => ['Masowa akcja kursu wymaga aktualnego, dostępnego CourseEnrollment dla każdego rekordu partii.']]);
+            throw ValidationException::withMessages(['segment' => ['Masowa akcja kursu wymaga aktualnej wersji każdego istniejącego zapisu.']]);
         }
         if ($selectionPage < 1 || $selectionPerPage < 1 || $selectionPerPage > 50) {
             throw ValidationException::withMessages(['selection_page' => ['Wybierz prawidłową, jawną partię segmentu (1–50 rekordów).']]);
@@ -236,6 +252,7 @@ final class SalesOfficeSegmentBulkActionService
         return [
             'preview_token' => Crypt::encryptString(json_encode(['id' => $previewId, 'organization_id' => $organizationId, 'actor_membership_id' => $membership['id']], JSON_THROW_ON_ERROR)),
             'subject_type' => $subjectType, 'action' => $action, 'count' => count($context),
+            'excluded_count' => $excludedWithoutCourseCount,
             'selection' => ['page' => $selectionMeta['page'], 'per_page' => $selectionMeta['per_page'], 'total' => $selectionMeta['total'], 'last_page' => $selectionMeta['last_page']],
             'records' => $context, 'effect' => $actionPayload,
             'expires_at' => $expiresAt->toIso8601String(),

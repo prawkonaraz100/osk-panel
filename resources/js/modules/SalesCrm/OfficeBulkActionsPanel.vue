@@ -18,6 +18,7 @@ type PreviewRecord = {
 type BulkPreview = {
   preview_token: string
   count: number
+  excluded_count?: number
   action?: string
   selection: { page: number; per_page: number; total: number; last_page: number }
   records: PreviewRecord[]
@@ -724,6 +725,9 @@ onBeforeUnmount(() => {
       </h4>
       <p>
         Dokładny zakres: {{ preview.count }} rekordów · strona {{ preview.selection.page }} z {{ preview.selection.last_page }}. Serwer wykona całość w partiach po 50 rekordów.
+      </p>
+      <p v-if="(preview.excluded_count ?? 0) > 0">
+        Pominięto {{ preview.excluded_count }} kursantów bez zapisu na kurs. Ta operacja obejmuje wyłącznie istniejące zapisy.
       </p>
       <ul>
         <li

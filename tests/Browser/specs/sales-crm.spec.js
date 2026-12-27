@@ -3888,6 +3888,14 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   }
 
 
+  const noCourseStudentResponse = await page.request.post('/api/v1/students', {
+    headers: { ...headers, 'Idempotency-Key': randomUUID() },
+    data: { first_name: 'Kursant', last_name: 'BezZapisu', birth_date: '1990-01-01', no_pesel: true },
+  })
+  expect(noCourseStudentResponse.status()).toBe(201)
+  const noCourseStudent = await noCourseStudentResponse.json()
+  studentIds.push(noCourseStudent.id)
+
   // The student segment panel is intentionally mounted whenever its view grants are present;
   // opening office segmentation activates (and refreshes) its owner picker without remounting it.
   await expect(page.getByRole('region', { name: 'Segmenty kursantów biura' })).toBeVisible()
@@ -3921,6 +3929,7 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   await sharedActions.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
   expect((await preview).status()).toBe(200)
   await expect(sharedActions.getByRole('dialog')).toContainText('Dokładny zakres: 2 rekordów')
+  await expect(sharedActions.getByRole('dialog')).toContainText('Pominięto 1 kursantów bez zapisu na kurs.')
 
   const bumpedCourseVersion = execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'bump-course-version', courseIds[1]], { cwd: root, env: process.env, encoding: 'utf8' })
   const [, concurrentOwnerMembershipId] = bumpedCourseVersion.trim().split('|CONCURRENT_OWNER=')
@@ -3951,14 +3960,6 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   // The no-enrollment student is intentionally added after the course-owner action:
   // course ownership must operate only on students with enrollments, while student-record
   // ownership below must include this student as well.
-  const noCourseStudentResponse = await page.request.post('/api/v1/students', {
-    headers: { ...headers, 'Idempotency-Key': randomUUID() },
-    data: { first_name: 'Kursant', last_name: 'BezZapisu', birth_date: '1990-01-01', no_pesel: true },
-  })
-  expect(noCourseStudentResponse.status()).toBe(201)
-  const noCourseStudent = await noCourseStudentResponse.json()
-  studentIds.push(noCourseStudent.id)
-
   // Student owner is stored on the Student record, not on any individual course enrollment.
   await sharedActions.getByLabel('Operacja').selectOption('assign_student_record_owner')
   await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
