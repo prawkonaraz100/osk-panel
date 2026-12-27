@@ -3819,18 +3819,25 @@ for (const scenario of [
     if (scenario.permission === 'courses.interrupt') expect(actionValues).not.toContain('interrupt_course')
     if (scenario.permission === 'courses.resume') expect(actionValues).not.toContain('resume_course')
     if (scenario.permission === 'courses.edit') {
+      // The record-owner action is independent of the course-enrollment owner grant.
+      await sharedActions.getByLabel('Operacja').selectOption('assign_student_record_owner')
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toHaveCount(0)
       await expect(sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)')).toHaveCount(0)
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
       await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)').locator('option').nth(1)).toBeAttached()
     } else if (scenario.permission === 'students.owner.assign') {
+      // Course-enrollment ownership remains independently available.
+      await sharedActions.getByLabel('Operacja').selectOption('assign_student_owner')
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
       await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toBeVisible()
       await expect(sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)').locator('option').nth(1)).toBeAttached()
     } else if (scenario.permission === 'courses.interrupt' || scenario.permission === 'courses.resume') {
+      // Select each independent owner operation before checking its conditional editor.
+      await sharedActions.getByLabel('Operacja').selectOption('assign_student_record_owner')
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
       await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)').locator('option').nth(1)).toBeAttached()
+      await sharedActions.getByLabel('Operacja').selectOption('assign_student_owner')
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toBeVisible()
       await expect(sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)').locator('option').nth(1)).toBeAttached()
     } else {
@@ -4013,7 +4020,12 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect((await secondCourseAfterStage.json()).lead_instructor_id).toBe(instructor.id)
   const refreshedSegment = await page.request.get('/api/v1/sales/office-segments?subject_type=student&saved_segment_id=' + segmentId, { headers })
   expect(refreshedSegment.status()).toBe(200)
-  expect((await refreshedSegment.json()).data.map(row => row.stage)).toEqual(['theory', 'theory'])
+  const refreshedRows = (await refreshedSegment.json()).data
+  // The unfiltered segment deliberately retains the student without an enrollment;
+  // course-stage actions affect the two enrollments and must not invent a stage for that student.
+  expect(refreshedRows).toHaveLength(3)
+  expect(refreshedRows.find(row => row.id === noCourseStudent.id)).toMatchObject({ course_id: null, stage: null })
+  expect(refreshedRows.filter(row => courseIds.includes(row.course_id)).map(row => row.stage)).toEqual(['theory', 'theory'])
 
 
   // Interrupt and resume are explicit, separately granted lifecycle commands in this same panel.
