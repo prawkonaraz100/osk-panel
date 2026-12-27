@@ -3808,6 +3808,10 @@ for (const scenario of [
     } else if (scenario.permission === 'students.owner.assign') {
       expect(actionValues).toContain('assign_student_owner')
       expect(actionValues).not.toContain('assign_student_record_owner')
+    } else if (scenario.permission === 'courses.interrupt' || scenario.permission === 'courses.resume') {
+      // Removing one course lifecycle grant must not hide independent student-owner actions.
+      expect(actionValues).toContain('assign_student_owner')
+      expect(actionValues).toContain('assign_student_record_owner')
     } else {
       expect(actionValues).not.toContain('assign_student_owner')
       expect(actionValues).not.toContain('assign_student_record_owner')
@@ -3976,7 +3980,8 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   const studentOwnerExecution = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions', 'POST')
   await sharedActions.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
   expect((await studentOwnerExecution).status()).toBe(200)
-  expect(await (await studentOwnerExecution).json()).toMatchObject({ total_count: 3, success_count: 3, conflict_count: 0, status: 'completed' })
+  const studentOwnerReport = await (await studentOwnerExecution).json()
+  expect(studentOwnerReport, 'Student owner per-record outcomes: ' + JSON.stringify(studentOwnerReport.results)).toMatchObject({ total_count: 3, success_count: 3, conflict_count: 0, status: 'completed' })
   const ownerAuditEvidence = execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'assert-student-owner-audit', ...studentIds], { cwd: root, env: process.env, encoding: 'utf8' })
   expect(ownerAuditEvidence.trim()).toBe('STUDENT_OWNER_AUDITS=3')
   for (const studentId of studentIds) {
