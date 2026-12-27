@@ -3814,10 +3814,12 @@ for (const scenario of [
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toHaveCount(0)
       await expect(sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)')).toHaveCount(0)
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
+      await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)').locator('option').nth(1)).toBeAttached()
     } else if (scenario.permission === 'students.owner.assign') {
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
       await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toBeVisible()
+      await expect(sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)').locator('option').nth(1)).toBeAttached()
     } else {
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toHaveCount(0)

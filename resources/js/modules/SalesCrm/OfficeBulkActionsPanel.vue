@@ -172,7 +172,7 @@ async function loadMembers() {
   ownerMembershipId.value = ''
   const needsLeadMembers = subjectType.value === 'lead'
     && (action.value === 'assign_lead_owner' || action.value === 'create_follow_up_task')
-  const needsStudentOwners = subjectType.value === 'student' && action.value === 'assign_student_owner'
+  const needsStudentOwners = subjectType.value === 'student' && ['assign_student_owner', 'assign_student_record_owner'].includes(action.value)
   const needsStudentTaskMembers = subjectType.value === 'student' && action.value === 'create_follow_up_task'
   if (!needsLeadMembers && !needsStudentOwners && !needsStudentTaskMembers) return
 
