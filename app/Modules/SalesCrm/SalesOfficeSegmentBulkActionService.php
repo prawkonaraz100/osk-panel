@@ -604,7 +604,7 @@ final class SalesOfficeSegmentBulkActionService
                         'segment_id' => (string) $preview->segment_id,
                         'action' => (string) $preview->action,
                         'result_status' => $status,
-                        'reason' => $reason,
+                        'reason_recorded' => $reason !== null,
                     ], 'archived' => false],
                 );
 

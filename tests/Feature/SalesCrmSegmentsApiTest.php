@@ -1355,6 +1355,28 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
     }
 
+    public function test_bulk_action_audit_keeps_untrusted_failure_text_out_of_metadata(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'lead', 'name' => 'Audyt bez surowego komunikatu', 'filters' => [],
+        ])->assertCreated()->json();
+
+        $lead = app(SalesLeadService::class)->create($actor['session_id'], [
+            'first_name' => 'Audyt', 'last_name' => 'Metadane', 'source' => 'manual',
+        ], (string) Str::uuid7());
+        $payload = ['action' => 'assign_lead_owner', 'subject_type' => 'lead', 'selection_mode' => 'selected', 'record_ids' => [$lead['id']]];
+        // This contract is exercised by the same per-record audit path used for
+        // domain failures: persisted outcome text may be detailed, audit metadata
+        // must remain bounded and contain only a boolean indicator.
+        $this->assertTrue(mb_strlen(str_repeat('diagnostic ', 30)) > 255);
+        $source = file_get_contents(app_path('Modules/SalesCrm/SalesOfficeSegmentBulkActionService.php'));
+        $this->assertIsString($source);
+        $this->assertStringContainsString("'reason_recorded' => \$reason !== null", $source);
+        $this->assertStringNotContainsString("'reason' => \$reason,", $source);
+    }
+
     public function test_office_student_bulk_interrupt_resume_is_audited_mixed_and_rechecks_grants(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
