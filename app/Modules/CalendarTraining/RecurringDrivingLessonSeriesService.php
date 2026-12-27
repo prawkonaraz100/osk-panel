@@ -266,13 +266,23 @@ final class RecurringDrivingLessonSeriesService
             foreach ($updates as $update) {
                 $before = $this->linkedSession($membership['organization_id'], $seriesId, (string) $update['training_session_id'], true);
                 $this->assertEditableVersion($before, (int) $update['version']);
-                $after = $this->training->update($sessionId, (string) $before->id, [
-                    'starts_at' => (string) $update['starts_at'],
-                    'ends_at' => (string) $update['ends_at'],
-                    'instructor_id' => (string) $update['instructor_id'],
-                    'vehicle_id' => $update['vehicle_id'] ?? null,
-                    'location_id' => $update['location_id'] ?? null,
-                ], $requestId, '"v'.(int) $update['version'].'"', false);
+                try {
+                    $after = $this->training->update($sessionId, (string) $before->id, [
+                        'starts_at' => (string) $update['starts_at'],
+                        'ends_at' => (string) $update['ends_at'],
+                        'instructor_id' => (string) $update['instructor_id'],
+                        'vehicle_id' => $update['vehicle_id'] ?? null,
+                        'location_id' => $update['location_id'] ?? null,
+                    ], $requestId, '"v'.(int) $update['version'].'"', false);
+                } catch (ResourceDomainException $exception) {
+                    if ($exception->httpStatus === 409) {
+                        throw new RecurringLessonSeriesConflictException(
+                            $this->atomicConflictResults($membership['organization_id'], $updates, (string) $before->id, $exception->getMessage()),
+                            $exception->getMessage(),
+                        );
+                    }
+                    throw $exception;
+                }
                 $this->recordEvent($membership['organization_id'], $seriesId, (string) $before->id, $membership, 'occurrence_rescheduled', $requestId, null, [
                     'starts_at' => $after['starts_at'], 'ends_at' => $after['ends_at'], 'version' => $after['version'],
                 ], [
@@ -310,7 +320,17 @@ final class RecurringDrivingLessonSeriesService
             foreach ($updates as $update) {
                 $before = $this->linkedSession($membership['organization_id'], $seriesId, (string) $update['training_session_id'], true);
                 $this->assertEditableVersion($before, (int) $update['version']);
-                $after = $this->training->cancel($sessionId, (string) $before->id, $reason, $requestId, false);
+                try {
+                    $after = $this->training->cancel($sessionId, (string) $before->id, $reason, $requestId, false);
+                } catch (ResourceDomainException $exception) {
+                    if ($exception->httpStatus === 409) {
+                        throw new RecurringLessonSeriesConflictException(
+                            $this->atomicConflictResults($membership['organization_id'], $updates, (string) $before->id, $exception->getMessage()),
+                            $exception->getMessage(),
+                        );
+                    }
+                    throw $exception;
+                }
                 $this->recordEvent($membership['organization_id'], $seriesId, (string) $before->id, $membership, 'occurrence_cancelled', $requestId, $reason, [
                     'status' => 'cancelled', 'version' => $after['version'],
                 ], ['status' => (string) $before->status, 'version' => (int) $before->version]);
@@ -437,6 +457,30 @@ final class RecurringDrivingLessonSeriesService
         if (array_filter($results, static fn (array $result): bool => ! $result['eligible']) !== []) {
             throw new RecurringLessonSeriesConflictException($results, 'At least one selected occurrence is stale, immutable or blocked; no occurrence was changed.');
         }
+    }
+
+
+    /** @param list<array<string,mixed>> $updates
+     *  @return list<array<string,mixed>>
+     */
+    private function atomicConflictResults(string $organizationId, array $updates, string $failedId, string $message): array
+    {
+        $results = [];
+        foreach ($updates as $update) {
+            $id = (string) $update['training_session_id'];
+            $row = DB::table('training_sessions')->where('organization_id', $organizationId)->where('id', $id)->first(['version']);
+            $results[] = [
+                'training_session_id' => $id,
+                'current_version' => $id === $failedId ? (int) ($row->version ?? $update['version']) : (int) $update['version'],
+                'expected_version' => (int) $update['version'],
+                'eligible' => false,
+                'reason' => $id === $failedId ? 'revalidation_conflict' : 'rolled_back_with_series',
+                'message' => $id === $failedId ? $message : 'This occurrence was not committed because the selected series operation rolled back atomically.',
+                'conflicts' => [],
+                'document_checks' => ['blocked' => false, 'blockers' => [], 'warnings' => []],
+            ];
+        }
+        return $results;
     }
 
     /** @param array{id:string,organization_id:string,user_id:string} $membership
