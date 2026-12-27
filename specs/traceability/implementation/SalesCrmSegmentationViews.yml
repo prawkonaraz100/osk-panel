@@ -69,6 +69,8 @@ changed_scope:
       - student_owner_assigned_audit_payload_allowlists_owner_membership_id_as_a_tenant_scoped_reference
       - student_record_owner_bulk_action_deduplicates_students_with_multiple_courses_and_includes_students_without_courses
       - student_record_owner_bulk_action_rechecks_grant_at_preview_execution_and_resume_and_persists_per_student_audit
+      - bulk_action_audit_metadata_uses_bounded_reason_presence_flag_while_record_result_retains_detail
+      - chromium_office_bulk_actions_hide_interrupt_and_resume_without_their_distinct_explicit_grants
       - student_course_status_bulk_actions_persist_per_record_success_conflict_and_audit_without_partial_domain_writes
       - student_owner_membership_is_independent_from_lead_instructor_and_requires_active_same_tenant_membership
       - course_owner_members_picker_requires_courses_edit_and_staff_view_and_returns_active_memberships_only
