@@ -1281,4 +1281,63 @@ final class SalesCrmSegmentsApiTest extends TestCase
         }
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
     }
+
+    public function test_office_bulk_student_record_owner_is_independent_of_course_enrollments_and_default_deny(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $assignee = FoundationSchema::member($actor['organization_id']);
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'staff.create', 'staff.view',
+            'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = ['auth_session_id' => $actor['session_id']];
+        $students = app(StudentService::class);
+        $withoutCourse = $students->create($actor['session_id'], [
+            'first_name' => 'Bez', 'last_name' => 'Zapisu', 'birth_date' => '1990-01-01', 'no_pesel' => true,
+        ], (string) Str::uuid7());
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'student-record-owner.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Instruktor', 'last_name' => 'Wielokrotny', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $withCourses = $students->create($actor['session_id'], [
+            'first_name' => 'Wiele', 'last_name' => 'Zapisow', 'birth_date' => '1990-01-01', 'no_pesel' => true,
+        ], (string) Str::uuid7());
+        $courses = app(CourseEnrollmentService::class);
+        foreach (['B', 'B'] as $index => $category) {
+            $courses->create($actor['session_id'], $withCourses['id'], [
+                'training_type' => 'basic', 'driving_category_code' => $category,
+                'pkk_number' => 'STUDENT-OWNER-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $instructor['id'],
+            ], (string) Str::uuid7());
+        }
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Właściciel rekordu kursanta', 'filters' => [],
+        ])->assertCreated()->json();
+
+        $payload = ['action' => 'assign_student_record_owner', 'subject_type' => 'student', 'selection_mode' => 'all_segment', 'assigned_membership_id' => $assignee['membership_id']];
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $payload)
+            ->assertForbidden();
+        FoundationSchema::grant($actor['membership_id'], 'students.owner.assign', ['organization']);
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $payload)
+            ->assertOk()->assertJsonPath('count', 2)->json();
+        $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $assignee['membership_id'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('total_count', 2)->assertJsonPath('success_count', 2)->assertJsonPath('status', 'completed')->json();
+
+        $this->assertSame($assignee['membership_id'], DB::table('students')->where('id', $withoutCourse['id'])->value('owner_membership_id'));
+        $this->assertSame($assignee['membership_id'], DB::table('students')->where('id', $withCourses['id'])->value('owner_membership_id'));
+        $this->assertSame(2, DB::table('course_enrollments')->where('student_id', $withCourses['id'])->whereNull('owner_membership_id')->count());
+        $this->assertCount(2, $report['results']);
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'student.owner_assigned')->count());
+
+        $secondPreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $payload)->assertOk()->json();
+        DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'students.owner.assign')->update(['granted' => false]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $secondPreview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $assignee['membership_id'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
+        $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
+    }
+
 }
