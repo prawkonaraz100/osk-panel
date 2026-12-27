@@ -5,6 +5,7 @@ namespace Tests\Support;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
+use App\Support\Migrations\Stage5CalendarRecurringSeriesMigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5CrmCommunicationTemplatesMigrationPlan;
 use App\Support\Migrations\Stage5CrmRecordNotesMigrationPlan;
@@ -377,22 +378,6 @@ final class FoundationSchema
                 throw new LogicException('Stage-5 calendar worktime controlled migration failed: '.Artisan::output());
             }
 
-            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
-        }
-    }
-
-    public static function ensureCalendarRecurringSeriesMigrated(): void
-    {
-        $plan = app(Stage5CalendarRecurringSeriesMigrationPlan::class);
-        $plan->validate();
-        $appliedMigrations = Schema::hasTable('migrations') ? DB::table('migrations')->pluck('migration')->all() : [];
-        foreach (['preflight', 'expand', 'validate'] as $phase) {
-            $missing = array_filter($plan->phaseSteps($phase), static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true));
-            if ($missing === []) continue;
-            $exit = Artisan::call('migration:stage5:calendar-recurring-series:controlled', [
-                '--plan' => $plan->identity(), '--execution' => $plan->executionIdentity(), '--phase' => $phase, '--force' => true,
-            ]);
-            if ($exit !== 0) throw new LogicException('Stage-5 recurring lesson series migration failed: '.Artisan::output());
             $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
         }
     }

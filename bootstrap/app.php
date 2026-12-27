@@ -3,6 +3,8 @@
 use App\Console\Commands\CalendarInternalWaitlistMigrationCommand;
 use App\Console\Commands\CalendarInternalWaitlistMigrationPlanValidateCommand;
 use App\Console\Commands\CalendarWorktimeMigrationCommand;
+use App\Console\Commands\CalendarRecurringSeriesMigrationCommand;
+use App\Console\Commands\CalendarRecurringSeriesMigrationPlanValidateCommand;
 use App\Console\Commands\CrmCommunicationTemplatesMigrationCommand;
 use App\Console\Commands\CrmCommunicationTemplatesMigrationPlanValidateCommand;
 use App\Console\Commands\CrmRecordNotesMigrationCommand;
