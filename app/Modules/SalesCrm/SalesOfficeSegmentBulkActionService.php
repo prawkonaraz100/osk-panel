@@ -35,7 +35,7 @@ final class SalesOfficeSegmentBulkActionService
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
-        if (! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'assign_student_owner', 'transition_lead_status', 'transition_course_stage'], true)) {
+        if (! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'assign_student_owner', 'transition_lead_status', 'transition_course_stage', 'cancel_course', 'restore_course'], true)) {
             throw ValidationException::withMessages(['action' => ['Ta operacja nie jest dostępna w panelu segmentów.']]);
         }
         if ($action === 'create_follow_up_task') {
@@ -49,6 +49,10 @@ final class SalesOfficeSegmentBulkActionService
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
         } elseif ($action === 'transition_course_stage') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
+        } elseif ($action === 'cancel_course') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.cancel');
+        } elseif ($action === 'restore_course') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.restore');
         }
         $subjectType = $payload['subject_type'] ?? null;
         $selectionMode = (string) ($payload['selection_mode'] ?? 'current_page');
@@ -60,7 +64,7 @@ final class SalesOfficeSegmentBulkActionService
             throw ValidationException::withMessages(['selection_mode' => ['Tryb całego segmentu nie łączy się z ręczną selekcją ani numerem strony.']]);
         }
         if (! in_array($subjectType, ['lead', 'student'], true)
-            || ($subjectType === 'student' && ! in_array($action, ['create_follow_up_task', 'assign_student_owner', 'transition_course_stage'], true))
+            || ($subjectType === 'student' && ! in_array($action, ['create_follow_up_task', 'assign_student_owner', 'transition_course_stage', 'cancel_course', 'restore_course'], true))
             || ($subjectType === 'lead' && ! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'transition_lead_status'], true))) {
             throw ValidationException::withMessages(['subject_type' => ['Ta akcja wymaga obsługiwanego typu segmentu.']]);
         }
@@ -123,7 +127,7 @@ final class SalesOfficeSegmentBulkActionService
             $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'lead_instructor_id' => $row['lead_instructor_id'], 'owner_membership_id' => $row['owner_membership_id'], 'version' => $row['version']], $members);
         }
         /** @var list<array<string, mixed>> $context */
-        if (in_array($action, ['transition_course_stage', 'assign_student_owner'], true) && collect($context)->contains(
+        if (in_array($action, ['transition_course_stage', 'assign_student_owner', 'cancel_course', 'restore_course'], true) && collect($context)->contains(
             static fn (array $record): bool => ! is_string($record['course_id'] ?? null)
                 || $record['course_id'] === ''
                 || (int) ($record['version'] ?? 0) < 1,
@@ -158,6 +162,8 @@ final class SalesOfficeSegmentBulkActionService
                 'target_stage' => (string) ($payload['target_stage'] ?? ''),
                 'reason' => $payload['reason'] ?? null,
             ],
+            'cancel_course' => ['reason' => trim((string) ($payload['reason'] ?? ''))],
+            'restore_course' => [],
         };
         if ($action === 'create_follow_up_task' && ($actionPayload['title'] === '' || mb_strlen((string) $actionPayload['title']) > 160)) {
             throw ValidationException::withMessages(['title' => ['Tytuł zadania jest wymagany (maks. 160 znaków).']]);
@@ -181,7 +187,10 @@ final class SalesOfficeSegmentBulkActionService
         if ($action === 'transition_course_stage' && ! in_array($actionPayload['target_stage'], ['unassigned', 'theory', 'practice', 'documentation', 'word_exam', 'supplementary_training', 'training_completed'], true)) {
             throw ValidationException::withMessages(['target_stage' => ['Wybierz dozwolony etap szkolenia.']]);
         }
-        $recordIds = array_map(static fn (array $row): string => (string) (in_array($action, ['transition_course_stage', 'assign_student_owner'], true) ? $row['course_id'] : $row['id']), $context);
+        if ($action === 'cancel_course' && $actionPayload['reason'] === '') {
+            throw ValidationException::withMessages(['reason' => ['Podaj powód anulowania kursu.']]);
+        }
+        $recordIds = array_map(static fn (array $row): string => (string) (in_array($action, ['transition_course_stage', 'assign_student_owner', 'cancel_course', 'restore_course'], true) ? $row['course_id'] : $row['id']), $context);
         $previewId = (string) Str::uuid7();
         $expiresAt = now()->addMinutes(10);
         DB::table('sales_office_bulk_action_previews')->insert([
@@ -258,6 +267,9 @@ final class SalesOfficeSegmentBulkActionService
             if ($preview->action === 'transition_course_stage' && ! isset($payload['target_stage'])) {
                 throw ValidationException::withMessages(['target_stage' => ['Wybierz etap docelowy.']]);
             }
+            if ($preview->action === 'cancel_course' && ! isset($payload['reason'])) {
+                throw ValidationException::withMessages(['reason' => ['Podaj powód anulowania kursu.']]);
+            }
             /** @var array<string, mixed> $submittedPayload */
             $submittedPayload = match ((string) $preview->action) {
                 'create_follow_up_task' => [
@@ -270,6 +282,8 @@ final class SalesOfficeSegmentBulkActionService
                 'assign_student_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
                 'transition_lead_status' => ['target_status' => (string) ($payload['target_status'] ?? ''), 'reason_code' => $payload['reason_code'] ?? null],
                 'transition_course_stage' => ['target_stage' => (string) ($payload['target_stage'] ?? ''), 'reason' => $payload['reason'] ?? null],
+                'cancel_course' => ['reason' => trim((string) ($payload['reason'] ?? ''))],
+                'restore_course' => [],
                 default => throw ValidationException::withMessages(['action' => ['Nieobsługiwana akcja.']]),
             };
             if ($expectedPayload !== $submittedPayload) {
@@ -324,6 +338,10 @@ final class SalesOfficeSegmentBulkActionService
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_leads.transition');
             } elseif ($preview->action === 'transition_course_stage') {
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.stage.change');
+            } elseif ($preview->action === 'cancel_course') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.cancel');
+            } elseif ($preview->action === 'restore_course') {
+                $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.restore');
             }
             if ($preview->subject_type === 'student') {
                 $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'crm_office_segments.view_students');
@@ -382,7 +400,7 @@ final class SalesOfficeSegmentBulkActionService
             ->all();
         $existingLookup = array_fill_keys($existingIds, true);
         $pending = array_values(array_filter($context, static function (array $record) use ($preview, $existingLookup): bool {
-            $recordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true)
+            $recordId = in_array($preview->action, ['transition_course_stage', 'assign_student_owner', 'cancel_course', 'restore_course'], true)
                 ? (string) $record['course_id']
                 : (string) $record['id'];
 
@@ -406,7 +424,7 @@ final class SalesOfficeSegmentBulkActionService
 
                     return;
                 }
-                $resultRecordId = (string) (in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? $record['course_id'] : $record['id']);
+                $resultRecordId = (string) (in_array($preview->action, ['transition_course_stage', 'assign_student_owner', 'cancel_course', 'restore_course'], true) ? $record['course_id'] : $record['id']);
                 if (DB::table('sales_office_bulk_action_results')->where('batch_id', $batchId)->where('record_id', $resultRecordId)->exists()) {
                     return;
                 }
@@ -458,6 +476,16 @@ final class SalesOfficeSegmentBulkActionService
 
                             return ['course_id' => $record['course_id'], 'training_stage' => $course['training_stage'] ?? $submittedPayload['target_stage']];
                         }
+                        if ($preview->action === 'cancel_course') {
+                            $course = $this->courses->cancel($sessionId, (string) $record['course_id'], (string) $submittedPayload['reason'], $requestId, '"v'.(int) $record['version'].'"');
+
+                            return ['course_id' => $record['course_id'], 'status' => $course['status'] ?? 'cancelled'];
+                        }
+                        if ($preview->action === 'restore_course') {
+                            $course = $this->courses->restore($sessionId, (string) $record['course_id'], $requestId, '"v'.(int) $record['version'].'"');
+
+                            return ['course_id' => $record['course_id'], 'status' => $course['status'] ?? 'active'];
+                        }
 
                         $course = $this->courses->update($sessionId, (string) $record['course_id'], ['owner_membership_id' => (string) $submittedPayload['assigned_membership_id']], $requestId, '"v'.(int) $record['version'].'"');
 
@@ -498,7 +526,7 @@ final class SalesOfficeSegmentBulkActionService
                         'denied' => 'sales_office_segment.bulk_action.record_denied',
                         default => 'sales_office_segment.bulk_action.record_failed',
                     },
-                    in_array($preview->action, ['transition_course_stage', 'assign_student_owner'], true) ? 'course_enrollment' : ($preview->subject_type === 'lead' ? 'sales_lead' : 'student'),
+                    in_array($preview->action, ['transition_course_stage', 'assign_student_owner', 'cancel_course', 'restore_course'], true) ? 'course_enrollment' : ($preview->subject_type === 'lead' ? 'sales_lead' : 'student'),
                     $resultRecordId,
                     $requestId,
                     ['state' => 'unchanged_before_action'],
@@ -565,6 +593,10 @@ final class SalesOfficeSegmentBulkActionService
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
             } elseif ($preview->action === 'transition_course_stage') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
+            } elseif ($preview->action === 'cancel_course') {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.cancel');
+            } elseif ($preview->action === 'restore_course') {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.restore');
             }
 
             return;
