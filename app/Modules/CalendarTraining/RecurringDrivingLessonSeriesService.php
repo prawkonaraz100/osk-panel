@@ -260,7 +260,7 @@ final class RecurringDrivingLessonSeriesService
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             $series = $this->seriesRow($membership['organization_id'], $seriesId, true);
-            $this->assertSeriesVersion($series, $expectedSeriesVersion);
+            $this->assertSeriesVersion($series, $expectedSeriesVersion, $membership['organization_id'], $seriesId, $updates);
             $this->lockAndValidateSelection($sessionId, $membership['organization_id'], $seriesId, $updates, 'reschedule');
             $results = [];
             foreach ($updates as $update) {
@@ -375,9 +375,24 @@ final class RecurringDrivingLessonSeriesService
         if ((int) $row->version !== $version) throw ResourceDomainException::conflict('A recurring lesson occurrence changed since preview.');
     }
 
-    private function assertSeriesVersion(\stdClass $series, int $expected): void
+    /** @param list<array<string,mixed>> $updates */
+    private function assertSeriesVersion(\stdClass $series, int $expected, string $organizationId, string $seriesId, array $updates): void
     {
-        if ((int) $series->version !== $expected) throw ResourceDomainException::conflict('The recurring lesson series changed since preview.');
+        if ((int) $series->version === $expected) return;
+        $results = [];
+        foreach ($updates as $update) {
+            $row = $this->linkedSession($organizationId, $seriesId, (string) $update['training_session_id']);
+            $results[] = [
+                'training_session_id' => (string) $row->id,
+                'current_version' => (int) $row->version,
+                'expected_version' => (int) $update['version'],
+                'eligible' => false,
+                'reason' => 'stale_series_version',
+                'conflicts' => [],
+                'document_checks' => ['blocked' => false, 'blockers' => [], 'warnings' => []],
+            ];
+        }
+        throw new RecurringLessonSeriesConflictException($results, 'The recurring lesson series changed since preview.');
     }
 
     /** @param list<array<string,mixed>> $updates */
@@ -387,19 +402,40 @@ final class RecurringDrivingLessonSeriesService
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
         $ids = array_column($updates, 'training_session_id');
         if (count(array_unique($ids)) !== count($ids)) throw ResourceDomainException::rule('A series occurrence may appear only once.');
+        $results = [];
         foreach ($updates as $update) {
             $row = $this->linkedSession($organizationId, $seriesId, (string) $update['training_session_id'], true);
-            $this->assertEditableVersion($row, (int) $update['version']);
             $this->scopeAuthorizer->requireSessionTarget($sessionId, $operation === 'cancel' ? 'training_sessions.cancel' : 'training_sessions.edit', (string) $row->id);
-            if ($operation === 'reschedule') {
+            $result = [
+                'training_session_id' => (string) $row->id,
+                'current_version' => (int) $row->version,
+                'expected_version' => (int) $update['version'],
+                'eligible' => false,
+                'reason' => null,
+                'conflicts' => [],
+                'document_checks' => ['blocked' => false, 'blockers' => [], 'warnings' => []],
+            ];
+            if (! $this->editable($row)) {
+                $result['reason'] = 'occurrence_not_mutable';
+            } elseif ((int) $row->version !== (int) $update['version']) {
+                $result['reason'] = 'stale_version';
+            } elseif ($operation === 'reschedule') {
                 $check = $this->training->preflightUpdate($sessionId, (string) $row->id, (string) $update['starts_at'], (string) $update['ends_at'],
                     (string) $update['instructor_id'], $update['vehicle_id'] ?? null, $update['location_id'] ?? null);
-                if (! $check->available) throw ResourceDomainException::conflict('Recurring series reschedule has a resource or document conflict; no occurrence was changed.');
+                $result['eligible'] = (bool) $check->available;
+                $result['conflicts'] = $check->conflicts;
+                $result['document_checks'] = $check->document_checks;
+                if (! $result['eligible']) $result['reason'] = 'resource_or_document_conflict';
             } else {
                 $credits = DB::table('training_hour_ledger_entries')->where('organization_id', $organizationId)
                     ->where('training_session_id', $row->id)->where('entry_type', 'credit')->exists();
-                if ($credits) throw ResourceDomainException::conflict('A credited occurrence cannot be cancelled in normal flow.');
+                $result['eligible'] = ! $credits;
+                if ($credits) $result['reason'] = 'credited_occurrence';
             }
+            $results[] = $result;
+        }
+        if (array_filter($results, static fn (array $result): bool => ! $result['eligible']) !== []) {
+            throw new RecurringLessonSeriesConflictException($results, 'At least one selected occurrence is stale, immutable or blocked; no occurrence was changed.');
         }
     }
 
