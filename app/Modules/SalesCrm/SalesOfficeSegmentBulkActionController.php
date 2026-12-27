@@ -23,7 +23,7 @@ final class SalesOfficeSegmentBulkActionController
             'target_status' => ['required_if:action,transition_lead_status', 'in:contacted,qualified,offer_sent,lost,withdrawn,new'],
             'reason_code' => ['sometimes', 'nullable', 'string', 'max:64'],
             'target_stage' => ['required_if:action,transition_course_stage', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
-            'reason' => ['required_if:action,cancel_course', 'sometimes', 'nullable', 'string', 'max:500'],
+            'reason' => ['required_if:action,cancel_course', 'nullable', 'string', 'max:500'],
             'selection_page' => ['sometimes', 'integer', 'min:1'],
             'selection_mode' => ['sometimes', 'string', 'in:current_page,selected,all_segment'],
             'selection_per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
