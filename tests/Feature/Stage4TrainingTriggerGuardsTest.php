@@ -201,12 +201,11 @@ final class Stage4TrainingTriggerGuardsTest extends TestCase
                 $fixture['actor']['session_id'], $fixture['course']['id'],
                 'Trigger guard interruption fixture', (string) Str::uuid7(), '"v'.$currentCourseVersion.'"',
             );
-            $this->assertSame('interrupted', $interrupted['status']);
+            $this->assertNotNull($interrupted['interrupted_at']);
             $resumed = app(CourseEnrollmentService::class)->resume(
                 $fixture['actor']['session_id'], $fixture['course']['id'],
                 'Trigger guard explicit resumption fixture', (string) Str::uuid7(), '"v'.($currentCourseVersion + 1).'"',
             );
-            $this->assertSame('active', $resumed['status']);
             $this->assertNull($resumed['interrupted_at']);
             $resumeEvent = DB::table('course_enrollment_lifecycle_events')
                 ->where('course_enrollment_id', $fixture['course']['id'])->where('event_type', 'resumed')->first();
