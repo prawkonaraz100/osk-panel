@@ -415,12 +415,20 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.view')->delete();
         DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->delete();
         DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->delete();
+        DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.cancel')->delete();
+        DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.cancel')->delete();
         $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
             ->getJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'])->assertForbidden();
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
+                'operation' => 'cancel', 'reason' => 'test', 'updates' => [['training_session_id' => $created['created'][0]['id'], 'version' => 1]],
+            ])->assertForbidden();
         $this->assertFalse(DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.view')->exists());
         $this->assertFalse(DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->exists());
         $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.view')->exists());
         $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->exists());
+        $this->assertFalse(DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.cancel')->exists());
+        $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.cancel')->exists());
     }
 
 
