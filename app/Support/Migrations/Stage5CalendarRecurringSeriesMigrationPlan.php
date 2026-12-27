@@ -17,9 +17,9 @@ final class Stage5CalendarRecurringSeriesMigrationPlan
     private const NODE = 'S5CAL-RECURRING-SERIES';
     private const PHASES = ['preflight', 'expand', 'validate'];
     private const PLAN_BLOB = '40497ff31bc8328b5421425e73fbdbbe4d0d7f6a';
-    private const REGISTRY_BLOB = 'd31c760b22bdcdb6d5893d1e61f64654f90ee6a5';
+    private const REGISTRY_BLOB = '4a72e73ee0f87df6d18aabcf79e8852a5d6fac25';
     private const AUTHORITY_BLOB = 'a2421835d155e8f172a74051f18e7ba81671cf9f';
-    private const HELPER_BLOB = '38f0891870438b2b90598abd60cbc87ca884f99d';
+    private const HELPER_BLOB = '5c31382ab72b6d763ae1af99072ab3d3de02a11c';
     /** @var array<string,mixed> */
     private array $registry;
 
