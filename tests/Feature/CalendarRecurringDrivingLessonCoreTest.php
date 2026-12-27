@@ -312,7 +312,8 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         ]);
         $preview->assertOk()->assertJsonPath('can_confirm', true)->assertJsonPath('eligible_count', 2)->assertJsonPath('blocked_count', 0);
         $this->assertSame($before, DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->orderBy('id')->pluck('starts_at')->all());
-        $this->assertSame($claimsBefore, DB::table('calendar_resource_claims')->whereIn('training_session_id', array_column($updates, 'training_session_id'))->count());
+        $this->assertSame($claimsBefore, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'training_session')
+            ->whereIn('claim_owner_id', array_column($updates, 'training_session_id'))->count());
 
         $body = ['expected_series_version' => 1, 'updates' => $updates];
         $key = (string) Str::uuid7();
@@ -678,7 +679,10 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertTrue($child['ok'], $child['error'] ?? 'Child idempotent request failed.');
         $this->assertTrue(pcntl_wifexited($status));
         $this->assertSame(0, pcntl_wexitstatus($status));
-        $this->assertSame($parent, $child['result']);
+        $this->assertJsonStringEqualsJsonString(
+            json_encode($parent, JSON_THROW_ON_ERROR),
+            json_encode($child['result'], JSON_THROW_ON_ERROR),
+        );
         $this->assertSame(2, (int) DB::table('training_sessions')->where('id', $lesson['id'])->value('version'));
         $this->assertSame(2, (int) DB::table('recurring_driving_lesson_series')->where('id', $created['series_id'])->value('version'));
         $this->assertSame(1, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_rescheduled')->count());

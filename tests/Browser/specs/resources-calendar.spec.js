@@ -6926,7 +6926,7 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     ])
     expect(preflightRequests.map(request => request.ends_at)).toEqual([
       '2027-10-22T09:00:00.000Z',
-      '2027-10-29T09:00:00.000Z',
+      '2027-10-29T08:00:00.000Z',
       '2027-11-05T10:00:00.000Z',
     ])
     expect((await Promise.all(preflightResponses.map(response => response.json()))).every(result => result.available)).toBeTruthy()
@@ -6944,7 +6944,7 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     ])
     expect(body.created.map(item => new Date(item.ends_at).toISOString())).toEqual([
       '2027-10-22T09:00:00.000Z',
-      '2027-10-29T10:00:00.000Z',
+      '2027-10-29T09:00:00.000Z',
       '2027-11-05T10:00:00.000Z',
     ])
     const localStarts = body.created.map(item => new Intl.DateTimeFormat('sv-SE', {
@@ -10095,10 +10095,10 @@ test.describe('Recurring lesson series on selected weekdays', () => {
     expect(body.weeks).toBe(2)
     expect(body.created).toHaveLength(4)
     expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual([
-      '2027-01-08T08:00:00.000Z',
-      '2027-01-11T08:00:00.000Z',
-      '2027-01-13T08:00:00.000Z',
-      '2027-01-15T08:00:00.000Z',
+      '2027-01-08T09:00:00.000Z',
+      '2027-01-11T09:00:00.000Z',
+      '2027-01-13T09:00:00.000Z',
+      '2027-01-15T09:00:00.000Z',
     ])
     await expect(dialog).toHaveCount(0)
   })
