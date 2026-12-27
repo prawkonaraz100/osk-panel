@@ -402,6 +402,7 @@ final class StudentService
                     ['fields' => ['owner_membership_id'], 'owner_membership_id' => $row->owner_membership_id],
                     ['fields' => ['owner_membership_id'], 'owner_membership_id' => $ownerMembershipId]);
             }
+
             return $this->present(DB::table('students')->where('organization_id', $actor['organization_id'])->where('id', $studentId)->firstOrFail());
         });
     }
