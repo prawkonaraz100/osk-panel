@@ -7,6 +7,7 @@ use App\Modules\SalesCrm\SalesCrmLeadSegmentProjection;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\SalesCrm\SalesOfficeSegmentBulkActionService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\Models\Student;
 use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
@@ -1327,10 +1328,10 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $this->assertSame($assignee, DB::table('students')->where('id', $withoutCourse['id'])->value('owner_membership_id'));
         $this->assertSame($assignee, DB::table('students')->where('id', $withCourses['id'])->value('owner_membership_id'));
-        $studentModel = \App\Modules\StudentsCourses\Models\Student::query()->with(['ownerMembership', 'courseEnrollments'])->findOrFail($withCourses['id']);
+        $studentModel = Student::query()->with(['ownerMembership', 'courseEnrollments'])->findOrFail($withCourses['id']);
         $this->assertSame($assignee, (string) $studentModel->ownerMembership->getKey());
         $this->assertCount(2, $studentModel->courseEnrollments);
-        $unEnrolledModel = \App\Modules\StudentsCourses\Models\Student::query()->with(['ownerMembership', 'courseEnrollments'])->findOrFail($withoutCourse['id']);
+        $unEnrolledModel = Student::query()->with(['ownerMembership', 'courseEnrollments'])->findOrFail($withoutCourse['id']);
         $this->assertSame($assignee, (string) $unEnrolledModel->ownerMembership->getKey());
         $this->assertCount(0, $unEnrolledModel->courseEnrollments);
         $segmentProjection = $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student&saved_segment_id='.$segment['id'])
