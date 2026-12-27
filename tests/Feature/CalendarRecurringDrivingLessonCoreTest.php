@@ -246,6 +246,12 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(1, DB::table('recurring_driving_lesson_series')->where('id', $seriesId)->count());
         $this->assertSame(2, DB::table('recurring_driving_lesson_series_occurrences')->where('series_id', $seriesId)->count());
         $this->assertSame(2, DB::table('recurring_driving_lesson_series_events')->where('series_id', $seriesId)->where('event_type', 'occurrence_created')->count());
+        try {
+            DB::table('recurring_driving_lesson_series_events')->where('series_id', $seriesId)->limit(1)->update(['reason' => 'tampering']);
+            $this->fail('Recurring series audit events must be append-only.');
+        } catch (\\Illuminate\\Database\\QueryException $exception) {
+            $this->assertSame('55000', $exception->errorInfo[0] ?? null);
+        }
 
         $session = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
         $detail = $session->getJson('/api/v1/calendar/driving-lesson-series/'.$seriesId);
@@ -341,7 +347,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame('Zmiana planu kursanta', DB::table('training_sessions')->where('id', $first['id'])->value('cancellation_reason'));
         $this->assertSame('cancelled', DB::table('training_sessions')->where('id', $second['id'])->value('status'));
         $this->assertSame('Zmiana grafiku OSK', DB::table('training_sessions')->where('id', $second['id'])->value('cancellation_reason'));
-        $this->assertSame(2, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_cancelled')->count());
+        $this->assertSame(1, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_cancelled')->count());
     }
 
     public function test_series_reschedule_rechecks_expired_resource_documents_at_preview_and_confirmation(): void
@@ -384,6 +390,33 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertFalse(DB::table('membership_permissions')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->exists());
         $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.view')->exists());
         $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->exists());
+    }
+
+
+    public function test_series_rejects_stale_series_and_occurrence_versions_before_any_write(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        $lesson = $created['created'][0];
+        $updates = [[
+            'training_session_id' => $lesson['id'], 'version' => 99,
+            'starts_at' => '2027-01-08T11:00:00+01:00', 'ends_at' => '2027-01-08T12:00:00+01:00',
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+        ]];
+        $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', ['operation' => 'reschedule', 'updates' => $updates]);
+        $preview->assertOk()->assertJsonPath('can_confirm', false)->assertJsonPath('results.0.reason', 'stale_version');
+        $staleOccurrence = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', ['expected_series_version' => 1, 'updates' => $updates]);
+        $staleOccurrence->assertStatus(409);
+        $staleSeries = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', [
+                'expected_series_version' => 99,
+                'updates' => [[...$updates[0], 'version' => 1]],
+            ]);
+        $staleSeries->assertStatus(409);
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $lesson['id'])->value('version'));
+        $this->assertSame(1, (int) DB::table('recurring_driving_lesson_series')->where('id', $created['series_id'])->value('version'));
     }
 
     /** @return array<string,mixed> */
