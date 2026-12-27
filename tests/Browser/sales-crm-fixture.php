@@ -105,6 +105,26 @@ if (($argv[2] ?? '') === 'bump-lead-version') {
     exit(0);
 }
 
+
+if (($argv[2] ?? '') === 'interrupt-course') {
+    $courseId = $argv[3] ?? '';
+    if (! Str::isUuid($courseId)) {
+        throw new RuntimeException('Synthetic course ID required for interruption.');
+    }
+    $course = DB::table('course_enrollments')->where('organization_id', (string) $membership->organization_id)
+        ->where('id', $courseId)->first(['version']);
+    if ($course === null) {
+        throw new RuntimeException('Synthetic course was not found for interruption.');
+    }
+    $sessionId = DB::table('auth_sessions')->where('organization_membership_id', (string) $membership->id)
+        ->orderByDesc('created_at')->value('id');
+    if (! is_string($sessionId) || $sessionId === '') {
+        throw new RuntimeException('Authenticated browser session required for course interruption.');
+    }
+    app(CourseEnrollmentService::class)->interrupt($sessionId, $courseId, 'Chromium precondition: already interrupted', (string) Str::uuid7(), '"v'.(int) $course->version.'"');
+    exit(0);
+}
+
 if (($argv[2] ?? '') === 'bump-course-version') {
     $courseId = $argv[3] ?? '';
     if (! Str::isUuid($courseId)) {

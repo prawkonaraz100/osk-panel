@@ -3936,6 +3936,43 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect(refreshedSegment.status()).toBe(200)
   expect((await refreshedSegment.json()).data.map(row => row.stage)).toEqual(['theory', 'theory'])
 
+
+  // Interrupt and resume are explicit, separately granted lifecycle commands in this same panel.
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'interrupt-course', courseIds[1]], { cwd: root, env: process.env })
+  await sharedActions.getByLabel('Operacja').selectOption('interrupt_course')
+  await sharedActions.getByLabel('Powód zmiany statusu kursu (wymagany)').fill('Przerwanie po decyzji biura')
+  const interruptPreview = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions/preview', 'POST')
+  await sharedActions.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
+  expect((await interruptPreview).status()).toBe(200)
+  await expect(sharedActions.getByRole('dialog')).toContainText('Dokładny zakres: 2 rekordów')
+  await sharedActions.getByRole('checkbox', { name: /Potwierdzam operację dla dokładnie 2 rekordów/ }).check()
+  const interruptExecution = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions', 'POST')
+  await sharedActions.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
+  expect((await interruptExecution).status()).toBe(200)
+  const interruptReport = await (await interruptExecution).json()
+  expect(interruptReport).toMatchObject({ total_count: 2, success_count: 1, conflict_count: 1, status: 'completed', processed_count: 2 })
+  expect(interruptReport.results.map(result => result.status).sort()).toEqual(['conflict', 'success'])
+  for (const courseId of courseIds) {
+    const course = await page.request.get('/api/v1/course-enrollments/' + courseId, { headers })
+    expect((await course.json()).interrupted_at).toBeTruthy()
+  }
+
+  await sharedActions.getByLabel('Operacja').selectOption('resume_course')
+  await sharedActions.getByLabel('Powód zmiany statusu kursu (wymagany)').fill('Wznowienie po decyzji biura')
+  const resumePreview = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions/preview', 'POST')
+  await sharedActions.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
+  expect((await resumePreview).status()).toBe(200)
+  await expect(sharedActions.getByRole('dialog')).toContainText('Dokładny zakres: 2 rekordów')
+  await sharedActions.getByRole('checkbox', { name: /Potwierdzam operację dla dokładnie 2 rekordów/ }).check()
+  const resumeExecution = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions', 'POST')
+  await sharedActions.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
+  expect((await resumeExecution).status()).toBe(200)
+  expect(await (await resumeExecution).json()).toMatchObject({ total_count: 2, success_count: 2, conflict_count: 0, status: 'completed' })
+  for (const courseId of courseIds) {
+    const course = await page.request.get('/api/v1/course-enrollments/' + courseId, { headers })
+    expect((await course.json()).interrupted_at).toBeFalsy()
+  }
+
   // Exercise the course lifecycle status action through the same shared office panel.
   // One course is cancelled before preview, so the confirmed batch must persist one
   // success and one per-record conflict rather than failing atomically.
@@ -3949,7 +3986,7 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect(preCancelled.status()).toBe(200)
 
   await sharedActions.getByLabel('Operacja').selectOption('cancel_course')
-  await sharedActions.getByLabel('Powód anulowania (wymagany)').fill('Masowe anulowanie po kontroli biura')
+  await sharedActions.getByLabel('Powód zmiany statusu kursu (wymagany)').fill('Masowe anulowanie po kontroli biura')
   const cancelPreview = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions/preview', 'POST')
   await sharedActions.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
   expect((await cancelPreview).status()).toBe(200)

@@ -652,7 +652,7 @@ onBeforeUnmount(() => {
       aria-label="Masowa zmiana statusu kursów"
     >
       <label>
-        Powód anulowania (wymagany)
+        Powód zmiany statusu kursu (wymagany)
         <input
           v-model="reason"
           maxlength="500"
