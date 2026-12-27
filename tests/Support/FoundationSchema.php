@@ -30,6 +30,9 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'recurring_driving_lesson_series_events',
+        'recurring_driving_lesson_series_occurrences',
+        'recurring_driving_lesson_series',
         'sales_office_bulk_action_results',
         'sales_office_bulk_action_batches',
         'sales_office_bulk_action_previews',
@@ -394,6 +397,22 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureCalendarRecurringSeriesMigrated(): void
+    {
+        $plan = app(Stage5CalendarRecurringSeriesMigrationPlan::class);
+        $plan->validate();
+        $appliedMigrations = Schema::hasTable('migrations') ? DB::table('migrations')->pluck('migration')->all() : [];
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $missing = array_filter($plan->phaseSteps($phase), static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true));
+            if ($missing === []) continue;
+            $exit = Artisan::call('migration:stage5:calendar-recurring-series:controlled', [
+                '--plan' => $plan->identity(), '--execution' => $plan->executionIdentity(), '--phase' => $phase, '--force' => true,
+            ]);
+            if ($exit !== 0) throw new LogicException('Stage-5 recurring lesson series migration failed: '.Artisan::output());
+            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
+        }
+    }
+
     public static function ensureStudentProgressMigrated(): void
     {
         self::ensureMigrated();
@@ -669,6 +688,7 @@ final class FoundationSchema
         self::ensureMigrated();
         self::ensurePublicInquiriesMigrated();
         self::ensureSalesCrmSegmentsMigrated();
+        self::ensureCalendarRecurringSeriesMigrated();
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
@@ -688,7 +708,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['organization_expenses', 'calendar_waitlist_events', 'calendar_waitlist_entries', 'course_enrollment_lifecycle_events', 'training_hour_ledger_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_task_history', 'sales_lead_privacy_hold_events', 'sales_crm_segment_members', 'sales_crm_segment_action_batches', 'sales_crm_segments', 'group_training_attendance_events', 'public_inquiry_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
+            if (in_array($table, ['recurring_driving_lesson_series_events', 'organization_expenses', 'calendar_waitlist_events', 'calendar_waitlist_entries', 'course_enrollment_lifecycle_events', 'training_hour_ledger_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_task_history', 'sales_lead_privacy_hold_events', 'sales_crm_segment_members', 'sales_crm_segment_action_batches', 'sales_crm_segments', 'group_training_attendance_events', 'public_inquiry_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
                 DB::table($table)->truncate();
 
                 continue;
