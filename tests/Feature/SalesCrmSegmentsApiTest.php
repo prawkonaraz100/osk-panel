@@ -1344,7 +1344,16 @@ final class SalesCrmSegmentsApiTest extends TestCase
         }
         $this->assertSame(2, DB::table('course_enrollments')->where('student_id', $withCourses['id'])->whereNull('owner_membership_id')->count());
         $this->assertCount(2, $report['results']);
-        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'student.owner_assigned')->count());
+        $studentOwnerAuditRows = DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->where('action', 'student.owner_assigned')->get(['before_redacted_json', 'after_redacted_json']);
+        $this->assertCount(2, $studentOwnerAuditRows);
+        foreach ($studentOwnerAuditRows as $studentOwnerAuditRow) {
+            $before = json_decode((string) $studentOwnerAuditRow->before_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+            $after = json_decode((string) $studentOwnerAuditRow->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+            $this->assertArrayHasKey('owner_membership_id', $before['fields']);
+            $this->assertArrayHasKey('owner_membership_id', $after['fields']);
+            $this->assertIsString($after['fields']['owner_membership_id']);
+        }
         $bulkAuditRows = DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
             ->where('action', 'sales_office_segment.bulk_action.record_succeeded')->where('entity_type', 'student')->get();
         $this->assertCount(2, $bulkAuditRows);
