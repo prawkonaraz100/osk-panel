@@ -377,9 +377,10 @@ onBeforeUnmount(() => {
         Typ segmentu: {{ subjectOptions[0].label }}
       </p>
 
-      <label>
+      <label for="office-bulk-actions-segment">
         Segment
         <select
+          id="office-bulk-actions-segment"
           v-model="selectedSegmentId"
           :disabled="loading || !segments.length"
         >
