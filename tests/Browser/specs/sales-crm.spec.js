@@ -3810,8 +3810,20 @@ for (const scenario of [
       expect(actionValues).not.toContain('assign_student_owner')
       expect(actionValues).not.toContain('assign_student_record_owner')
     }
-    await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
-    await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
+    if (scenario.permission === 'courses.edit') {
+      await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toHaveCount(0)
+      await expect(sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)')).toHaveCount(0)
+      await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
+    } else if (scenario.permission === 'students.owner.assign') {
+      await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
+      await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
+      await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toBeVisible()
+    } else {
+      await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
+      await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toHaveCount(0)
+      await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
+      await expect(sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)')).toHaveCount(0)
+    }
   })
 }
 
@@ -3874,14 +3886,6 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   }
 
 
-  const noCourseStudentResponse = await page.request.post('/api/v1/students', {
-    headers: { ...headers, 'Idempotency-Key': randomUUID() },
-    data: { first_name: 'Kursant', last_name: 'BezZapisu', birth_date: '1990-01-01', no_pesel: true },
-  })
-  expect(noCourseStudentResponse.status()).toBe(201)
-  const noCourseStudent = await noCourseStudentResponse.json()
-  studentIds.push(noCourseStudent.id)
-
   // The student segment panel is intentionally mounted whenever its view grants are present;
   // opening office segmentation activates (and refreshes) its owner picker without remounting it.
   await expect(page.getByRole('region', { name: 'Segmenty kursantów biura' })).toBeVisible()
@@ -3942,6 +3946,16 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect((await firstCourse.json()).lead_instructor_id).toBe(instructor.id)
   expect((await secondCourse.json()).lead_instructor_id).toBe(instructor.id)
 
+  // The no-enrollment student is intentionally added after the course-owner action:
+  // course ownership must operate only on students with enrollments, while student-record
+  // ownership below must include this student as well.
+  const noCourseStudentResponse = await page.request.post('/api/v1/students', {
+    headers: { ...headers, 'Idempotency-Key': randomUUID() },
+    data: { first_name: 'Kursant', last_name: 'BezZapisu', birth_date: '1990-01-01', no_pesel: true },
+  })
+  expect(noCourseStudentResponse.status()).toBe(201)
+  const noCourseStudent = await noCourseStudentResponse.json()
+  studentIds.push(noCourseStudent.id)
 
   // Student owner is stored on the Student record, not on any individual course enrollment.
   await sharedActions.getByLabel('Operacja').selectOption('assign_student_record_owner')

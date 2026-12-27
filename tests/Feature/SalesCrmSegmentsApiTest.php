@@ -1423,7 +1423,8 @@ final class SalesCrmSegmentsApiTest extends TestCase
         foreach ($courseIds as $courseId) {
             $this->assertNull(DB::table('course_enrollments')->where('id', $courseId)->value('interrupted_at'));
         }
-        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.interrupted')->count());
+        $interruptedAuditCount = DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.interrupted')->count();
+        $this->assertSame(2, $interruptedAuditCount, 'One audit event is created by the pre-interrupted fixture and one by the successful bulk interruption.');
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.resumed')->count());
     }
 }

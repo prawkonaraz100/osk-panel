@@ -300,7 +300,7 @@ permission_scope_profile_by_code:
   students.archive: student_scoped
   students.restore: student_scoped
   students.progress.view: student_scoped
-  students.owner.assign: student_scoped
+  students.owner.assign: organization_only
 
   student_access.view: student_scoped
   student_access.create: student_scoped

@@ -468,10 +468,10 @@ onBeforeUnmount(() => {
     <section
       v-if="ownerSectionVisible"
       class="sales-form-grid"
-      :aria-label="subjectType === 'student' ? 'Masowe przypisanie właściciela kursanta' : 'Masowe przypisanie opiekuna leada'"
+      :aria-label="action === 'assign_student_record_owner' ? 'Masowe przypisanie właściciela kursanta' : action === 'assign_student_owner' ? 'Masowe przypisanie właściciela zapisu' : 'Masowe przypisanie opiekuna leada'"
     >
       <label>
-        {{ subjectType === 'student' ? 'Właściciel kursanta (aktywny członek OSK)' : 'Nowy właściciel' }}
+        {{ action === 'assign_student_record_owner' ? 'Właściciel kursanta (aktywny członek OSK)' : action === 'assign_student_owner' ? 'Właściciel zapisu (aktywny członek OSK)' : 'Nowy właściciel' }}
         <select
           v-model="ownerMembershipId"
           :disabled="busy || !members.length"
