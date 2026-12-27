@@ -381,6 +381,7 @@ onBeforeUnmount(() => {
         Segment
         <select
           id="office-bulk-actions-segment"
+          aria-label="Segment"
           v-model="selectedSegmentId"
           :disabled="loading || !segments.length"
         >
