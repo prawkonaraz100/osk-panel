@@ -4,8 +4,8 @@ namespace Tests\Support;
 
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
-use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5CalendarRecurringSeriesMigrationPlan;
+use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5CrmCommunicationTemplatesMigrationPlan;
 use App\Support\Migrations\Stage5CrmRecordNotesMigrationPlan;
