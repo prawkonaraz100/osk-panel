@@ -25,7 +25,7 @@ final class SalesOfficeSegmentBulkActionController
             'target_stage' => ['required_if:action,transition_course_stage', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
             'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'selection_page' => ['sometimes', 'integer', 'min:1'],
-            'selection_mode' => ['sometimes', 'string', 'in:current_page,all_segment'],
+            'selection_mode' => ['sometimes', 'string', 'in:current_page,selected,all_segment'],
             'selection_per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'selection_ids' => ['sometimes', 'array', 'min:1', 'max:50', 'list'],
             'selection_ids.*' => ['required', 'uuid', 'distinct'],
