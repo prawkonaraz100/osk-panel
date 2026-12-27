@@ -20,7 +20,6 @@ final class SalesOfficeSegmentService
         private readonly AtomicAuditOutbox $audit,
     ) {}
 
-
     /** @return array{subject_type:string,data:list<array<string,mixed>>,meta:array<string,mixed>} */
     public function listStudentOwnerCandidates(string $sessionId, string $segmentId, int $page = 1, int $perPage = 50): array
     {
@@ -97,7 +96,6 @@ final class SalesOfficeSegmentService
             return ['subject_type' => 'student', 'data' => [], 'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => 0, 'last_page' => 1]];
         }
 
-
         if ($filters === []) {
             $latestCourses = DB::table('course_enrollments as course')
                 ->selectRaw('DISTINCT ON (course.organization_id, course.student_id) course.organization_id, course.student_id, course.id, course.training_stage, course.started_at, course.version, course.lead_instructor_id, course.driving_category_id')
@@ -117,6 +115,7 @@ final class SalesOfficeSegmentService
                     'c.id as course_id', 'c.training_stage', 'c.started_at', 'c.version as course_version', 'c.lead_instructor_id',
                     'd.code as category',
                 ]);
+
             return [
                 'subject_type' => 'student',
                 'data' => array_values($rows->map(static fn ($row): array => [

@@ -6,6 +6,7 @@ use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\StudentService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Crypt;
@@ -23,7 +24,7 @@ final class SalesOfficeSegmentBulkActionService
         private readonly SalesCrmLeadSegmentProjection $leadSegments,
         private readonly SalesLeadService $leads,
         private readonly CourseEnrollmentService $courses,
-        private readonly \App\Modules\StudentsCourses\StudentService $students,
+        private readonly StudentService $students,
         private readonly AtomicAuditOutbox $audit,
     ) {}
 
@@ -471,6 +472,7 @@ final class SalesOfficeSegmentBulkActionService
                     $effect = DB::transaction(function () use ($sessionId, $membership, $preview, $submittedPayload, $requestId, $record): array {
                         if ($preview->action === 'assign_student_record_owner') {
                             $student = $this->students->assignOwner($sessionId, (string) $record['id'], (string) $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
+
                             return ['student_id' => $record['id'], 'owner_membership_id' => $student['owner_membership_id'] ?? $submittedPayload['assigned_membership_id']];
                         }
                         if ($preview->action === 'assign_student_owner') {
@@ -526,10 +528,12 @@ final class SalesOfficeSegmentBulkActionService
                         }
                         if ($preview->action === 'interrupt_course') {
                             $this->courses->interrupt($sessionId, (string) $record['course_id'], (string) $submittedPayload['reason'], $requestId, '"v'.(int) $record['version'].'"');
+
                             return ['course_id' => $record['course_id'], 'status' => 'interrupted'];
                         }
                         if ($preview->action === 'resume_course') {
                             $this->courses->resume($sessionId, (string) $record['course_id'], (string) $submittedPayload['reason'], $requestId, '"v'.(int) $record['version'].'"');
+
                             return ['course_id' => $record['course_id'], 'status' => 'active'];
                         }
 
