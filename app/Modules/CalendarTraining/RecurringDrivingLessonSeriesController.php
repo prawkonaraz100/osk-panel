@@ -60,9 +60,16 @@ final class RecurringDrivingLessonSeriesController
             'updates.*.starts_at' => ['required_if:operation,reschedule', 'date'],
             'updates.*.ends_at' => ['required_if:operation,reschedule', 'date'],
             'updates.*.instructor_id' => ['required_if:operation,reschedule', 'uuid'],
-            'updates.*.vehicle_id' => ['present_if:operation,reschedule', 'nullable', 'uuid'],
-            'updates.*.location_id' => ['present_if:operation,reschedule', 'nullable', 'uuid'],
+            'updates.*.vehicle_id' => ['sometimes', 'nullable', 'uuid'],
+            'updates.*.location_id' => ['sometimes', 'nullable', 'uuid'],
         ]);
+        $allowedUpdateFields = $input['operation'] === 'reschedule'
+            ? ['training_session_id', 'version', 'starts_at', 'ends_at', 'instructor_id', 'vehicle_id', 'location_id']
+            : ['training_session_id', 'version'];
+        foreach ($input['updates'] as $index => $update) {
+            $unknown = array_diff(array_keys($update), $allowedUpdateFields);
+            if ($unknown !== []) throw ValidationException::withMessages(["updates.{$index}" => ['Unknown fields: '.implode(', ', $unknown)]]);
+        }
         return response()->json($this->series->preview($this->sessionId($request), $seriesId, $input['operation'], $input['updates'], $input['reason'] ?? null));
     }
 
@@ -78,8 +85,12 @@ final class RecurringDrivingLessonSeriesController
             'updates.*.instructor_id' => ['required', 'uuid'], 'updates.*.vehicle_id' => ['present', 'nullable', 'uuid'],
             'updates.*.location_id' => ['present', 'nullable', 'uuid'],
         ]);
-        return $this->execute($request, $seriesId, 'calendar.driving_lessons.series_reschedule', $input,
-            fn (string $sessionId): array => $this->series->reschedule($sessionId, $seriesId, (int) $input['expected_series_version'], $input['updates'], $this->requestId($request)));
+        try {
+            return $this->execute($request, $seriesId, 'calendar.driving_lessons.series_reschedule', $input,
+                fn (string $sessionId): array => $this->series->reschedule($sessionId, $seriesId, (int) $input['expected_series_version'], $input['updates'], $this->requestId($request)));
+        } catch (RecurringLessonSeriesConflictException $exception) {
+            return response()->json(['code' => 'RECURRING_SERIES_CONFLICT', 'message' => $exception->getMessage(), 'results' => $exception->results], 409);
+        }
     }
 
     public function cancel(Request $request, string $seriesId): JsonResponse
@@ -89,8 +100,12 @@ final class RecurringDrivingLessonSeriesController
             'updates' => ['required', 'array', 'min:1', 'max:24'], 'updates.*' => ['required', 'array:training_session_id,version'],
             'updates.*.training_session_id' => ['required', 'uuid', 'distinct'], 'updates.*.version' => ['required', 'integer', 'min:1'],
         ]);
-        return $this->execute($request, $seriesId, 'calendar.driving_lessons.series_cancel', $input,
-            fn (string $sessionId): array => $this->series->cancelOccurrences($sessionId, $seriesId, (int) $input['expected_series_version'], $input['updates'], (string) $input['reason'], $this->requestId($request)));
+        try {
+            return $this->execute($request, $seriesId, 'calendar.driving_lessons.series_cancel', $input,
+                fn (string $sessionId): array => $this->series->cancelOccurrences($sessionId, $seriesId, (int) $input['expected_series_version'], $input['updates'], (string) $input['reason'], $this->requestId($request)));
+        } catch (RecurringLessonSeriesConflictException $exception) {
+            return response()->json(['code' => 'RECURRING_SERIES_CONFLICT', 'message' => $exception->getMessage(), 'results' => $exception->results], 409);
+        }
     }
 
     /** @param array<string,mixed> $input */
