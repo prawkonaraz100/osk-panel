@@ -20,6 +20,41 @@ final class SalesOfficeSegmentService
         private readonly AtomicAuditOutbox $audit,
     ) {}
 
+
+    /** @return array{subject_type:string,data:list<array<string,mixed>>,meta:array<string,mixed>} */
+    public function listStudentOwnerCandidates(string $sessionId, string $segmentId, int $page = 1, int $perPage = 50): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segments.view_students');
+        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'students.view');
+        $filters = $this->savedStudentSegmentFilters($sessionId, $segmentId);
+        $scope = $this->studentScope->visibility($sessionId, 'students.view');
+        $query = DB::table('students as s')->where('s.organization_id', $organizationId)->whereNull('s.archived_at')
+            ->when(! $scope['unrestricted'], fn ($q) => $q->whereIn('s.id', $scope['student_ids']));
+        if ($filters !== []) {
+            $matched = [];
+            $first = $this->list($sessionId, 'student', $filters, 1, 50);
+            for ($n = 1; $n <= (int) $first['meta']['last_page']; $n++) {
+                $part = $n === 1 ? $first : $this->list($sessionId, 'student', $filters, $n, 50);
+                array_push($matched, ...array_map(static fn (array $row): string => (string) $row['id'], $part['data']));
+            }
+            $query->whereIn('s.id', array_values(array_unique($matched)));
+        }
+        $total = (clone $query)->count('s.id');
+        $rows = $query->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('s.id')
+            ->forPage($page, $perPage)->get(['s.id', 's.first_name', 's.last_name', 's.owner_membership_id', 's.version']);
+        return [
+            'subject_type' => 'student',
+            'data' => array_values($rows->map(static fn ($row): array => [
+                'id' => (string) $row->id, 'label' => trim((string) $row->first_name.' '.(string) $row->last_name),
+                'owner_membership_id' => $row->owner_membership_id === null ? null : (string) $row->owner_membership_id,
+                'version' => (int) $row->version,
+            ])->all()),
+            'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))],
+        ];
+    }
+
     /** @param  array<string,mixed>  $filters
      * @return array{subject_type:string,data:list<array<string,mixed>>,meta:array<string,mixed>}
      */

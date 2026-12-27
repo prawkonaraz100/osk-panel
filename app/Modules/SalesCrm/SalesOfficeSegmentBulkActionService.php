@@ -23,6 +23,7 @@ final class SalesOfficeSegmentBulkActionService
         private readonly SalesCrmLeadSegmentProjection $leadSegments,
         private readonly SalesLeadService $leads,
         private readonly CourseEnrollmentService $courses,
+        private readonly \App\Modules\StudentsCourses\StudentService $students,
         private readonly AtomicAuditOutbox $audit,
     ) {}
 
@@ -35,7 +36,7 @@ final class SalesOfficeSegmentBulkActionService
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
-        if (! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'assign_student_owner', 'transition_lead_status', 'transition_course_stage', 'cancel_course', 'restore_course', 'interrupt_course', 'resume_course'], true)) {
+        if (! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'assign_student_owner', 'transition_lead_status', 'transition_course_stage', 'cancel_course', 'restore_course', 'interrupt_course', 'resume_course', 'assign_student_record_owner'], true)) {
             throw ValidationException::withMessages(['action' => ['Ta operacja nie jest dostępna w panelu segmentów.']]);
         }
         if ($action === 'create_follow_up_task') {
@@ -46,6 +47,9 @@ final class SalesOfficeSegmentBulkActionService
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.transition');
         } elseif ($action === 'assign_student_owner') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.edit');
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
+        } elseif ($action === 'assign_student_record_owner') {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'students.owner.assign');
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
         } elseif ($action === 'transition_course_stage') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
@@ -68,7 +72,7 @@ final class SalesOfficeSegmentBulkActionService
             throw ValidationException::withMessages(['selection_mode' => ['Tryb całego segmentu nie łączy się z ręczną selekcją ani numerem strony.']]);
         }
         if (! in_array($subjectType, ['lead', 'student'], true)
-            || ($subjectType === 'student' && ! in_array($action, ['create_follow_up_task', 'assign_student_owner', 'transition_course_stage', 'cancel_course', 'restore_course', 'interrupt_course', 'resume_course'], true))
+            || ($subjectType === 'student' && ! in_array($action, ['create_follow_up_task', 'assign_student_owner', 'assign_student_record_owner', 'transition_course_stage', 'cancel_course', 'restore_course', 'interrupt_course', 'resume_course'], true))
             || ($subjectType === 'lead' && ! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'transition_lead_status'], true))) {
             throw ValidationException::withMessages(['subject_type' => ['Ta akcja wymaga obsługiwanego typu segmentu.']]);
         }
@@ -115,7 +119,16 @@ final class SalesOfficeSegmentBulkActionService
         } else {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
             $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $segmentId);
-            if ($allSegment) {
+            if ($action === 'assign_student_record_owner') {
+                $firstPage = $this->officeSegments->listStudentOwnerCandidates($sessionId, $segmentId, 1, 50);
+                $members = [];
+                for ($pageNumber = 1; $pageNumber <= (int) $firstPage['meta']['last_page']; $pageNumber++) {
+                    $candidatePage = $pageNumber === 1 ? $firstPage : $this->officeSegments->listStudentOwnerCandidates($sessionId, $segmentId, $pageNumber, 50);
+                    array_push($members, ...$candidatePage['data']);
+                }
+                $selectionMeta = ['page' => 1, 'per_page' => 50, 'total' => (int) $firstPage['meta']['total'], 'last_page' => (int) $firstPage['meta']['last_page']];
+                $context = $members;
+            } elseif ($allSegment) {
                 $firstPage = $this->officeSegments->list($sessionId, 'student', $filters, 1, 50);
                 $members = [];
                 for ($pageNumber = 1; $pageNumber <= (int) $firstPage['meta']['last_page']; $pageNumber++) {
@@ -158,6 +171,7 @@ final class SalesOfficeSegmentBulkActionService
             'assign_student_owner' => [
                 'assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? ''),
             ],
+            'assign_student_record_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
             'transition_lead_status' => [
                 'target_status' => (string) ($payload['target_status'] ?? ''),
                 'reason_code' => $payload['reason_code'] ?? null,
@@ -174,13 +188,13 @@ final class SalesOfficeSegmentBulkActionService
         if ($action === 'create_follow_up_task' && ($actionPayload['title'] === '' || mb_strlen((string) $actionPayload['title']) > 160)) {
             throw ValidationException::withMessages(['title' => ['Tytuł zadania jest wymagany (maks. 160 znaków).']]);
         }
-        if ($action === 'assign_student_owner' && $actionPayload['assigned_membership_id'] === '') {
+        if (in_array($action, ['assign_student_owner', 'assign_student_record_owner'], true) && $actionPayload['assigned_membership_id'] === '') {
             throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz właściciela kursanta.']]);
         }
         if ($action === 'assign_lead_owner' && $actionPayload['assigned_membership_id'] === '') {
             throw ValidationException::withMessages(['assigned_membership_id' => ['Wybierz opiekuna.']]);
         }
-        if ($action === 'assign_student_owner' && ! DB::table('organization_memberships')
+        if (in_array($action, ['assign_student_owner', 'assign_student_record_owner'], true) && ! DB::table('organization_memberships')
             ->where('organization_id', $organizationId)
             ->where('id', $actionPayload['assigned_membership_id'])
             ->where('status', 'active')
@@ -286,6 +300,7 @@ final class SalesOfficeSegmentBulkActionService
                 ],
                 'assign_lead_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
                 'assign_student_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
+                'assign_student_record_owner' => ['assigned_membership_id' => (string) ($payload['assigned_membership_id'] ?? '')],
                 'transition_lead_status' => ['target_status' => (string) ($payload['target_status'] ?? ''), 'reason_code' => $payload['reason_code'] ?? null],
                 'transition_course_stage' => ['target_stage' => (string) ($payload['target_stage'] ?? ''), 'reason' => $payload['reason'] ?? null],
                 'cancel_course' => ['reason' => trim((string) ($payload['reason'] ?? ''))],
@@ -447,6 +462,10 @@ final class SalesOfficeSegmentBulkActionService
                     // outer per-record transaction still commits the durable failure
                     // result and matching audit event.
                     $effect = DB::transaction(function () use ($sessionId, $membership, $preview, $submittedPayload, $requestId, $record): array {
+                        if ($preview->action === 'assign_student_record_owner') {
+                            $student = $this->students->assignOwner($sessionId, (string) $record['id'], (string) $submittedPayload['assigned_membership_id'], $requestId, '"v'.(int) $record['version'].'"');
+                            return ['student_id' => $record['id'], 'owner_membership_id' => $student['owner_membership_id'] ?? $submittedPayload['assigned_membership_id']];
+                        }
                         if ($preview->action === 'assign_student_owner') {
                             // The preview is an explicit concurrency boundary: do not silently
                             // refresh a course version after confirmation. A changed record is
@@ -610,6 +629,9 @@ final class SalesOfficeSegmentBulkActionService
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
             } elseif ($preview->action === 'assign_student_owner') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.edit');
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
+            } elseif ($preview->action === 'assign_student_record_owner') {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'students.owner.assign');
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
             } elseif ($preview->action === 'transition_course_stage') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
