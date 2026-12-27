@@ -85,3 +85,8 @@ Student ownership is persisted on `students.owner_membership_id`, separately fro
 The Chromium trace for the mixed student lifecycle flow exposed a database-level catalog mismatch: the versioned `CourseEnrollmentService::resume` command appended the explicit `resumed` event, while the append-only PostgreSQL trigger rejected that event type. The bulk endpoint correctly committed two per-record failures with SQLSTATE 23514; HTTP 200 represented the durable aggregate report, not successful domain mutations.
 
 The lifecycle event catalog now includes `resumed`, and the same database guard requires a non-empty reason for that event. A controlled Stage-5 expansion migration replaces only the reviewed append-only lifecycle-history trigger, preserving its append-only, actor, version-step and reason invariants. Feature coverage proves that the explicit resume command commits its history event and that a direct `resumed` event without a reason is rejected. This is distinct from the cancellation restore command: `restore` still cannot reopen an interrupted course.
+
+
+## Append-only history fixture reset
+
+The deterministic test reset now uses PostgreSQL `TRUNCATE` for `course_enrollment_lifecycle_events` and `training_hour_ledger_entries`, both append-only evidence tables. It no longer issues row-level `DELETE` against those tables. This is confined to the isolated synthetic test database; production triggers remain installed and unchanged.

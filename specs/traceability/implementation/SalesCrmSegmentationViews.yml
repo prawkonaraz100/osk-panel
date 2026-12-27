@@ -18,6 +18,7 @@ changed_scope:
       - app/Modules/StudentsCourses/TeamPrivateViewController.php
       - app/Modules/SalesCrm/SalesOfficeSegmentService.php
       - app/Modules/StudentsCourses/CourseEnrollmentService.php
+      - tests/Support/FoundationSchema.php
       - app/Support/Migrations/TriggerGuards/TrainingTriggerGuards.php
       - database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000009_extend_course_lifecycle_resume_event_catalog.php
       - tests/Feature/Stage4TrainingTriggerGuardsTest.php
