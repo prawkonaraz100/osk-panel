@@ -1579,6 +1579,4 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->assertOk()->assertJsonPath('batch_id', $report['batch_id'])->assertJsonPath('total_count', 1);
         $this->assertSame($student['id'], $report['results'][0]['record_id']);
     }
-
-
 }
