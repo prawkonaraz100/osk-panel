@@ -480,6 +480,76 @@ final class CourseEnrollmentService
         });
     }
 
+
+    /** @return array<string,mixed> */
+    public function interrupt(string $sessionId, string $courseId, string $reason, string $requestId, ?string $expectedTag): array
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ResourceDomainException::rule('Interruption requires a non-empty reason.');
+        }
+        $actor = $this->scopeAuthorizer->requireCourseTarget($sessionId, 'courses.interrupt', $courseId);
+
+        return DB::transaction(function () use ($actor, $courseId, $reason, $requestId, $expectedTag): array {
+            $row = DB::table('course_enrollments')->where('organization_id', $actor['organization_id'])
+                ->where('id', $courseId)->lockForUpdate()->first();
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($row, $expectedTag);
+            if ($this->lifecycleState($row) !== 'active') {
+                throw ResourceDomainException::conflict('Only an active CourseEnrollment can be interrupted.');
+            }
+            $now = now();
+            DB::table('course_enrollments')->where('id', $courseId)->update([
+                'interrupted_at' => $now, 'version' => (int) $row->version + 1, 'updated_at' => $now,
+            ]);
+            $updated = DB::table('course_enrollments')->where('id', $courseId)->firstOrFail();
+            $this->appendHistory($updated, 'interrupted', 'active', 'interrupted', (string) $row->training_stage,
+                (string) $row->training_stage, $reason, $actor['user_id'], (int) $row->version);
+            $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
+                'course.interrupted', 'course_enrollment', $courseId, $requestId,
+                ['fields' => ['interrupted_at'], 'state' => 'active'],
+                ['fields' => ['interrupted_at'], 'state' => 'interrupted'], $reason);
+
+            return $this->present($updated);
+        });
+    }
+
+    /** @return array<string,mixed> */
+    public function resume(string $sessionId, string $courseId, string $reason, string $requestId, ?string $expectedTag): array
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ResourceDomainException::rule('Resumption requires a non-empty reason.');
+        }
+        $actor = $this->scopeAuthorizer->requireCourseTarget($sessionId, 'courses.resume', $courseId);
+
+        return DB::transaction(function () use ($actor, $courseId, $reason, $requestId, $expectedTag): array {
+            $row = DB::table('course_enrollments')->where('organization_id', $actor['organization_id'])
+                ->where('id', $courseId)->lockForUpdate()->first();
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($row, $expectedTag);
+            if ($this->lifecycleState($row) !== 'interrupted') {
+                throw ResourceDomainException::conflict('Only an interrupted CourseEnrollment can be resumed.');
+            }
+            DB::table('course_enrollments')->where('id', $courseId)->update([
+                'interrupted_at' => null, 'version' => (int) $row->version + 1, 'updated_at' => now(),
+            ]);
+            $updated = DB::table('course_enrollments')->where('id', $courseId)->firstOrFail();
+            $this->appendHistory($updated, 'resumed', 'interrupted', 'active', (string) $row->training_stage,
+                (string) $row->training_stage, $reason, $actor['user_id'], (int) $row->version);
+            $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
+                'course.resumed', 'course_enrollment', $courseId, $requestId,
+                ['fields' => ['interrupted_at'], 'state' => 'interrupted'],
+                ['fields' => ['interrupted_at'], 'state' => 'active'], $reason);
+
+            return $this->present($updated);
+        });
+    }
+
     /** @return array<string,mixed> */
     public function changeStage(string $sessionId, string $courseId, string $targetStage, ?string $reason, string $requestId, ?string $expectedTag): array
     {
