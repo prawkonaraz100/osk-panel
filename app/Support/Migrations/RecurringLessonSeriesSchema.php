@@ -114,11 +114,11 @@ final class RecurringLessonSeriesSchema
         DB::statement('CREATE INDEX recurring_driving_lesson_series_events_series_idx ON recurring_driving_lesson_series_events (organization_id, series_id, created_at)');
         DB::statement(<<<'SQL'
             CREATE OR REPLACE FUNCTION prevent_recurring_driving_lesson_series_occurrence_mutation()
-            RETURNS trigger LANGUAGE plpgsql AS $
+            RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
                 RAISE EXCEPTION 'Recurring lesson series occurrence membership is immutable' USING ERRCODE = '55000';
             END;
-            $
+            $$
         SQL);
         DB::statement(<<<'SQL'
             CREATE TRIGGER recurring_driving_lesson_series_occurrences_immutable
