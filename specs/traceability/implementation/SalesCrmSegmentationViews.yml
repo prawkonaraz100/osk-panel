@@ -17,6 +17,8 @@ changed_scope:
     completed_runtime:
       - app/Modules/StudentsCourses/TeamPrivateViewController.php
       - app/Modules/SalesCrm/SalesOfficeSegmentService.php
+      - app/Modules/StudentsCourses/CourseEnrollmentService.php
+      - app/Modules/StudentsCourses/StudentCourseController.php
       - app/Modules/SalesCrm/SalesOfficeSegmentController.php
       - routes/web.php
       - resources/js/modules/ResourcesCore/PrivateViews.vue
