@@ -195,14 +195,16 @@ final class Stage4TrainingTriggerGuardsTest extends TestCase
                     'created_at' => now(),
                 ]);
             });
+            $currentCourseVersion = (int) DB::table('course_enrollments')
+                ->where('id', $fixture['course']['id'])->value('version');
             $interrupted = app(CourseEnrollmentService::class)->interrupt(
                 $fixture['actor']['session_id'], $fixture['course']['id'],
-                'Trigger guard interruption fixture', (string) Str::uuid7(), '"v1"',
+                'Trigger guard interruption fixture', (string) Str::uuid7(), '"v'.$currentCourseVersion.'"',
             );
             $this->assertSame('interrupted', $interrupted['status']);
             $resumed = app(CourseEnrollmentService::class)->resume(
                 $fixture['actor']['session_id'], $fixture['course']['id'],
-                'Trigger guard explicit resumption fixture', (string) Str::uuid7(), '"v2"',
+                'Trigger guard explicit resumption fixture', (string) Str::uuid7(), '"v'.($currentCourseVersion + 1).'"',
             );
             $this->assertSame('active', $resumed['status']);
             $this->assertNull($resumed['interrupted_at']);
@@ -210,8 +212,8 @@ final class Stage4TrainingTriggerGuardsTest extends TestCase
                 ->where('course_enrollment_id', $fixture['course']['id'])->where('event_type', 'resumed')->first();
             $this->assertNotNull($resumeEvent);
             $this->assertSame('Trigger guard explicit resumption fixture', $resumeEvent->reason);
-            $this->assertSame(2, (int) $resumeEvent->course_version_before);
-            $this->assertSame(3, (int) $resumeEvent->course_version_after);
+            $this->assertSame($currentCourseVersion + 1, (int) $resumeEvent->course_version_before);
+            $this->assertSame($currentCourseVersion + 2, (int) $resumeEvent->course_version_after);
             $this->expectImmediateGuardViolation(function () use ($fixture, $resumed): void {
                 DB::table('course_enrollment_lifecycle_events')->insert([
                     'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
