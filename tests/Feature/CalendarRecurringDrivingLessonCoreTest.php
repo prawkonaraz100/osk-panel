@@ -372,7 +372,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', ['operation' => 'reschedule', 'updates' => $updates]);
         $preview->assertOk()->assertJsonPath('can_confirm', false);
         $previewRows = $preview->json('results');
-        $this->assertCount(1, array_filter($previewRows, static fn (array $row): bool => $row['reason'] === 'Only future planned occurrences without attendance or terminal lifecycle may be changed.'));
+        $this->assertCount(1, array_filter($previewRows, static fn (array $row): bool => $row['reason'] === 'terminal_or_completed'));
         $beforePlanned = DB::table('training_sessions')->where('id', $planned['id'])->value('starts_at');
         $response = $this->withSession(['auth_session_id' => $sessionId])->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', ['expected_series_version' => 1, 'updates' => $updates]);

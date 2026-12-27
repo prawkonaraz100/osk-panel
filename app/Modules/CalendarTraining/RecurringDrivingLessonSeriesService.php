@@ -169,6 +169,7 @@ final class RecurringDrivingLessonSeriesService
     public function show(string $sessionId, string $seriesId): array
     {
         $this->assertSchemaReady();
+        $this->assertSelection($updates);
         $membership = $this->scopeAuthorizer->membership($sessionId);
         $series = $this->seriesRow($membership['organization_id'], $seriesId);
         $occurrences = $this->occurrenceRows($membership['organization_id'], $seriesId);
@@ -201,7 +202,8 @@ final class RecurringDrivingLessonSeriesService
                 'reason' => null,
             ];
             if (! $this->editable($row)) {
-                $result['reason'] = 'Only future planned occurrences without attendance or terminal lifecycle may be changed.';
+                $result['reason'] = $this->immutableReason($row);
+                $result['message'] = 'Only future planned occurrences without attendance, credits or terminal lifecycle may be changed.';
                 $results[] = $result;
 
                 continue;
@@ -435,6 +437,27 @@ final class RecurringDrivingLessonSeriesService
             ->where('training_session_id', $row->id)->exists();
     }
 
+    private function hasCredit(\stdClass $row): bool
+    {
+        return DB::table('training_hour_ledger_entries')->where('organization_id', $row->organization_id)
+            ->where('training_session_id', $row->id)->where('entry_type', 'credit')->exists();
+    }
+
+    private function immutableReason(\stdClass $row): string
+    {
+        if ((string) $row->status !== 'planned') {
+            return 'terminal_or_completed';
+        }
+        if (CarbonImmutable::parse((string) $row->starts_at)->lessThanOrEqualTo(now())) {
+            return 'past_occurrence';
+        }
+        if (DB::table('training_session_attendance')->where('organization_id', $row->organization_id)->where('training_session_id', $row->id)->exists()) {
+            return 'attendance_already_recorded';
+        }
+
+        return $this->hasCredit($row) ? 'credited_occurrence' : 'occurrence_not_mutable';
+    }
+
     private function assertEditableVersion(\stdClass $row, int $version): void
     {
         if (! $this->editable($row)) {
@@ -492,7 +515,7 @@ final class RecurringDrivingLessonSeriesService
                 'document_checks' => ['blocked' => false, 'blockers' => [], 'warnings' => []],
             ];
             if (! $this->editable($row)) {
-                $result['reason'] = 'occurrence_not_mutable';
+                $result['reason'] = $this->immutableReason($row);
             } elseif ((int) $row->version !== (int) $update['version']) {
                 $result['reason'] = 'stale_version';
             } elseif ($operation === 'reschedule') {
