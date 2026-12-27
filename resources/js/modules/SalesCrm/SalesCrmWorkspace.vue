@@ -1379,6 +1379,8 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :can-student-task="can('sales_lead_tasks.manage') && can('crm_office_segment_actions.execute_students')"
           :can-student-stage="can('courses.stage.change') && can('crm_office_segment_actions.execute_students')"
           :can-student-owner="can('courses.edit') && can('staff.view') && can('crm_office_segment_actions.execute_students')"
+          :can-student-cancel="can('courses.cancel') && can('crm_office_segment_actions.execute_students')"
+          :can-student-restore="can('courses.restore') && can('crm_office_segment_actions.execute_students')"
         />
       </section>
       <section
