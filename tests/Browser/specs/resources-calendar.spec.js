@@ -6926,8 +6926,25 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     ])
     expect(preflightRequests.map(request => request.ends_at)).toEqual([
       '2027-10-22T09:00:00.000Z',
-      '2027-10-29T08:00:00.000Z',
+      '2027-10-29T09:00:00.000Z',
       '2027-11-05T10:00:00.000Z',
+    ])
+    expect(preflightRequests.every(request =>
+      Date.parse(request.ends_at) - Date.parse(request.starts_at) === 60 * 60_000,
+    )).toBeTruthy()
+    const preflightLocalEnds = preflightRequests.map(request => new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Warsaw',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(request.ends_at)).replace(' ', 'T'))
+    expect(preflightLocalEnds).toEqual([
+      '2027-10-22T11:00',
+      '2027-10-29T11:00',
+      '2027-11-05T11:00',
     ])
     expect((await Promise.all(preflightResponses.map(response => response.json()))).every(result => result.available)).toBeTruthy()
 
@@ -6947,6 +6964,12 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
       '2027-10-29T09:00:00.000Z',
       '2027-11-05T10:00:00.000Z',
     ])
+    expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual(
+      preflightRequests.map(request => request.starts_at),
+    )
+    expect(body.created.map(item => new Date(item.ends_at).toISOString())).toEqual(
+      preflightRequests.map(request => request.ends_at),
+    )
     const localStarts = body.created.map(item => new Intl.DateTimeFormat('sv-SE', {
       timeZone: 'Europe/Warsaw',
       year: 'numeric',
