@@ -190,99 +190,326 @@ async function confirmChanges(): Promise<void> {
 
 <template>
   <section class="recurring-series-manager">
-    <button type="button" class="button secondary" data-testid="open-recurring-series-manager" @click="openManager">
+    <button
+      type="button"
+      class="button secondary"
+      data-testid="open-recurring-series-manager"
+      @click="openManager"
+    >
       Zarządzaj seriami jazd
     </button>
-    <div v-if="open" class="series-manager-backdrop" role="presentation">
-      <section class="series-manager-dialog" role="dialog" aria-modal="true" aria-labelledby="series-manager-title" data-testid="recurring-series-manager">
+    <div
+      v-if="open"
+      class="series-manager-backdrop"
+      role="presentation"
+    >
+      <section
+        class="series-manager-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="series-manager-title"
+        data-testid="recurring-series-manager"
+      >
         <header class="series-manager-header">
           <div>
-            <h2 id="series-manager-title">Zarządzanie seriami jazd</h2>
-            <p>Zmiany dotyczą wyłącznie przyszłych, zaplanowanych wystąpień bez zapisanej obecności.</p>
+            <h2 id="series-manager-title">
+              Zarządzanie seriami jazd
+            </h2>
+            <p>
+              Zmiany dotyczą wyłącznie przyszłych, zaplanowanych wystąpień bez zapisanej obecności.
+            </p>
           </div>
-          <button type="button" aria-label="Zamknij zarządzanie seriami" :disabled="saving || previewBusy" @click="open = false">×</button>
+          <button
+            type="button"
+            aria-label="Zamknij zarządzanie seriami"
+            :disabled="saving || previewBusy"
+            @click="open = false"
+          >
+            ×
+          </button>
         </header>
 
-        <p v-if="listBusy" role="status">Ładowanie serii…</p>
-        <p v-else-if="series.length === 0" class="series-manager-empty">Brak zapisanych serii jazd.</p>
-        <label v-else class="series-manager-picker">
+        <p v-if="listBusy" role="status">
+          Ładowanie serii…
+        </p>
+        <p
+          v-else-if="series.length === 0"
+          class="series-manager-empty"
+        >
+          Brak zapisanych serii jazd.
+        </p>
+        <label
+          v-else
+          class="series-manager-picker"
+        >
           Wybierz serię
-          <select :value="selectedSeriesId" @change="loadDetail(($event.target as HTMLSelectElement).value)">
-            <option value="">Wybierz serię</option>
-            <option v-for="item in series" :key="item.id" :value="item.id">
+          <select
+            :value="selectedSeriesId"
+            @change="loadDetail(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="">
+              Wybierz serię
+            </option>
+            <option
+              v-for="item in series"
+              :key="item.id"
+              :value="item.id"
+            >
               {{ item.student_name ?? item.id.slice(0, 8) }} · kat. {{ item.driving_category_code ?? '—' }} · {{ item.occurrence_count }} terminów · {{ item.planned_future_count }} przyszłych do zmiany
             </option>
           </select>
         </label>
 
-        <p v-if="detailBusy" role="status">Ładowanie wystąpień…</p>
+        <p v-if="detailBusy" role="status">
+          Ładowanie wystąpień…
+        </p>
         <template v-if="detail">
           <div class="series-manager-meta">
-            <span>{{ detail.weeks }} tyg.</span><span>{{ detail.duration_minutes }} min</span><span>{{ detail.timezone }}</span><span>Wersja {{ detail.version }}</span>
+            <span>{{ detail.weeks }} tyg.</span>
+            <span>{{ detail.duration_minutes }} min</span>
+            <span>{{ detail.timezone }}</span>
+            <span>Wersja {{ detail.version }}</span>
           </div>
           <div class="series-manager-operations">
             <label>
               Operacja
-              <select v-model="operation" :disabled="saving || previewBusy" @change="invalidatePreview">
-                <option value="reschedule">Zmień harmonogram</option>
-                <option value="cancel">Anuluj wybrane terminy</option>
+              <select
+                v-model="operation"
+                :disabled="saving || previewBusy"
+                @change="invalidatePreview"
+              >
+                <option value="reschedule">
+                  Zmień harmonogram
+                </option>
+                <option value="cancel">
+                  Anuluj wybrane terminy
+                </option>
               </select>
             </label>
-            <label v-if="operation === 'cancel'" class="series-manager-reason">
+            <label
+              v-if="operation === 'cancel'"
+              class="series-manager-reason"
+            >
               Powód anulowania
-              <textarea v-model="reason" maxlength="1000" rows="2" placeholder="Wymagany powód" @input="invalidatePreview" />
+              <textarea
+                v-model="reason"
+                maxlength="1000"
+                rows="2"
+                placeholder="Wymagany powód"
+                @input="invalidatePreview"
+              />
             </label>
           </div>
           <div class="series-manager-occurrences">
-            <article v-for="item in detail.occurrences" :key="item.training_session_id" class="series-manager-occurrence" :data-testid="'series-manager-occurrence-' + item.training_session_id">
+            <article
+              v-for="item in detail.occurrences"
+              :key="item.training_session_id"
+              class="series-manager-occurrence"
+              :data-testid="'series-manager-occurrence-' + item.training_session_id"
+            >
               <label class="series-manager-select">
-                <input v-model="selectedIds" type="checkbox" :data-testid="'series-manager-select-' + item.training_session_id" :value="item.training_session_id" :disabled="!item.editable || saving || previewBusy" @change="invalidatePreview">
-                <span><strong>{{ item.occurrence_date }}</strong> · {{ item.status }} · v{{ item.version }}</span>
+                <input
+                  v-model="selectedIds"
+                  type="checkbox"
+                  :data-testid="'series-manager-select-' + item.training_session_id"
+                  :value="item.training_session_id"
+                  :disabled="!item.editable || saving || previewBusy"
+                  @change="invalidatePreview"
+                >
+                <span>
+                  <strong>{{ item.occurrence_date }}</strong> · {{ item.status }} · v{{ item.version }}
+                </span>
               </label>
-              <p v-if="!item.editable" class="series-manager-immutable">Historia bez zmian: {{ item.immutable_reason }}</p>
-              <div v-else class="series-manager-draft">
-                <label>Od <input :value="draftFor(item).starts_at" type="datetime-local" :disabled="operation === 'cancel' || saving || previewBusy" @input="updateDraft(item.training_session_id, 'starts_at', ($event.target as HTMLInputElement).value)"></label>
-                <label>Do <input :value="draftFor(item).ends_at" type="datetime-local" :disabled="operation === 'cancel' || saving || previewBusy" @input="updateDraft(item.training_session_id, 'ends_at', ($event.target as HTMLInputElement).value)"></label>
-                <label>Instruktor
-                  <select :value="draftFor(item).instructor_id" :disabled="operation === 'cancel' || saving || previewBusy" @change="updateDraft(item.training_session_id, 'instructor_id', ($event.target as HTMLSelectElement).value)">
-                    <option v-for="resource in props.instructors.filter(value => !value.archived_at)" :key="resource.id" :value="resource.id">{{ resource.first_name }} {{ resource.last_name }}</option>
+              <p
+                v-if="!item.editable"
+                class="series-manager-immutable"
+              >
+                Historia bez zmian: {{ item.immutable_reason }}
+              </p>
+              <div
+                v-else
+                class="series-manager-draft"
+              >
+                <label>
+                  Od
+                  <input
+                    :value="draftFor(item).starts_at"
+                    type="datetime-local"
+                    :disabled="operation === 'cancel' || saving || previewBusy"
+                    @input="updateDraft(item.training_session_id, 'starts_at', ($event.target as HTMLInputElement).value)"
+                  >
+                </label>
+                <label>
+                  Do
+                  <input
+                    :value="draftFor(item).ends_at"
+                    type="datetime-local"
+                    :disabled="operation === 'cancel' || saving || previewBusy"
+                    @input="updateDraft(item.training_session_id, 'ends_at', ($event.target as HTMLInputElement).value)"
+                  >
+                </label>
+                <label>
+                  Instruktor
+                  <select
+                    :value="draftFor(item).instructor_id"
+                    :disabled="operation === 'cancel' || saving || previewBusy"
+                    @change="updateDraft(item.training_session_id, 'instructor_id', ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option
+                      v-for="resource in props.instructors.filter(value => !value.archived_at)"
+                      :key="resource.id"
+                      :value="resource.id"
+                    >
+                      {{ resource.first_name }} {{ resource.last_name }}
+                    </option>
                   </select>
                 </label>
-                <label>Pojazd
-                  <select :value="draftFor(item).vehicle_id" :disabled="operation === 'cancel' || saving || previewBusy" @change="updateDraft(item.training_session_id, 'vehicle_id', ($event.target as HTMLSelectElement).value)">
-                    <option value="">Bez pojazdu</option>
-                    <option v-for="resource in props.vehicles.filter(value => !value.archived_at)" :key="resource.id" :value="resource.id">{{ resource.registration_number }} · {{ resource.make }} {{ resource.model }}</option>
+                <label>
+                  Pojazd
+                  <select
+                    :value="draftFor(item).vehicle_id"
+                    :disabled="operation === 'cancel' || saving || previewBusy"
+                    @change="updateDraft(item.training_session_id, 'vehicle_id', ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="">
+                      Bez pojazdu
+                    </option>
+                    <option
+                      v-for="resource in props.vehicles.filter(value => !value.archived_at)"
+                      :key="resource.id"
+                      :value="resource.id"
+                    >
+                      {{ resource.registration_number }} · {{ resource.make }} {{ resource.model }}
+                    </option>
                   </select>
                 </label>
-                <label>Lokalizacja
-                  <select :value="draftFor(item).location_id" :disabled="operation === 'cancel' || saving || previewBusy" @change="updateDraft(item.training_session_id, 'location_id', ($event.target as HTMLSelectElement).value)">
-                    <option value="">Bez zapisanej lokalizacji</option>
-                    <option v-for="resource in props.locations.filter(value => !value.archived_at)" :key="resource.id" :value="resource.id">{{ resource.name }}</option>
+                <label>
+                  Lokalizacja
+                  <select
+                    :value="draftFor(item).location_id"
+                    :disabled="operation === 'cancel' || saving || previewBusy"
+                    @change="updateDraft(item.training_session_id, 'location_id', ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="">
+                      Bez zapisanej lokalizacji
+                    </option>
+                    <option
+                      v-for="resource in props.locations.filter(value => !value.archived_at)"
+                      :key="resource.id"
+                      :value="resource.id"
+                    >
+                      {{ resource.name }}
+                    </option>
                   </select>
                 </label>
               </div>
             </article>
           </div>
-          <div v-if="preview" class="series-manager-preview" data-testid="recurring-series-change-preview">
-            <h3>Podgląd przed zapisem</h3>
-            <p>{{ preview.eligible_count }} możliwych · {{ preview.blocked_count }} zablokowanych · {{ preview.requested_count }} wybranych</p>
-            <article v-for="row in preview.results" :key="row.training_session_id" class="series-manager-preview-row">
+          <div
+            v-if="preview"
+            class="series-manager-preview"
+            data-testid="recurring-series-change-preview"
+          >
+            <h3>
+              Podgląd przed zapisem
+            </h3>
+            <p>
+              {{ preview.eligible_count }} możliwych · {{ preview.blocked_count }} zablokowanych · {{ preview.requested_count }} wybranych
+            </p>
+            <article
+              v-for="row in preview.results"
+              :key="row.training_session_id"
+              class="series-manager-preview-row"
+            >
               <strong>{{ row.training_session_id.slice(0, 8) }}</strong>
               <span>{{ row.eligible ? 'Gotowe' : (row.reason ?? 'Konflikt') }}</span>
               <ul v-if="row.conflicts.length || row.document_checks.blockers.length">
-                <li v-for="(conflict, index) in row.conflicts" :key="index">{{ conflict.resource }} · {{ conflict.starts_at }}–{{ conflict.ends_at }}</li>
-                <li v-for="(blocker, index) in row.document_checks.blockers" :key="'doc-' + index">{{ blocker.message }}</li>
+                <li
+                  v-for="(conflict, index) in row.conflicts"
+                  :key="index"
+                >
+                  {{ conflict.resource }} · {{ conflict.starts_at }}–{{ conflict.ends_at }}
+                </li>
+                <li
+                  v-for="(blocker, index) in row.document_checks.blockers"
+                  :key="'doc-' + index"
+                >
+                  {{ blocker.message }}
+                </li>
               </ul>
               <ul v-if="row.document_checks.warnings.length">
-                <li v-for="(warning, index) in row.document_checks.warnings" :key="'warn-' + index">Ostrzeżenie: {{ warning.message }}</li>
+                <li
+                  v-for="(warning, index) in row.document_checks.warnings"
+                  :key="'warn-' + index"
+                >
+                  Ostrzeżenie: {{ warning.message }}
+                </li>
               </ul>
             </article>
           </div>
-          <div v-if="resultRows.length" class="series-manager-results" role="status" data-testid="recurring-series-change-results">
-            <h3>Wynik wykonania</h3>
-            <p v-for="item in resultRows" :key="item.training_session_id">{{ item.training_session_id.slice(0, 8) }} · {{ item.status }} · v{{ item.version }}</p>
+          <div
+            v-if="resultRows.length"
+            class="series-manager-results"
+            role="status"
+            data-testid="recurring-series-change-results"
+          >
+            <h3>
+              Wynik wykonania
+            </h3>
+            <p
+              v-for="item in resultRows"
+              :key="item.training_session_id"
+            >
+              {{ item.training_session_id.slice(0, 8) }} · {{ item.status }} · v{{ item.version }}
+            </p>
           </div>
         </template>
+
+        <p
+          v-if="error"
+          class="series-manager-error"
+          role="alert"
+        >
+          {{ error }}
+        </p>
+        <p
+          v-if="notice"
+          class="series-manager-notice"
+          role="status"
+        >
+          {{ notice }}
+        </p>
+        <footer>
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="!detail || selected.length === 0 || previewBusy || saving"
+            @click="previewChanges"
+          >
+            {{ previewBusy ? 'Sprawdzanie…' : 'Sprawdź wybrane terminy' }}
+          </button>
+          <button
+            type="button"
+            class="button"
+            data-testid="confirm-recurring-series-change"
+            :disabled="!canConfirm || saving || previewBusy"
+            @click="confirmChanges"
+          >
+            {{ saving ? 'Zapisywanie…' : 'Potwierdź i wykonaj' }}
+          </button>
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="saving || previewBusy"
+            @click="open = false"
+          >
+            Zamknij
+          </button>
+        </footer>
+      </section>
+    </div>
+  </section>
+</template>
 
         <p v-if="error" class="series-manager-error" role="alert">{{ error }}</p>
         <p v-if="notice" class="series-manager-notice" role="status">{{ notice }}</p>
