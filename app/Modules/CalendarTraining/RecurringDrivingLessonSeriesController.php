@@ -35,6 +35,7 @@ final class RecurringDrivingLessonSeriesController
                 $body = $this->series->create($sessionId, $input, $this->requestId($request));
                 return ['status' => 201, 'resource_type' => 'training_session_series', 'resource_id' => $body['series_id'], 'body' => $body];
             });
+
         return response()->json($result['body'], $result['status']);
     }
 
@@ -68,8 +69,11 @@ final class RecurringDrivingLessonSeriesController
             : ['training_session_id', 'version'];
         foreach ($input['updates'] as $index => $update) {
             $unknown = array_diff(array_keys($update), $allowedUpdateFields);
-            if ($unknown !== []) throw ValidationException::withMessages(["updates.{$index}" => ['Unknown fields: '.implode(', ', $unknown)]]);
+            if ($unknown !== []) {
+                throw ValidationException::withMessages(["updates.{$index}" => ['Unknown fields: '.implode(', ', $unknown)]]);
+            }
         }
+
         return response()->json($this->series->preview($this->sessionId($request), $seriesId, $input['operation'], $input['updates'], $input['reason'] ?? null));
     }
 
@@ -115,8 +119,9 @@ final class RecurringDrivingLessonSeriesController
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
         $result = $this->idempotency->execute($organizationId, $operation, $this->idempotencyKey($request),
             ['series_id' => $seriesId, ...$input],
-            function () use ($sessionId, $callback, $request, $seriesId): array {
+            function () use ($sessionId, $callback, $seriesId): array {
                 $body = $callback($sessionId);
+
                 return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $seriesId, 'body' => $body];
             });
         return response()->json($result['body'], $result['status']);
@@ -131,21 +136,30 @@ final class RecurringDrivingLessonSeriesController
             return $dot === false ? $key : substr($key, 0, $dot);
         }, array_keys($rules))));
         $unknown = array_values(array_diff(array_keys($input), $allowedRoots));
-        if ($unknown !== []) throw ValidationException::withMessages(['request' => ['Unknown fields: '.implode(', ', $unknown)]]);
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(['request' => ['Unknown fields: '.implode(', ', $unknown)]]);
+        }
+
         return Validator::make($input, $rules)->validate();
     }
 
     private function sessionId(Request $request): string
     {
         $sessionId = $request->session()->get('auth_session_id');
-        if (! is_string($sessionId) || $sessionId === '') throw new AuthenticationException('Authenticated application session required.');
+        if (! is_string($sessionId) || $sessionId === '') {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+
         return $sessionId;
     }
 
     private function idempotencyKey(Request $request): string
     {
         $key = trim((string) $request->header('Idempotency-Key'));
-        if ($key === '' || ! Str::isUuid($key)) throw ValidationException::withMessages(['Idempotency-Key' => ['A UUID Idempotency-Key header is required.']]);
+        if ($key === '' || ! Str::isUuid($key)) {
+            throw ValidationException::withMessages(['Idempotency-Key' => ['A UUID Idempotency-Key header is required.']]);
+        }
+
         return $key;
     }
 
