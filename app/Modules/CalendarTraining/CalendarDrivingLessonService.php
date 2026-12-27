@@ -322,9 +322,12 @@ final class CalendarDrivingLessonService
 
     private function seriesIdForSession(string $organizationId, string $trainingSessionId): ?string
     {
-        if (! Schema::hasTable('recurring_driving_lesson_series_occurrences')) return null;
+        if (! Schema::hasTable('recurring_driving_lesson_series_occurrences')) {
+            return null;
+        }
         $value = DB::table('recurring_driving_lesson_series_occurrences')
             ->where('organization_id', $organizationId)->where('training_session_id', $trainingSessionId)->value('series_id');
+
         return is_string($value) && $value !== '' ? $value : null;
     }
 
