@@ -3766,6 +3766,8 @@ for (const scenario of [
   { mode: 'with-office-student-bulk-actions-without-staff-view', permission: 'staff.view' },
   { mode: 'with-office-student-bulk-actions-without-execute-students', permission: 'crm_office_segment_actions.execute_students' },
   { mode: 'with-office-student-bulk-actions-without-student-owner-assign', permission: 'students.owner.assign' },
+  { mode: 'with-office-student-bulk-actions-without-courses-interrupt', permission: 'courses.interrupt' },
+  { mode: 'with-office-student-bulk-actions-without-courses-resume', permission: 'courses.resume' },
 ]) {
   test('student owner bulk actions respect explicit grants without ' + scenario.permission + ' in Chromium', async ({ page }) => {
     const owner = await registerOwner(page)
@@ -3775,7 +3777,7 @@ for (const scenario of [
 
     const permissions = (await page.locator('meta[name="sales-permissions"]').getAttribute('content') ?? '').split(',')
     expect(permissions).not.toContain(scenario.permission)
-    for (const required of ['courses.edit', 'staff.view', 'crm_office_segment_actions.execute_students']) {
+    for (const required of ['courses.edit', 'staff.view', 'crm_office_segment_actions.execute_students', 'courses.interrupt', 'courses.resume']) {
       if (required !== scenario.permission) expect(permissions).toContain(required)
     }
 
@@ -3810,6 +3812,8 @@ for (const scenario of [
       expect(actionValues).not.toContain('assign_student_owner')
       expect(actionValues).not.toContain('assign_student_record_owner')
     }
+    if (scenario.permission === 'courses.interrupt') expect(actionValues).not.toContain('interrupt_course')
+    if (scenario.permission === 'courses.resume') expect(actionValues).not.toContain('resume_course')
     if (scenario.permission === 'courses.edit') {
       await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toHaveCount(0)
       await expect(sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)')).toHaveCount(0)
