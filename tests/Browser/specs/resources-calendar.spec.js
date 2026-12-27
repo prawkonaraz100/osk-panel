@@ -6939,7 +6939,7 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     expect(body.weeks).toBe(3)
     expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual([
       '2027-10-22T08:00:00.000Z',
-      '2027-10-29T09:00:00.000Z',
+      '2027-10-29T08:00:00.000Z',
       '2027-11-05T09:00:00.000Z',
     ])
     expect(body.created.map(item => new Date(item.ends_at).toISOString())).toEqual([
