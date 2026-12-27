@@ -257,7 +257,6 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             $this->assertSame('55000', $exception->errorInfo[0] ?? null);
         }
 
-
         $occurrenceId = $created['created'][0]['id'];
         try {
             DB::table('recurring_driving_lesson_series_occurrences')
