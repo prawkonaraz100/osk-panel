@@ -261,6 +261,7 @@ final class RecurringDrivingLessonSeriesService
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             $series = $this->seriesRow($membership['organization_id'], $seriesId, true);
             $this->assertSeriesVersion($series, $expectedSeriesVersion, $membership['organization_id'], $seriesId, $updates);
+            DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])->where('id', $series->course_enrollment_id)->lockForUpdate()->firstOrFail();
             $this->lockAndValidateSelection($sessionId, $membership['organization_id'], $seriesId, $updates, 'reschedule');
             $results = [];
             foreach ($updates as $update) {
