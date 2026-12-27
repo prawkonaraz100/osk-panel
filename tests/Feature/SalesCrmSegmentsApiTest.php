@@ -1258,6 +1258,23 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.cancelled')->count());
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.restored')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_conflicted')->count());
+
+        $deniedPreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'cancel_course', 'subject_type' => 'student', 'selection_mode' => 'all_segment',
+            'reason' => 'Grant ma być sprawdzony ponownie',
+        ])->assertOk()->json();
+        DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'courses.cancel')
+            ->update(['granted' => false]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $deniedPreview['preview_token'], 'confirm_count' => 2,
+            'reason' => 'Grant ma być sprawdzony ponownie',
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
+        foreach ($courseIds as $courseId) {
+            $this->assertNull(DB::table('course_enrollments')->where('id', $courseId)->value('cancelled_at'));
+        }
+        $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
     }
 
 }
