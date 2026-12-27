@@ -392,6 +392,10 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             ->postJson('/api/v1/training-sessions/'.$first['id'].'/cancel', ['reason' => 'Zmiana planu kursanta'])->assertOk();
         $second = $created['created'][1];
         $updates = [['training_session_id' => $second['id'], 'version' => 1]];
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
+                'operation' => 'cancel', 'updates' => $updates,
+            ])->assertUnprocessable();
         $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
             ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
                 'operation' => 'cancel', 'reason' => 'Zmiana grafiku OSK', 'updates' => $updates,
