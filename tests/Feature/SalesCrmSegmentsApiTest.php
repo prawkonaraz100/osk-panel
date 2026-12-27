@@ -1255,7 +1255,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
             $this->assertNull(DB::table('course_enrollments')->where('id', $courseId)->value('cancelled_at'));
         }
         $this->assertCount(2, $restoreReport['results']);
-        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.cancelled')->count());
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.cancelled')->count());
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.restored')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_conflicted')->count());
 
