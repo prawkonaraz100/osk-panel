@@ -378,6 +378,22 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureCalendarRecurringSeriesMigrated(): void
+    {
+        $plan = app(Stage5CalendarRecurringSeriesMigrationPlan::class);
+        $plan->validate();
+        $appliedMigrations = Schema::hasTable('migrations') ? DB::table('migrations')->pluck('migration')->all() : [];
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $missing = array_filter($plan->phaseSteps($phase), static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true));
+            if ($missing === []) continue;
+            $exit = Artisan::call('migration:stage5:calendar-recurring-series:controlled', [
+                '--plan' => $plan->identity(), '--execution' => $plan->executionIdentity(), '--phase' => $phase, '--force' => true,
+            ]);
+            if ($exit !== 0) throw new LogicException('Stage-5 recurring lesson series migration failed: '.Artisan::output());
+            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
+        }
+    }
+
     public static function ensureStudentProgressMigrated(): void
     {
         self::ensureMigrated();

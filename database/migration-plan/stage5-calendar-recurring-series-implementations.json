@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "573d049bb7c92d7b76eb0e32b5eac136601edf9f",
+  "authority_git_blob": "92c33ad18289d3a8dc53dc658f3b263dc225ff18",
+  "helper_git_blob": "801dfc5b0537179dcaf1ee68b5bf8aecde567a77",
+  "stage5_root": "database/migrations/stage5/calendar-recurring-series",
+  "implemented_steps": [
+    {
+      "node_id": "S5CAL-RECURRING-SERIES",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/calendar-recurring-series/preflight/S5CAL-RECURRING-SERIES/2026_12_27_000010_preflight_recurring_lesson_series.php",
+      "migration_name": "2026_12_27_000010_preflight_recurring_lesson_series",
+      "file_git_blob": "84d3bdd2d19ed8c00b15066e6a3d548541c130d5",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CAL-RECURRING-SERIES",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/calendar-recurring-series/expand/S5CAL-RECURRING-SERIES/2026_12_27_000020_expand_recurring_lesson_series.php",
+      "migration_name": "2026_12_27_000020_expand_recurring_lesson_series",
+      "file_git_blob": "0d44e87c0ce348f55c3dba70965343e4b0acbf4d",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CAL-RECURRING-SERIES",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/calendar-recurring-series/validate/S5CAL-RECURRING-SERIES/2026_12_27_000030_validate_recurring_lesson_series.php",
+      "migration_name": "2026_12_27_000030_validate_recurring_lesson_series",
+      "file_git_blob": "9cf574fdab4b7a70a2769d8ada378e3bb31eb5a2",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}
