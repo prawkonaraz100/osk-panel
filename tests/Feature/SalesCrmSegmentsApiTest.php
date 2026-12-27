@@ -1340,4 +1340,73 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
     }
 
+
+    public function test_office_student_bulk_interrupt_resume_is_audited_mixed_and_rechecks_grants(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.interrupt', 'courses.resume', 'staff.create',
+            'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = ['auth_session_id' => $actor['session_id']];
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'bulk-interrupt.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Instruktor', 'last_name' => 'Przerwanie', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $courseService = app(CourseEnrollmentService::class);
+        $courseIds = [];
+        for ($index = 0; $index < 2; $index++) {
+            $student = app(StudentService::class)->create($actor['session_id'], [
+                'first_name' => 'Kursant', 'last_name' => 'Przerwanie'.$index, 'birth_date' => '1990-01-01', 'no_pesel' => true,
+            ], (string) Str::uuid7());
+            $course = $courseService->create($actor['session_id'], $student['id'], [
+                'training_type' => 'basic', 'driving_category_code' => 'B',
+                'pkk_number' => 'INTERRUPT-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $instructor['id'],
+            ], (string) Str::uuid7());
+            $courseIds[] = $course['id'];
+        }
+        $courseService->interrupt($actor['session_id'], $courseIds[1], 'Przerwano przed podglądem', (string) Str::uuid7(), '"v1"');
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Przerwane i aktywne kursy', 'filters' => [],
+        ])->assertCreated()->json();
+
+        $interruptPayload = ['action' => 'interrupt_course', 'subject_type' => 'student', 'selection_mode' => 'all_segment', 'reason' => 'Powód przerwania wymagany'];
+        $interruptPreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $interruptPayload)
+            ->assertOk()->assertJsonPath('count', 2)->json();
+        $interruptReport = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $interruptPreview['preview_token'], 'confirm_count' => 2, 'reason' => $interruptPayload['reason'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('success_count', 1)->assertJsonPath('conflict_count', 1)->assertJsonPath('status', 'completed')->json();
+        $this->assertEqualsCanonicalizing(['success', 'conflict'], array_column($interruptReport['results'], 'status'));
+        foreach ($courseIds as $courseId) {
+            $this->assertNotNull(DB::table('course_enrollments')->where('id', $courseId)->value('interrupted_at'));
+        }
+
+        $resumePayload = ['action' => 'resume_course', 'subject_type' => 'student', 'selection_mode' => 'all_segment', 'reason' => 'Powód wznowienia wymagany'];
+        $resumePreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $resumePayload)
+            ->assertOk()->assertJsonPath('count', 2)->json();
+        DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'courses.resume')->update(['granted' => false]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $resumePreview['preview_token'], 'confirm_count' => 2, 'reason' => $resumePayload['reason'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
+        foreach ($courseIds as $courseId) {
+            $this->assertNotNull(DB::table('course_enrollments')->where('id', $courseId)->value('interrupted_at'));
+        }
+        FoundationSchema::grant($actor['membership_id'], 'courses.resume', ['organization']);
+        $resumePreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $resumePayload)
+            ->assertOk()->json();
+        $resumeReport = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $resumePreview['preview_token'], 'confirm_count' => 2, 'reason' => $resumePayload['reason'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('success_count', 2)->assertJsonPath('conflict_count', 0)->assertJsonPath('status', 'completed')->json();
+        $this->assertCount(2, $resumeReport['results']);
+        foreach ($courseIds as $courseId) {
+            $this->assertNull(DB::table('course_enrollments')->where('id', $courseId)->value('interrupted_at'));
+        }
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.interrupted')->count());
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.resumed')->count());
+    }
+
 }
