@@ -491,6 +491,49 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame($before, DB::table('training_sessions')->where('id', $lesson['id'])->value('starts_at'));
     }
 
+    public function test_series_reschedule_checks_document_expiry_against_the_organization_local_date(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+        $payload = $this->payload($fixture, 2);
+        $payload['starts_at'] = '2027-01-08T23:00';
+        $payload['ends_at'] = '2027-01-08T23:45';
+        $created = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/series', $payload)
+            ->assertCreated()->json();
+
+        DB::table('staff_documents')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
+            'staff_profile_id' => $fixture['instructor']['id'], 'document_type' => 'medical_exam',
+            'valid_until' => '2027-01-08', 'created_at' => now(), 'created_by_user_id' => $fixture['actor']['user_id'],
+        ]);
+        $lesson = $created['created'][0];
+        $updates = [[
+            'training_session_id' => $lesson['id'], 'version' => 1,
+            'starts_at' => '2027-01-08T23:10:00-08:00', 'ends_at' => '2027-01-08T23:55:00-08:00',
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+        ]];
+
+        $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
+                'operation' => 'reschedule', 'updates' => $updates,
+            ]);
+        $preview->assertOk()->assertJsonPath('can_confirm', true)
+            ->assertJsonPath('results.0.document_checks.blocked', false)
+            ->assertJsonPath('results.0.document_checks.warnings.0.valid_until', '2027-01-08');
+
+        $confirmed = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', [
+                'expected_series_version' => 1, 'updates' => $updates,
+            ]);
+        $confirmed->assertOk()->assertJsonPath('updated_count', 1);
+        $this->assertSame('2027-01-09T07:10:00+00:00', CarbonImmutable::parse(
+            (string) DB::table('training_sessions')->where('id', $lesson['id'])->value('starts_at'),
+        )->utc()->toIso8601String());
+    }
+
     public function test_series_view_and_mutation_remain_default_deny_without_automatic_grants(): void
     {
         $fixture = $this->fixture();
