@@ -16,7 +16,7 @@ final class RegistrationService
 {
     private const OWNER_TEMPLATE = 'Owner';
 
-    private const OWNER_CATALOG_VERSION = 'core-v1-2026-09-05';
+    private const OWNER_CATALOG_VERSION = 'core-v1-2026-12-27';
 
     /** @var list<string> */
     private const OWNER_BASELINE = [

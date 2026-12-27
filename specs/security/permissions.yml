@@ -83,7 +83,6 @@ permission_groups:
     - students.archive
     - students.restore
     - students.progress.view
-    - students.owner.assign
 
   student_access:
     - student_access.view
@@ -98,8 +97,6 @@ permission_groups:
     - courses.edit
     - courses.cancel
     - courses.restore
-    - courses.interrupt
-    - courses.resume
     - courses.stage.change
     - training_sessions.view
     - training_sessions.create
@@ -207,6 +204,10 @@ permission_groups:
     - group_training_sessions.correct_attendance
     - group_training_sessions.view_debt
 
+  sales_crm_bulk_actions:
+    - courses.interrupt
+    - courses.resume
+    - students.owner.assign
   sales_crm:
     - sales_leads.view
     - sales_leads.create
@@ -467,7 +468,7 @@ scope_materialization_rules:
 role_templates:
   Owner:
     strategy: all_core_permissions_known_in_this_catalog_version
-    registration_excludes_groups: [sales_crm, learner_booking_review, group_theory_attendance]
+    registration_excludes_groups: [sales_crm, sales_crm_bulk_actions, learner_booking_review, group_theory_attendance]
     registration_excludes_permissions: [student_finance.view, organization_expenses.view, owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view, owner_cockpit.receivables.view, owner_cockpit.course_costs.view, calendar.resource_utilization.view]
     scope_strategy:
       organization_when_profile_allows_it: true
