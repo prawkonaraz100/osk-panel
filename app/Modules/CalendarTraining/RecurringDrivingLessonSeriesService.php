@@ -17,7 +17,7 @@ final class RecurringDrivingLessonSeriesService
     ) {}
 
     /** @param array<string,mixed> $input
-     *  @return array<string,mixed>
+     * @return array<string,mixed>
      */
     public function create(string $sessionId, array $input, string $requestId): array
     {
@@ -225,7 +225,9 @@ final class RecurringDrivingLessonSeriesService
                     $result['conflicts'] = $check->conflicts;
                     $result['document_checks'] = $check->document_checks;
                 } catch (ResourceDomainException $exception) {
-                    if ($exception->httpStatus !== 409) throw $exception;
+                    if ($exception->httpStatus !== 409) {
+                        throw $exception;
+                    }
                     $result['reason'] = 'course_or_domain_state_conflict';
                     $result['message'] = $exception->getMessage();
                 }
@@ -270,6 +272,7 @@ final class RecurringDrivingLessonSeriesService
         $this->assertSchemaReady();
         $membership = $this->scopeAuthorizer->membership($sessionId);
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
+
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             $series = $this->seriesRow($membership['organization_id'], $seriesId, true);
@@ -362,7 +365,6 @@ final class RecurringDrivingLessonSeriesService
         });
     }
 
-
     private function assertSchemaReady(): void
     {
         foreach (['recurring_driving_lesson_series', 'recurring_driving_lesson_series_occurrences', 'recurring_driving_lesson_series_events'] as $table) {
@@ -388,9 +390,14 @@ final class RecurringDrivingLessonSeriesService
     private function seriesRow(string $organizationId, string $seriesId, bool $lock = false): \stdClass
     {
         $query = DB::table('recurring_driving_lesson_series')->where('organization_id', $organizationId)->where('id', $seriesId);
-        if ($lock) $query->lockForUpdate();
+        if ($lock) {
+            $query->lockForUpdate();
+        }
         $row = $query->first();
-        if ($row === null) throw ResourceDomainException::notFound();
+        if ($row === null) {
+            throw ResourceDomainException::notFound();
+        }
+
         return $row;
     }
 
@@ -410,21 +417,30 @@ final class RecurringDrivingLessonSeriesService
 
     private function editable(\stdClass $row): bool
     {
-        if ((string) $row->status !== 'planned' || CarbonImmutable::parse((string) $row->starts_at)->lessThanOrEqualTo(now())) return false;
+        if ((string) $row->status !== 'planned' || CarbonImmutable::parse((string) $row->starts_at)->lessThanOrEqualTo(now())) {
+            return false;
+        }
+
         return ! DB::table('training_session_attendance')->where('organization_id', $row->organization_id)
             ->where('training_session_id', $row->id)->exists();
     }
 
     private function assertEditableVersion(\stdClass $row, int $version): void
     {
-        if (! $this->editable($row)) throw ResourceDomainException::conflict('Only future planned occurrences without attendance or terminal lifecycle may be changed.');
-        if ((int) $row->version !== $version) throw ResourceDomainException::conflict('A recurring lesson occurrence changed since preview.');
+        if (! $this->editable($row)) {
+            throw ResourceDomainException::conflict('Only future planned occurrences without attendance or terminal lifecycle may be changed.');
+        }
+        if ((int) $row->version !== $version) {
+            throw ResourceDomainException::conflict('A recurring lesson occurrence changed since preview.');
+        }
     }
 
     /** @param list<array<string,mixed>> $updates */
     private function assertSeriesVersion(\stdClass $series, int $expected, string $organizationId, string $seriesId, array $updates): void
     {
-        if ((int) $series->version === $expected) return;
+        if ((int) $series->version === $expected) {
+            return;
+        }
         $results = [];
         foreach ($updates as $update) {
             $row = $this->linkedSession($organizationId, $seriesId, (string) $update['training_session_id']);
@@ -444,10 +460,14 @@ final class RecurringDrivingLessonSeriesService
     /** @param list<array<string,mixed>> $updates */
     private function lockAndValidateSelection(string $sessionId, string $organizationId, string $seriesId, array $updates, string $operation): void
     {
-        if ($updates === [] || count($updates) > 24) throw ResourceDomainException::rule('Select between 1 and 24 series occurrences.');
+        if ($updates === [] || count($updates) > 24) {
+            throw ResourceDomainException::rule('Select between 1 and 24 series occurrences.');
+        }
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
         $ids = array_column($updates, 'training_session_id');
-        if (count(array_unique($ids)) !== count($ids)) throw ResourceDomainException::rule('A series occurrence may appear only once.');
+        if (count(array_unique($ids)) !== count($ids)) {
+            throw ResourceDomainException::rule('A series occurrence may appear only once.');
+        }
         $results = [];
         foreach ($updates as $update) {
             $row = $this->linkedSession($organizationId, $seriesId, (string) $update['training_session_id'], true);
@@ -472,7 +492,9 @@ final class RecurringDrivingLessonSeriesService
                     $result['eligible'] = (bool) $check->available;
                     $result['conflicts'] = $check->conflicts;
                     $result['document_checks'] = $check->document_checks;
-                    if (! $result['eligible']) $result['reason'] = 'resource_or_document_conflict';
+                    if (! $result['eligible']) {
+                        $result['reason'] = 'resource_or_document_conflict';
+                    }
                 } catch (ResourceDomainException $exception) {
                     if ($exception->httpStatus !== 409) throw $exception;
                     $result['reason'] = 'course_or_domain_state_conflict';
@@ -482,7 +504,9 @@ final class RecurringDrivingLessonSeriesService
                 $credits = DB::table('training_hour_ledger_entries')->where('organization_id', $organizationId)
                     ->where('training_session_id', $row->id)->where('entry_type', 'credit')->exists();
                 $result['eligible'] = ! $credits;
-                if ($credits) $result['reason'] = 'credited_occurrence';
+                if ($credits) {
+                    $result['reason'] = 'credited_occurrence';
+                }
             }
             $results[] = $result;
         }
@@ -493,7 +517,7 @@ final class RecurringDrivingLessonSeriesService
 
 
     /** @param list<array<string,mixed>> $updates
-     *  @return list<array<string,mixed>>
+     * @return list<array<string,mixed>>
      */
     private function atomicConflictResults(string $organizationId, array $updates, string $failedId, string $message): array
     {
@@ -512,12 +536,13 @@ final class RecurringDrivingLessonSeriesService
                 'document_checks' => ['blocked' => false, 'blockers' => [], 'warnings' => []],
             ];
         }
+
         return $results;
     }
 
     /** @param array{id:string,organization_id:string,user_id:string} $membership
-     *  @param array<string,mixed>|null $after
-     *  @param array<string,mixed>|null $before
+     * @param  array<string,mixed>|null  $after
+     * @param  array<string,mixed>|null  $before
      */
     private function recordEvent(string $organizationId, string $seriesId, ?string $trainingSessionId, array $membership, string $eventType, string $requestId, ?string $reason, ?array $after, ?array $before): void
     {
@@ -534,10 +559,13 @@ final class RecurringDrivingLessonSeriesService
     private function presentSeries(\stdClass $row): array
     {
         $student = DB::table('course_enrollments as c')
-            ->join('students as s', function ($join): void { $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id'); })
+            ->join('students as s', function ($join): void {
+                $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id');
+            })
             ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
             ->where('c.organization_id', $row->organization_id)->where('c.id', $row->course_enrollment_id)
             ->first(['s.first_name', 's.last_name', 'd.code as driving_category_code']);
+
         return [
             'id' => (string) $row->id, 'course_enrollment_id' => (string) $row->course_enrollment_id,
             'student_name' => $student === null ? null : trim((string) $student->first_name.' '.(string) $student->last_name),
