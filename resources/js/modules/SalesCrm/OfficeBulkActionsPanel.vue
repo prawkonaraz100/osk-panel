@@ -48,6 +48,8 @@ const props = defineProps<{
   canStudentTask: boolean
   canStudentStage: boolean
   canStudentOwner: boolean
+  canStudentCancel: boolean
+  canStudentRestore: boolean
 }>()
 
 const subjectType = ref<SubjectType>(props.canStudentView && !props.canLeadView ? 'student' : 'lead')
@@ -95,6 +97,8 @@ const actionOptions = computed<ActionOption[]>(() => {
   return [
     ...(props.canStudentOwner ? [{ value: 'assign_student_owner', label: 'Przypisz właściciela kursanta' }] : []),
     ...(props.canStudentStage ? [{ value: 'transition_course_stage', label: 'Zmień etap kursów' }] : []),
+    ...(props.canStudentCancel ? [{ value: 'cancel_course', label: 'Anuluj kursy' }] : []),
+    ...(props.canStudentRestore ? [{ value: 'restore_course', label: 'Przywróć anulowane kursy' }] : []),
     ...(props.canStudentTask ? [{ value: 'create_follow_up_task', label: 'Utwórz zadanie follow-up' }] : []),
   ]
 })
@@ -110,7 +114,8 @@ const canPrepare = computed(() => Boolean(
   && actionOptions.value.some(option => option.value === action.value)
   && (selectionMode.value !== 'selected' || hasSelectedLeadIds.value)
   && (!isOwnerAction.value || ownerMembershipId.value)
-  && (action.value !== 'create_follow_up_task' || (taskTitle.value.trim() && taskDueAt.value)),
+  && (action.value !== 'create_follow_up_task' || (taskTitle.value.trim() && taskDueAt.value))
+  && (action.value !== 'cancel_course' || reason.value.trim().length > 0),
 ))
 
 function clearPreview() {
@@ -192,6 +197,9 @@ function actionPayload(): Record<string, unknown> {
   }
   if (action.value === 'transition_course_stage') {
     return { target_stage: targetCourseStage.value, reason: reason.value.trim() || null }
+  }
+  if (action.value === 'cancel_course') {
+    return { reason: reason.value.trim() }
   }
   return {}
 }
@@ -623,6 +631,21 @@ onBeforeUnmount(() => {
       </label>
       <label>
         Powód / kontekst (opcjonalnie)
+        <input
+          v-model="reason"
+          maxlength="500"
+          :disabled="busy"
+        >
+      </label>
+    </section>
+
+    <section
+      v-if="selectedSegment && action === 'cancel_course'"
+      class="sales-form-grid"
+      aria-label="Masowe anulowanie kursów"
+    >
+      <label>
+        Powód anulowania (wymagany)
         <input
           v-model="reason"
           maxlength="500"
