@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { zonedInstant } from './warsawTime'
 
-type Resource = { id: string; first_name?: string; last_name?: string; make?: string; model?: string; registration_number?: string; name?: string; archived_at: string | null }
+type Resource = { id: string; first_name?: string; last_name?: string; make?: string; model?: string; registration_number?: string; name?: string; archived_at?: string | null }
 type Series = { id: string; student_name: string | null; driving_category_code: string | null; course_enrollment_id: string; weeks: number; timezone: string; local_start_time: string; duration_minutes: number; status: string; version: number; occurrence_count: number; planned_future_count: number }
 type Occurrence = { training_session_id: string; occurrence_date: string; starts_at: string; ends_at: string; instructor_id: string; vehicle_id: string | null; location_id: string | null; status: string; version: number; editable: boolean; immutable_reason: string | null }
 type Detail = Series & { occurrences: Occurrence[] }
