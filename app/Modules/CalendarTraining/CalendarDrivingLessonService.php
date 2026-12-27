@@ -7,6 +7,7 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 final class CalendarDrivingLessonService
 {
@@ -128,13 +129,18 @@ final class CalendarDrivingLessonService
             ->orderBy('ts.starts_at')
             ->orderBy('ts.id')
             ->get();
-        $detailsBySession = $this->calendarDetailsForSessions(
-            $visibility['membership']['organization_id'],
-            array_values($rows->pluck('id')->map(static fn ($id): string => (string) $id)->all()),
-        );
+        $sessionIds = array_values($rows->pluck('id')->map(static fn ($id): string => (string) $id)->all());
+        $detailsBySession = $this->calendarDetailsForSessions($visibility['membership']['organization_id'], $sessionIds);
+        $seriesBySession = [];
+        if ($sessionIds !== [] && Schema::hasTable('recurring_driving_lesson_series_occurrences')) {
+            $seriesBySession = DB::table('recurring_driving_lesson_series_occurrences')
+                ->where('organization_id', $visibility['membership']['organization_id'])
+                ->whereIn('training_session_id', $sessionIds)
+                ->pluck('series_id', 'training_session_id')->all();
+        }
 
         return array_values($rows
-            ->map(fn (\stdClass $row): array => $this->presentProjection($row, $detailsBySession[(string) $row->id] ?? null))
+            ->map(fn (\stdClass $row): array => $this->presentProjection($row, $detailsBySession[(string) $row->id] ?? null, isset($seriesBySession[(string) $row->id]) ? (string) $seriesBySession[(string) $row->id] : null))
             ->all());
     }
 
@@ -145,7 +151,7 @@ final class CalendarDrivingLessonService
         $row = $this->projectionRow($membership['organization_id'], $trainingSessionId);
         $this->scopeAuthorizer->requireTrainingProjectionTarget($sessionId, $row);
 
-        return $this->presentProjection($row, $this->calendarDetails((string) $row->organization_id, (string) $row->id));
+        return $this->presentProjection($row, $this->calendarDetails((string) $row->organization_id, (string) $row->id), $this->seriesIdForSession((string) $row->organization_id, (string) $row->id));
     }
 
     /** @param array<string,mixed> $projection */
@@ -222,7 +228,7 @@ final class CalendarDrivingLessonService
     {
         $row = $this->projectionRow($organizationId, $trainingSessionId);
 
-        return $this->presentProjection($row, $this->calendarDetails($organizationId, $trainingSessionId));
+        return $this->presentProjection($row, $this->calendarDetails($organizationId, $trainingSessionId), $this->seriesIdForSession($organizationId, $trainingSessionId));
     }
 
     private function projectionRow(string $organizationId, string $trainingSessionId): \stdClass
@@ -314,14 +320,23 @@ final class CalendarDrivingLessonService
         return $rows->first();
     }
 
+    private function seriesIdForSession(string $organizationId, string $trainingSessionId): ?string
+    {
+        if (! Schema::hasTable('recurring_driving_lesson_series_occurrences')) return null;
+        $value = DB::table('recurring_driving_lesson_series_occurrences')
+            ->where('organization_id', $organizationId)->where('training_session_id', $trainingSessionId)->value('series_id');
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
     /** @return array<string,mixed> */
-    private function presentProjection(\stdClass $row, ?\stdClass $details): array
+    private function presentProjection(\stdClass $row, ?\stdClass $details, ?string $recurringSeriesId = null): array
     {
 
         return [
             'id' => (string) $row->id,
             'source_kind' => 'training_session',
             'source_id' => (string) $row->id,
+            'recurring_series_id' => $recurringSeriesId,
             'course_enrollment_id' => (string) $row->course_enrollment_id,
             'event_type' => 'driving_lesson',
             'name' => $details === null ? null : $this->nullableText($details->display_name),
