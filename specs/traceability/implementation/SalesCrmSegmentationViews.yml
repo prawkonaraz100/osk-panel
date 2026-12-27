@@ -76,6 +76,7 @@ changed_scope:
       - student_record_owner_bulk_action_uses_students_owner_assign_and_active_same_tenant_membership
       - student_owner_assigned_audit_payload_allowlists_owner_membership_id_as_a_tenant_scoped_reference
       - student_owner_audit_database_trigger_allows_only_tenant_membership_reference
+      - student_owner_audit_allowlist_stage5_migration_executes_in_controlled_context_and_replaces_the_signed_trigger
       - student_record_owner_bulk_action_deduplicates_students_with_multiple_courses_and_includes_students_without_courses
       - student_record_owner_bulk_action_rechecks_grant_at_preview_execution_and_resume_and_persists_per_student_audit
       - bulk_action_audit_metadata_uses_bounded_reason_presence_flag_while_record_result_retains_detail

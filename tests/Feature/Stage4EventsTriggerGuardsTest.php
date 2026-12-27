@@ -50,6 +50,15 @@ final class Stage4EventsTriggerGuardsTest extends TestCase
 
             EventsTriggerGuards::install();
 
+            ControlledMigrationContext::enter('expand', 'S5CRM-OFFICE-BULK-ACTIONS', 'sales-crm-segments-v1-2026-12-26');
+            try {
+                /** @var Migration $ownerAuditMigration */
+                $ownerAuditMigration = require base_path('database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000010_extend_lifecycle_audit_owner_reference.php');
+                $ownerAuditMigration->up();
+            } finally {
+                ControlledMigrationContext::leave();
+            }
+
             $triggers = $this->signedEventTriggers();
             $this->assertCount(9, $triggers);
             $this->assertCount(2, array_filter($triggers, static fn (array $row): bool => $row['constraint']));
