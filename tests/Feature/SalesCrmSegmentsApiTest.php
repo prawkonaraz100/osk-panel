@@ -1191,4 +1191,73 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(1, DB::table('sales_lead_tasks')->where('organization_id', $owner['organization_id'])->count());
         $this->assertNotSame($ownerLead['id'], $memberLead['id']);
     }
+    public function test_office_student_bulk_course_status_actions_cancel_and_restore_with_mixed_results(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.edit', 'courses.cancel', 'courses.restore', 'staff.create', 'crm_office_segments.view_students', 'crm_office_segments.manage_students', 'crm_office_segment_actions.execute_students'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'bulk-course-status.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Instruktor', 'last_name' => 'StatusMasowy', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $courses = app(CourseEnrollmentService::class);
+        $courseIds = [];
+        for ($index = 0; $index < 2; $index++) {
+            $student = app(StudentService::class)->create($actor['session_id'], [
+                'first_name' => 'Kursant', 'last_name' => 'StatusMasowy'.$index, 'birth_date' => '1990-01-01', 'no_pesel' => true,
+            ], (string) Str::uuid7());
+            $course = $courses->create($actor['session_id'], $student['id'], [
+                'training_type' => 'basic', 'driving_category_code' => 'B',
+                'pkk_number' => 'BULK-STATUS-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-11T08:00:00+02:00', 'lead_instructor_id' => $instructor['id'],
+            ], (string) Str::uuid7());
+            $courseIds[] = $course['id'];
+        }
+        $courses->cancel($actor['session_id'], $courseIds[1], 'Anulowanie przed podglądem', (string) Str::uuid7(), '"v1"');
+
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Statusy kursów do masowej zmiany', 'filters' => [],
+        ])->assertCreated()->json();
+
+        $cancelPreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'cancel_course', 'subject_type' => 'student', 'selection_mode' => 'all_segment',
+            'reason' => 'Masowe anulowanie po weryfikacji biura',
+        ])->assertOk()->assertJsonPath('count', 2)->json();
+        $cancelReport = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $cancelPreview['preview_token'], 'confirm_count' => 2,
+            'reason' => 'Masowe anulowanie po weryfikacji biura',
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('total_count', 2)
+            ->assertJsonPath('success_count', 1)
+            ->assertJsonPath('conflict_count', 1)
+            ->assertJsonPath('status', 'completed')
+            ->json();
+
+        $this->assertNotNull(DB::table('course_enrollments')->where('id', $courseIds[0])->value('cancelled_at'));
+        $this->assertNotNull(DB::table('course_enrollments')->where('id', $courseIds[1])->value('cancelled_at'));
+        $this->assertEqualsCanonicalizing(['success', 'conflict'], array_column($cancelReport['results'], 'status'));
+
+        $restorePreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'restore_course', 'subject_type' => 'student', 'selection_mode' => 'all_segment',
+        ])->assertOk()->assertJsonPath('count', 2)->json();
+        $restoreReport = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $restorePreview['preview_token'], 'confirm_count' => 2,
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('total_count', 2)
+            ->assertJsonPath('success_count', 2)
+            ->assertJsonPath('conflict_count', 0)
+            ->assertJsonPath('status', 'completed')
+            ->json();
+
+        foreach ($courseIds as $courseId) {
+            $this->assertNull(DB::table('course_enrollments')->where('id', $courseId)->value('cancelled_at'));
+        }
+        $this->assertCount(2, $restoreReport['results']);
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.cancelled')->count());
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.restored')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_office_segment.bulk_action.record_conflicted')->count());
+    }
+
 }
