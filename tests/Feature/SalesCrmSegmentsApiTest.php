@@ -1345,6 +1345,14 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(2, DB::table('course_enrollments')->where('student_id', $withCourses['id'])->whereNull('owner_membership_id')->count());
         $this->assertCount(2, $report['results']);
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'student.owner_assigned')->count());
+        $bulkAuditRows = DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->where('action', 'sales_office_segment.bulk_action.record_succeeded')->where('entity_type', 'student')->get();
+        $this->assertCount(2, $bulkAuditRows);
+        foreach ($bulkAuditRows as $bulkAuditRow) {
+            $after = json_decode((string) $bulkAuditRow->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+            $this->assertFalse($after['fields']['reason_recorded']);
+            $this->assertArrayNotHasKey('reason', $after['fields']);
+        }
 
         $secondPreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $payload)->assertOk()->json();
         DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])

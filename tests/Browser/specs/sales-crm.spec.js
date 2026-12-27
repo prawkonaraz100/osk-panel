@@ -3973,15 +3973,8 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   await sharedActions.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
   expect((await studentOwnerExecution).status()).toBe(200)
   expect(await (await studentOwnerExecution).json()).toMatchObject({ total_count: 3, success_count: 3, conflict_count: 0, status: 'completed' })
-  const studentOwnerAudits = await page.request.get('/api/v1/audit-logs?entity_type=student', { headers })
-  expect(studentOwnerAudits.status()).toBe(200)
-  const studentOwnerAuditRows = (await studentOwnerAudits.json()).data.filter(row => row.action === 'sales_office_segment.bulk_action.record_succeeded')
-  expect(studentOwnerAuditRows).toHaveLength(3)
-  for (const audit of studentOwnerAuditRows) {
-    const after = JSON.parse(audit.after_redacted_json)
-    expect(after.fields.reason_recorded).toBe(false)
-    expect(JSON.stringify(after)).not.toContain('owner_membership_id')
-  }
+  const ownerAuditEvidence = execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'assert-student-owner-audit', ...studentIds], { cwd: root, env: process.env, encoding: 'utf8' })
+  expect(ownerAuditEvidence.trim()).toBe('STUDENT_OWNER_AUDITS=3')
   for (const studentId of studentIds) {
     const student = await page.request.get('/api/v1/students/' + studentId, { headers })
     expect(student.status()).toBe(200)

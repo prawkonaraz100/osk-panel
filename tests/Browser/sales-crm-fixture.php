@@ -67,6 +67,34 @@ $membership = DB::table('organization_memberships as m')
     ->where('m.is_owner', true)
     ->where('m.status', 'active')
     ->sole(['m.id', 'm.organization_id']);
+if (($argv[2] ?? '') === 'assert-student-owner-audit') {
+    $studentIds = array_slice($argv, 3);
+    if ($studentIds === [] || count($studentIds) !== count(array_unique($studentIds))) {
+        throw new RuntimeException('Unique synthetic student IDs are required for owner audit assertion.');
+    }
+    foreach ($studentIds as $studentId) {
+        if (! Str::isUuid($studentId)) {
+            throw new RuntimeException('Synthetic student ID required for owner audit assertion.');
+        }
+    }
+    $rows = DB::table('audit_logs')
+        ->where('organization_id', (string) $membership->organization_id)
+        ->where('action', 'sales_office_segment.bulk_action.record_succeeded')
+        ->where('entity_type', 'student')
+        ->whereIn('entity_id', $studentIds)
+        ->get(['entity_id', 'after_redacted_json']);
+    if ($rows->count() !== count($studentIds)) {
+        throw new RuntimeException('Expected exactly one successful bulk audit row per selected student.');
+    }
+    foreach ($rows as $row) {
+        $after = json_decode((string) $row->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        if (($after['fields']['reason_recorded'] ?? null) !== false) {
+            throw new RuntimeException('Bulk audit metadata must store only a bounded reason-presence flag.');
+        }
+    }
+    fwrite(STDOUT, 'STUDENT_OWNER_AUDITS='.$rows->count().PHP_EOL);
+    exit(0);
+}
 $argumentOffset = 2;
 $withStudentAttention = ($argv[2] ?? '') === 'with-student-attention';
 $withTeamViews = ($argv[2] ?? '') === 'with-team-views';
