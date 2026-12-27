@@ -402,7 +402,7 @@ paths:
               additionalProperties: false
               required: [action, subject_type]
               properties:
-                action: { type: string, enum: [create_follow_up_task, assign_lead_owner, assign_student_owner, transition_lead_status, transition_course_stage, cancel_course, restore_course, interrupt_course, resume_course] }
+                action: { type: string, enum: [create_follow_up_task, assign_lead_owner, assign_student_owner, assign_student_record_owner, transition_lead_status, transition_course_stage, cancel_course, restore_course, interrupt_course, resume_course] }
                 subject_type: { type: string, enum: [lead, student] }
                 title: { type: string, minLength: 1, maxLength: 160 }
                 due_at: { type: string, format: date-time }

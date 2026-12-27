@@ -52,6 +52,7 @@ const props = defineProps<{
   canStudentRestore: boolean
   canStudentInterrupt: boolean
   canStudentResume: boolean
+  canStudentRecordOwner: boolean
 }>()
 
 const subjectType = ref<SubjectType>(props.canStudentView && !props.canLeadView ? 'student' : 'lead')
@@ -97,7 +98,8 @@ const actionOptions = computed<ActionOption[]>(() => {
   }
 
   return [
-    ...(props.canStudentOwner ? [{ value: 'assign_student_owner', label: 'Przypisz właściciela kursanta' }] : []),
+    ...(props.canStudentOwner ? [{ value: 'assign_student_owner', label: 'Przypisz właściciela zapisu' }] : []),
+    ...(props.canStudentRecordOwner ? [{ value: 'assign_student_record_owner', label: 'Przypisz właściciela kursanta' }] : []),
     ...(props.canStudentStage ? [{ value: 'transition_course_stage', label: 'Zmień etap kursów' }] : []),
     ...(props.canStudentCancel ? [{ value: 'cancel_course', label: 'Anuluj kursy' }] : []),
     ...(props.canStudentRestore ? [{ value: 'restore_course', label: 'Przywróć anulowane kursy' }] : []),
@@ -106,11 +108,12 @@ const actionOptions = computed<ActionOption[]>(() => {
     ...(props.canStudentTask ? [{ value: 'create_follow_up_task', label: 'Utwórz zadanie follow-up' }] : []),
   ]
 })
-const isOwnerAction = computed(() => action.value === 'assign_lead_owner' || action.value === 'assign_student_owner')
+const isOwnerAction = computed(() => action.value === 'assign_lead_owner' || action.value === 'assign_student_owner' || action.value === 'assign_student_record_owner')
 const ownerSectionVisible = computed(() => Boolean(
   selectedSegment.value
   && (action.value === 'assign_lead_owner' && subjectType.value === 'lead' && props.canLeadAssign
-    || action.value === 'assign_student_owner' && subjectType.value === 'student' && props.canStudentOwner),
+    || action.value === 'assign_student_owner' && subjectType.value === 'student' && props.canStudentOwner
+    || action.value === 'assign_student_record_owner' && subjectType.value === 'student' && props.canStudentRecordOwner),
 ))
 const canPrepare = computed(() => Boolean(
   props.active
@@ -185,7 +188,7 @@ async function loadMembers() {
 }
 
 function actionPayload(): Record<string, unknown> {
-  if (action.value === 'assign_lead_owner' || action.value === 'assign_student_owner') {
+  if (action.value === 'assign_lead_owner' || action.value === 'assign_student_owner' || action.value === 'assign_student_record_owner') {
     return { assigned_membership_id: ownerMembershipId.value }
   }
   if (action.value === 'create_follow_up_task') {

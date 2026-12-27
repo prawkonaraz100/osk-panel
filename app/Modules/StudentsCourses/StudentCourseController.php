@@ -5,6 +5,7 @@ namespace App\Modules\StudentsCourses;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -177,7 +178,11 @@ final class StudentCourseController
     {
         $sessionId = $this->sessionId($request);
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
-        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
+        try {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $membership['organization_id'], 'courses.edit');
+        } catch (AuthorizationException) {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $membership['organization_id'], 'students.owner.assign');
+        }
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $membership['organization_id'], 'staff.view');
         $members = DB::table('organization_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')

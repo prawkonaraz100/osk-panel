@@ -1383,6 +1383,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :can-student-restore="can('courses.restore') && can('crm_office_segment_actions.execute_students')"
           :can-student-interrupt="can('courses.interrupt') && can('crm_office_segment_actions.execute_students')"
           :can-student-resume="can('courses.resume') && can('crm_office_segment_actions.execute_students')"
+          :can-student-record-owner="can('students.owner.assign') && can('staff.view') && can('crm_office_segment_actions.execute_students')"
         />
       </section>
       <section
