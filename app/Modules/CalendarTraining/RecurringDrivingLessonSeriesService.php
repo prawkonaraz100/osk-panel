@@ -180,7 +180,7 @@ final class RecurringDrivingLessonSeriesService
     }
 
     /** @param list<array<string,mixed>> $updates
-     *  @return array<string,mixed>
+     * @return array<string,mixed>
      */
     public function preview(string $sessionId, string $seriesId, string $operation, array $updates, ?string $reason = null): array
     {
@@ -329,6 +329,7 @@ final class RecurringDrivingLessonSeriesService
         }
         $membership = $this->scopeAuthorizer->membership($sessionId);
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
+
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $reason, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             $series = $this->seriesRow($membership['organization_id'], $seriesId, true);
@@ -409,9 +410,14 @@ final class RecurringDrivingLessonSeriesService
             })
             ->where('o.organization_id', $organizationId)->where('o.series_id', $seriesId)->where('ts.id', $trainingSessionId)
             ->select(['ts.*', 'o.occurrence_date']);
-        if ($lock) $query->lockForUpdate();
+        if ($lock) {
+            $query->lockForUpdate();
+        }
         $row = $query->first();
-        if ($row === null) throw ResourceDomainException::notFound();
+        if ($row === null) {
+            throw ResourceDomainException::notFound();
+        }
+
         return $row;
     }
 
@@ -514,7 +520,6 @@ final class RecurringDrivingLessonSeriesService
             throw new RecurringLessonSeriesConflictException($results, 'At least one selected occurrence is stale, immutable or blocked; no occurrence was changed.');
         }
     }
-
 
     /** @param list<array<string,mixed>> $updates
      * @return list<array<string,mixed>>

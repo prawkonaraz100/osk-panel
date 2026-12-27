@@ -14,7 +14,9 @@ final class RecurringLessonSeriesSchema
     {
         self::assertContext('preflight');
         foreach (['organizations', 'organization_memberships', 'course_enrollments', 'training_sessions', 'training_session_attendance', 'calendar_resource_claims', 'staff_profiles', 'vehicles', 'locations'] as $table) {
-            if (! Schema::hasTable($table)) throw new LogicException("Recurring lesson series prerequisite table {$table} is missing.");
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("Recurring lesson series prerequisite table {$table} is missing.");
+            }
         }
         if (Schema::hasTable('recurring_driving_lesson_series') || Schema::hasTable('recurring_driving_lesson_series_occurrences')
             || Schema::hasTable('recurring_driving_lesson_series_events')) {
@@ -148,8 +150,14 @@ final class RecurringLessonSeriesSchema
             'recurring_driving_lesson_series_occurrences' => ['organization_id', 'series_id', 'course_enrollment_id', 'training_session_id', 'occurrence_date'],
             'recurring_driving_lesson_series_events' => ['id', 'organization_id', 'series_id', 'training_session_id', 'event_type', 'actor_membership_id', 'request_id', 'before_state', 'after_state'],
         ] as $table => $columns) {
-            if (! Schema::hasTable($table)) throw new LogicException("Controlled recurring series migration did not create {$table}.");
-            foreach ($columns as $column) if (! Schema::hasColumn($table, $column)) throw new LogicException("Controlled recurring series schema is missing {$table}.{$column}.");
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("Controlled recurring series migration did not create {$table}.");
+            }
+            foreach ($columns as $column) {
+                if (! Schema::hasColumn($table, $column)) {
+                    throw new LogicException("Controlled recurring series schema is missing {$table}.{$column}.");
+                }
+            }
         }
         $constraints = DB::table('pg_constraint')->whereRaw("conrelid IN ('recurring_driving_lesson_series'::regclass, 'recurring_driving_lesson_series_occurrences'::regclass, 'recurring_driving_lesson_series_events'::regclass)")
             ->pluck('conname')->map(static fn ($name): string => (string) $name)->all();
@@ -161,7 +169,11 @@ final class RecurringLessonSeriesSchema
             'recurring_driving_lesson_series_occurrences_session_unique', 'recurring_driving_lesson_series_occurrences_series_fk',
             'recurring_driving_lesson_series_occurrences_session_fk', 'recurring_driving_lesson_series_events_org_series_fk',
             'recurring_driving_lesson_series_events_org_session_fk', 'recurring_driving_lesson_series_events_org_actor_fk',
-        ] as $constraint) if (! in_array($constraint, $constraints, true)) throw new LogicException("Controlled recurring series schema is missing constraint {$constraint}.");
+        ] as $constraint) {
+            if (! in_array($constraint, $constraints, true)) {
+                throw new LogicException("Controlled recurring series schema is missing constraint {$constraint}.");
+            }
+        }
         if (DB::selectOne("SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'training_sessions' AND indexname = 'training_sessions_org_id_id_course_recurring_series_uidx'") === null) {
             throw new LogicException('Canonical TrainingSession course-scope index is missing.');
         }

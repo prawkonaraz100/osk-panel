@@ -9,16 +9,27 @@ use RecursiveIteratorIterator;
 final class Stage5CalendarRecurringSeriesMigrationPlan
 {
     public const PLAN_IDENTITY = '573d049bb7c92d7b76eb0e32b5eac136601edf9f';
+
     public const EXECUTION_IDENTITY = 'calendar-recurring-series-v1-2026-12-27';
+
     private const PLAN_FILE = 'database/migration-plan/stage5-calendar-recurring-series-plan.json';
+
     private const REGISTRY_FILE = 'database/migration-plan/stage5-calendar-recurring-series-implementations.json';
+
     private const AUTHORITY_FILE = 'specs/database/calendar-recurring-series.yml';
+
     private const ROOT = 'database/migrations/stage5/calendar-recurring-series';
+
     private const NODE = 'S5CAL-RECURRING-SERIES';
+
     private const PHASES = ['preflight', 'expand', 'validate'];
+
     private const PLAN_BLOB = '40497ff31bc8328b5421425e73fbdbbe4d0d7f6a';
+
     private const REGISTRY_BLOB = '4a72e73ee0f87df6d18aabcf79e8852a5d6fac25';
+
     private const AUTHORITY_BLOB = 'a2421835d155e8f172a74051f18e7ba81671cf9f';
+
     private const HELPER_BLOB = '5c31382ab72b6d763ae1af99072ab3d3de02a11c';
     /** @var array<string,mixed> */
     private array $registry;
@@ -52,23 +63,46 @@ final class Stage5CalendarRecurringSeriesMigrationPlan
         $actual = [];
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path(self::ROOT)));
         foreach ($iterator as $item) {
-            if ($item->isFile() && $item->getExtension() === 'php') $actual[] = str_replace('\\\\', '/', substr($item->getPathname(), strlen(base_path()) + 1));
+            if ($item->isFile() && $item->getExtension() === 'php') {
+                $actual[] = str_replace('\\\\', '/', substr($item->getPathname(), strlen(base_path()) + 1));
+            }
         }
-        sort($registered, SORT_STRING); sort($actual, SORT_STRING);
+        sort($registered, SORT_STRING);
+        sort($actual, SORT_STRING);
         $this->assert($actual === $registered, 'Unregistered or missing recurring series migration.');
         $this->assert((glob(base_path('database/migrations/*_*.php')) ?: []) === [], 'Default migrate discovery must remain empty.');
     }
 
-    public function identity(): string { return self::PLAN_IDENTITY; }
-    public function executionIdentity(): string { return self::EXECUTION_IDENTITY; }
-    public function nodeCount(): int { return 1; }
-    public function implementedNodeCount(): int { return count(array_unique(array_column($this->registry['implemented_steps'], 'node_id'))); }
-    public function implementedStepCount(): int { return count($this->registry['implemented_steps']); }
+    public function identity(): string
+    {
+        return self::PLAN_IDENTITY;
+    }
+
+    public function executionIdentity(): string
+    {
+        return self::EXECUTION_IDENTITY;
+    }
+
+    public function nodeCount(): int
+    {
+        return 1;
+    }
+
+    public function implementedNodeCount(): int
+    {
+        return count(array_unique(array_column($this->registry['implemented_steps'], 'node_id')));
+    }
+
+    public function implementedStepCount(): int
+    {
+        return count($this->registry['implemented_steps']);
+    }
 
     /** @return list<array<string,mixed>> */
     public function phaseSteps(string $phase): array
     {
         $this->assert(in_array($phase, self::PHASES, true), 'Unknown recurring series migration phase.');
+
         return array_values(array_filter($this->registry['implemented_steps'], static fn (array $step): bool => $step['phase'] === $phase));
     }
 
@@ -76,9 +110,13 @@ final class Stage5CalendarRecurringSeriesMigrationPlan
     public function assertPhaseEntry(string $phase, array $appliedMigrations): void
     {
         $index = array_search($phase, self::PHASES, true);
-        if ($index === false) throw new LogicException('Unknown recurring series migration phase.');
+        if ($index === false) {
+            throw new LogicException('Unknown recurring series migration phase.');
+        }
         foreach (array_slice(self::PHASES, 0, $index) as $priorPhase) {
-            foreach ($this->phaseSteps($priorPhase) as $step) $this->assert(in_array($step['migration_name'], $appliedMigrations, true), 'Earlier recurring series phase is not fully applied.');
+            foreach ($this->phaseSteps($priorPhase) as $step) {
+                $this->assert(in_array($step['migration_name'], $appliedMigrations, true), 'Earlier recurring series phase is not fully applied.');
+            }
         }
     }
 
@@ -93,11 +131,14 @@ final class Stage5CalendarRecurringSeriesMigrationPlan
     {
         $this->assert(is_file(base_path($path)), 'Missing registered recurring series file: '.$path);
         $bytes = (string) file_get_contents(base_path($path));
+
         return sha1('blob '.strlen($bytes)."\0".$bytes);
     }
 
     private function assert(bool $condition, string $message): void
     {
-        if (! $condition) throw new LogicException($message);
+        if (! $condition) {
+            throw new LogicException($message);
+        }
     }
 }

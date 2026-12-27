@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarDrivingLessonService;
+use App\Modules\CalendarTraining\RecurringDrivingLessonSeriesService;
+use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -600,6 +603,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             ->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
         $response->assertCreated();
+
         return $response->json();
     }
 

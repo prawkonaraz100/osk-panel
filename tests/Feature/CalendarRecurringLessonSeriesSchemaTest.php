@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Support\Migrations\Stage5CalendarRecurringSeriesMigrationPlan;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
