@@ -177,8 +177,11 @@ async function confirmChanges(): Promise<void> {
     resultRows.value = items.map(item => ({ training_session_id: item.id, status: item.status, version: item.version }))
     emit('updated')
   } catch (cause) {
-    error.value = cause instanceof ApiError ? cause.message : 'Operacja nie została wykonana. Odśwież serię i przygotuj nowy podgląd.'
+    const message = cause instanceof ApiError ? cause.message : 'Operacja nie została wykonana. Odśwież serię i przygotuj nowy podgląd.'
+    const seriesId = detail.value?.id
     invalidatePreview()
+    if (seriesId) await loadDetail(seriesId)
+    error.value = message
   } finally {
     saving.value = false
   }
