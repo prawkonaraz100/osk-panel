@@ -834,6 +834,11 @@ paths:
             schema: { type: object, required: [expected_series_version, updates], properties: { expected_series_version: { type: integer }, updates: { type: array, minItems: 1, maxItems: 24, items: { type: object, required: [training_session_id, version, starts_at, ends_at, instructor_id, vehicle_id, location_id], properties: { training_session_id: { type: string, format: uuid }, version: { type: integer }, starts_at: { type: string, format: date-time }, ends_at: { type: string, format: date-time }, instructor_id: { type: string, format: uuid }, vehicle_id: { type: string, format: uuid, nullable: true }, location_id: { type: string, format: uuid, nullable: true } } } } } }
       responses:
         '200': { description: All selected future occurrences updated atomically with per-record audit and replayable idempotency response }
+        '409':
+          description: No occurrence was committed; results contains one stale, blocked or rolled-back outcome for every selected occurrence
+          content:
+            application/json:
+              schema: { type: object, required: [code, message, results], properties: { code: { type: string, const: RECURRING_SERIES_CONFLICT }, message: { type: string }, results: { type: array, items: { type: object, required: [training_session_id, current_version, expected_version, eligible, reason], properties: { training_session_id: { type: string, format: uuid }, current_version: { type: integer }, expected_version: { type: integer }, eligible: { type: boolean }, reason: { type: string }, conflicts: { type: array }, document_checks: { type: object } } } } } }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lesson-series/{seriesId}/cancellations:
     post:
@@ -853,6 +858,11 @@ paths:
             schema: { type: object, required: [expected_series_version, reason, updates], properties: { expected_series_version: { type: integer }, reason: { type: string, minLength: 1, maxLength: 1000 }, updates: { type: array, minItems: 1, maxItems: 24, items: { type: object, required: [training_session_id, version], properties: { training_session_id: { type: string, format: uuid }, version: { type: integer } } } } } }
       responses:
         '200': { description: Selected future occurrences cancelled through the canonical TrainingSession lifecycle and audited per record }
+        '409':
+          description: No occurrence was committed; results contains one stale, blocked or rolled-back outcome for every selected occurrence
+          content:
+            application/json:
+              schema: { type: object, required: [code, message, results], properties: { code: { type: string, const: RECURRING_SERIES_CONFLICT }, message: { type: string }, results: { type: array, items: { type: object, required: [training_session_id, current_version, expected_version, eligible, reason], properties: { training_session_id: { type: string, format: uuid }, current_version: { type: integer }, expected_version: { type: integer }, eligible: { type: boolean }, reason: { type: string }, conflicts: { type: array }, document_checks: { type: object } } } } } }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lessons/{sessionId}:
     get:
