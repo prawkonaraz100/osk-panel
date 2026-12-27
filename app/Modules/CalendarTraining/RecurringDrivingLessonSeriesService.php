@@ -35,7 +35,7 @@ final class RecurringDrivingLessonSeriesService
         $weeks = (int) $input['weeks'];
         $weekdays = array_values(array_unique($input['weekdays'] ?? [$start->isoWeekday()]));
         sort($weekdays);
-        $duration = $start->diffInMinutes($end);
+        $duration = (int) $start->diffInMinutes($end);
         if ($weeks < 2 || $weeks > 12 || $weekdays === []
             || array_filter($weekdays, static fn (int $day): bool => $day < 1 || $day > 7) !== []
             || ! in_array($start->isoWeekday(), $weekdays, true)
@@ -82,7 +82,7 @@ final class RecurringDrivingLessonSeriesService
                     $occurrenceEnd = $date->setTime($end->hour, $end->minute, $end->second);
                     if (! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceStart, $zone)
                         || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceEnd, $zone)
-                        || $occurrenceStart->diffInMinutes($occurrenceEnd) !== $duration) {
+                        || (int) $occurrenceStart->diffInMinutes($occurrenceEnd) !== $duration) {
                         throw ResourceDomainException::rule('A weekly occurrence falls on an invalid local time or daylight-saving boundary; schedule that date separately.');
                     }
 
@@ -423,8 +423,9 @@ final class RecurringDrivingLessonSeriesService
     {
         $student = DB::table('course_enrollments as c')
             ->join('students as s', function ($join): void { $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id'); })
+            ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
             ->where('c.organization_id', $row->organization_id)->where('c.id', $row->course_enrollment_id)
-            ->first(['s.first_name', 's.last_name', 'c.driving_category_code']);
+            ->first(['s.first_name', 's.last_name', 'd.code as driving_category_code']);
         return [
             'id' => (string) $row->id, 'course_enrollment_id' => (string) $row->course_enrollment_id,
             'student_name' => $student === null ? null : trim((string) $student->first_name.' '.(string) $student->last_name),
