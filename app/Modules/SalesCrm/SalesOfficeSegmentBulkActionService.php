@@ -141,7 +141,9 @@ final class SalesOfficeSegmentBulkActionService
                 $members = $page['data'];
                 $selectionMeta = $page['meta'];
             }
-            $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'lead_instructor_id' => $row['lead_instructor_id'], 'owner_membership_id' => $row['owner_membership_id'], 'version' => $row['version']], $members);
+            if ($action !== 'assign_student_record_owner') {
+                $context = array_map(static fn (array $row): array => ['id' => $row['id'], 'course_id' => $row['course_id'], 'label' => $row['label'], 'stage' => $row['stage'], 'lead_instructor_id' => $row['lead_instructor_id'], 'owner_membership_id' => $row['owner_membership_id'], 'version' => $row['version']], $members);
+            }
         }
         /** @var list<array<string, mixed>> $context */
         if (in_array($action, ['transition_course_stage', 'assign_student_owner', 'cancel_course', 'restore_course', 'interrupt_course', 'resume_course'], true) && collect($context)->contains(
@@ -629,6 +631,9 @@ final class SalesOfficeSegmentBulkActionService
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
             } elseif ($preview->action === 'assign_student_owner') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.edit');
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
+            } elseif ($preview->action === 'assign_student_record_owner') {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'students.owner.assign');
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
             } elseif ($preview->action === 'assign_student_record_owner') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'students.owner.assign');
