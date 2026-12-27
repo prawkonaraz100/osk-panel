@@ -18,6 +18,9 @@ changed_scope:
       - app/Modules/StudentsCourses/TeamPrivateViewController.php
       - app/Modules/SalesCrm/SalesOfficeSegmentService.php
       - app/Modules/StudentsCourses/CourseEnrollmentService.php
+      - app/Support/Migrations/TriggerGuards/TrainingTriggerGuards.php
+      - database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000009_extend_course_lifecycle_resume_event_catalog.php
+      - tests/Feature/Stage4TrainingTriggerGuardsTest.php
       - app/Modules/StudentsCourses/StudentService.php
       - app/Modules/AuditNotification/AtomicAuditOutbox.php
       - tests/Feature/AuditOutboxFoundationTest.php
@@ -64,6 +67,7 @@ changed_scope:
       - courses_interrupt_resume_are_registered_with_student_scoped_grants_and_students_owner_assign_uses_organization_only_scope_with_explicit_default_deny
       - sales_crm_bulk_actions_group_is_excluded_from_owner_registration_template_and_is_not_auto_granted_to_any_default_role
       - course_interrupt_and_resume_commands_write_versioned_lifecycle_history_and_per_record_audit_events
+      - course_resume_event_type_is_in_closed_postgresql_catalog_and_reason_is_database_enforced
       - student_record_owner_is_stored_on_students_and_is_independent_of_course_enrollments
       - student_record_owner_bulk_action_uses_students_owner_assign_and_active_same_tenant_membership
       - student_owner_assigned_audit_payload_allowlists_owner_membership_id_as_a_tenant_scoped_reference
@@ -125,6 +129,8 @@ changed_scope:
       - test_student_all_segment_bulk_owner_assignment_recovers_interrupted_running_batch_over_250_courses
       - test_office_student_bulk_course_status_actions_cancel_and_restore_with_mixed_results
       - test_office_student_bulk_interrupt_resume_is_audited_mixed_and_rechecks_grants
+      - tests/Feature/Stage4TrainingTriggerGuardsTest.php
+      - controlled_stage5_course_resume_trigger_catalog_expansion
       - test_office_bulk_student_record_owner_is_independent_of_course_enrollments_and_default_deny
       - course_status_bulk_action_rechecks_courses_cancel_grant_after_preview_before_any_batch_write
       - tests/Browser/specs/sales-crm.spec.js

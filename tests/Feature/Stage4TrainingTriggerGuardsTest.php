@@ -195,6 +195,36 @@ final class Stage4TrainingTriggerGuardsTest extends TestCase
                     'created_at' => now(),
                 ]);
             });
+            $interrupted = app(CourseEnrollmentService::class)->interrupt(
+                $fixture['actor']['session_id'], $fixture['course']['id'],
+                'Trigger guard interruption fixture', (string) Str::uuid7(), '"v1"',
+            );
+            $this->assertSame('interrupted', $interrupted['status']);
+            $resumed = app(CourseEnrollmentService::class)->resume(
+                $fixture['actor']['session_id'], $fixture['course']['id'],
+                'Trigger guard explicit resumption fixture', (string) Str::uuid7(), '"v2"',
+            );
+            $this->assertSame('active', $resumed['status']);
+            $this->assertNull($resumed['interrupted_at']);
+            $resumeEvent = DB::table('course_enrollment_lifecycle_events')
+                ->where('course_enrollment_id', $fixture['course']['id'])->where('event_type', 'resumed')->first();
+            $this->assertNotNull($resumeEvent);
+            $this->assertSame('Trigger guard explicit resumption fixture', $resumeEvent->reason);
+            $this->assertSame(2, (int) $resumeEvent->course_version_before);
+            $this->assertSame(3, (int) $resumeEvent->course_version_after);
+            $this->expectImmediateGuardViolation(function () use ($fixture, $resumed): void {
+                DB::table('course_enrollment_lifecycle_events')->insert([
+                    'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
+                    'course_enrollment_id' => $fixture['course']['id'], 'event_type' => 'resumed',
+                    'from_lifecycle_state' => 'interrupted', 'to_lifecycle_state' => 'active',
+                    'from_training_stage' => $resumed['training_stage'], 'to_training_stage' => $resumed['training_stage'],
+                    'course_version_before' => (int) $resumed['version'], 'course_version_after' => (int) $resumed['version'] + 1,
+                    'reason' => null, 'actor_user_id' => $fixture['actor']['user_id'],
+                    'correction_of_event_id' => null, 'event_payload_redacted' => null, 'occurred_at' => now(),
+                ]);
+            });
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+            DB::statement('SET CONSTRAINTS ALL DEFERRED');
         } finally {
             DB::rollBack();
         }
@@ -220,6 +250,8 @@ final class Stage4TrainingTriggerGuardsTest extends TestCase
             'courses.edit',
             'courses.cancel',
             'courses.restore',
+            'courses.interrupt',
+            'courses.resume',
             'courses.stage.change',
             'training_sessions.view',
             'training_sessions.create',

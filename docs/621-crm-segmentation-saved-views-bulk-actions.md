@@ -78,3 +78,10 @@ Implementation update: lead owner assignment and allowed lead-status transitions
 The office bulk-action contract now exposes course interruption and resumption as separate versioned domain commands. Both require non-empty reasons and distinct organization grants (`courses.interrupt`, `courses.resume`); the commands append lifecycle history and audit events, and bulk execution rechecks the action grant before processing each resumable batch.
 
 Student ownership is persisted on `students.owner_membership_id`, separately from the retained course-enrollment owner field. The Stage-5 migration is registered as `2026_12_27_000008_add_student_owner_membership`. The office bulk action `assign_student_record_owner` targets unique Student IDs, including students with no enrollment and students with multiple enrollments, and requires `students.owner.assign` plus `staff.view`. The unfiltered office student segment projection includes one row per Student and presents the Student-level owner.
+
+
+## Course resume lifecycle trigger correction
+
+The Chromium trace for the mixed student lifecycle flow exposed a database-level catalog mismatch: the versioned `CourseEnrollmentService::resume` command appended the explicit `resumed` event, while the append-only PostgreSQL trigger rejected that event type. The bulk endpoint correctly committed two per-record failures with SQLSTATE 23514; HTTP 200 represented the durable aggregate report, not successful domain mutations.
+
+The lifecycle event catalog now includes `resumed`, and the same database guard requires a non-empty reason for that event. A controlled Stage-5 expansion migration replaces only the reviewed append-only lifecycle-history trigger, preserving its append-only, actor, version-step and reason invariants. Feature coverage proves that the explicit resume command commits its history event and that a direct `resumed` event without a reason is rejected. This is distinct from the cancellation restore command: `restore` still cannot reopen an interrupted course.
