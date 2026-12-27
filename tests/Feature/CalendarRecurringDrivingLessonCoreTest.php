@@ -249,7 +249,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(2, DB::table('recurring_driving_lesson_series_occurrences')->where('series_id', $seriesId)->count());
         $this->assertSame(2, DB::table('recurring_driving_lesson_series_events')->where('series_id', $seriesId)->where('event_type', 'occurrence_created')->count());
         try {
-            DB::table('recurring_driving_lesson_series_events')->where('series_id', $seriesId)->limit(1)->update(['reason' => 'tampering']);
+            DB::table('recurring_driving_lesson_series_events')->where('id', DB::table('recurring_driving_lesson_series_events')->where('series_id', $seriesId)->value('id'))->update(['reason' => 'tampering']);
             $this->fail('Recurring series audit events must be append-only.');
         } catch (QueryException $exception) {
             $this->assertSame('55000', $exception->errorInfo[0] ?? null);
