@@ -454,13 +454,19 @@ async function confirmChanges(): Promise<void> {
             >
               <strong>{{ row.training_session_id.slice(0, 8) }}</strong>
               <span>{{ row.eligible ? 'Gotowe' : (row.reason ?? 'Konflikt') }}</span>
-              <div v-if="preview.operation === 'reschedule' && row.after" class="series-manager-diff">
+              <div
+                v-if="preview.operation === 'reschedule' && row.after"
+                class="series-manager-diff"
+              >
                 <p><strong>Termin:</strong> {{ dateTimeLabel(row.before.starts_at) }}–{{ dateTimeLabel(row.before.ends_at) }} → {{ dateTimeLabel(row.after.starts_at) }}–{{ dateTimeLabel(row.after.ends_at) }}</p>
                 <p><strong>Instruktor:</strong> {{ instructorLabel(row.before.instructor_id) }} → {{ instructorLabel(row.after.instructor_id) }}</p>
                 <p><strong>Pojazd:</strong> {{ vehicleLabel(row.before.vehicle_id) }} → {{ vehicleLabel(row.after.vehicle_id) }}</p>
                 <p><strong>Lokalizacja:</strong> {{ locationLabel(row.before.location_id) }} → {{ locationLabel(row.after.location_id) }}</p>
               </div>
-              <div v-else-if="preview.operation === 'cancel'" class="series-manager-diff">
+              <div
+                v-else-if="preview.operation === 'cancel'"
+                class="series-manager-diff"
+              >
                 <p><strong>Status:</strong> {{ row.before.status }} → cancelled</p>
                 <p><strong>Powód:</strong> {{ reason }}</p>
               </div>
