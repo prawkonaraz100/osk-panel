@@ -108,7 +108,7 @@
       "phase": "expand",
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000010_extend_lifecycle_audit_owner_reference.php",
       "migration_name": "2026_12_27_000010_extend_lifecycle_audit_owner_reference",
-      "file_git_blob": "211402c51785f88f1f0b3534998ce8c994f1ab71",
+      "file_git_blob": "4110193bc017a6540c3f5ba18848a597e9ad0c9c",
       "restart_classification": "manual_review",
       "safe_down": false
     }
