@@ -19,6 +19,8 @@ changed_scope:
       - app/Modules/SalesCrm/SalesOfficeSegmentService.php
       - app/Modules/StudentsCourses/CourseEnrollmentService.php
       - app/Modules/StudentsCourses/StudentService.php
+      - app/Modules/AuditNotification/AtomicAuditOutbox.php
+      - tests/Feature/AuditOutboxFoundationTest.php
       - app/Modules/StudentsCourses/Models/Student.php
       - app/Modules/StudentsCourses/Models/CourseEnrollment.php
       - app/Modules/IdentityTenant/Models/OrganizationMembership.php
@@ -64,6 +66,7 @@ changed_scope:
       - course_interrupt_and_resume_commands_write_versioned_lifecycle_history_and_per_record_audit_events
       - student_record_owner_is_stored_on_students_and_is_independent_of_course_enrollments
       - student_record_owner_bulk_action_uses_students_owner_assign_and_active_same_tenant_membership
+      - student_owner_assigned_audit_payload_allowlists_owner_membership_id_as_a_tenant_scoped_reference
       - student_record_owner_bulk_action_deduplicates_students_with_multiple_courses_and_includes_students_without_courses
       - student_record_owner_bulk_action_rechecks_grant_at_preview_execution_and_resume_and_persists_per_student_audit
       - student_course_status_bulk_actions_persist_per_record_success_conflict_and_audit_without_partial_domain_writes
