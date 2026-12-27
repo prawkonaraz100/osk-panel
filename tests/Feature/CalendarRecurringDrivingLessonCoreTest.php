@@ -489,6 +489,23 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.cancel')->exists());
     }
 
+
+    public function test_foundation_reset_truncates_immutable_series_membership_before_deleting_sessions(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+
+        $this->assertSame(2, DB::table('recurring_driving_lesson_series_occurrences')
+            ->where('organization_id', $fixture['actor']['organization_id'])
+            ->where('series_id', $created['series_id'])->count());
+
+        FoundationSchema::reset();
+
+        $this->assertSame(0, DB::table('recurring_driving_lesson_series_occurrences')->count());
+        $this->assertSame(0, DB::table('recurring_driving_lesson_series')->count());
+        $this->assertSame(0, DB::table('training_sessions')->count());
+    }
+
     public function test_parallel_series_confirmation_with_same_idempotency_key_commits_one_effect(): void
     {
         $fixture = $this->fixture();
@@ -598,7 +615,6 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             ->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
         $response->assertCreated();
-
 
         return $response->json();
     }

@@ -6877,7 +6877,7 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
   test.use({ timezoneId: 'America/Los_Angeles' })
 
   test('the Warsaw recurring-series form keeps 10:00 through the autumn offset change', async ({ page }) => {
-    const fixture = await calendarFixture(page, 'a17-recurring-series-dst')
+    const fixture = await calendarFixture(page, 'a17-recurring-series-dst', false, '2027-10-19T08:00:00+02:00')
     await page.getByTestId('open-recurring-series').click()
     const dialog = page.getByRole('dialog', { name: 'Cykliczne jazdy kursanta' })
     const studentSelect = dialog.getByTestId('recurring-series-student')
@@ -6888,7 +6888,7 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     await expect(courseSelect).toBeEnabled()
     await courseSelect.selectOption(fixture.courseId)
     await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
-    await dialog.getByLabel('Data pierwszej jazdy').fill('2026-10-23')
+    await dialog.getByLabel('Data pierwszej jazdy').fill('2027-10-22')
     await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
     await dialog.getByLabel('Czas trwania (min)').fill('60')
     await dialog.getByLabel('Liczba tygodni').fill('3')
@@ -6910,20 +6910,20 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     await dialog.getByRole('button', { name: 'Sprawdź terminy' }).click()
     const preview = dialog.getByTestId('recurring-series-preview')
     await expect(preview).toContainText('3/3 dostępnych')
-    await expect(preview).toContainText('2026-10-23')
-    await expect(preview).toContainText('2026-10-30')
-    await expect(preview).toContainText('2026-11-06')
+    await expect(preview).toContainText('2027-10-22')
+    await expect(preview).toContainText('2027-10-29')
+    await expect(preview).toContainText('2027-11-05')
     await expect.poll(() => preflightRequests.length).toBe(3)
     await expect.poll(() => preflightResponses.length).toBe(3)
     expect(preflightRequests.map(request => request.starts_at)).toEqual([
-      '2026-10-23T08:00:00.000Z',
-      '2026-10-30T09:00:00.000Z',
-      '2026-11-06T09:00:00.000Z',
+      '2027-10-22T08:00:00.000Z',
+      '2027-10-29T09:00:00.000Z',
+      '2027-11-05T09:00:00.000Z',
     ])
     expect(preflightRequests.map(request => request.ends_at)).toEqual([
-      '2026-10-23T09:00:00.000Z',
-      '2026-10-30T10:00:00.000Z',
-      '2026-11-06T10:00:00.000Z',
+      '2027-10-22T09:00:00.000Z',
+      '2027-10-29T10:00:00.000Z',
+      '2027-11-05T10:00:00.000Z',
     ])
     expect((await Promise.all(preflightResponses.map(response => response.json()))).every(result => result.available)).toBeTruthy()
 
@@ -6934,14 +6934,14 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     const body = await response.json()
     expect(body.weeks).toBe(3)
     expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual([
-      '2026-10-23T08:00:00.000Z',
-      '2026-10-30T09:00:00.000Z',
-      '2026-11-06T09:00:00.000Z',
+      '2027-10-22T08:00:00.000Z',
+      '2027-10-29T09:00:00.000Z',
+      '2027-11-05T09:00:00.000Z',
     ])
     expect(body.created.map(item => new Date(item.ends_at).toISOString())).toEqual([
-      '2026-10-23T09:00:00.000Z',
-      '2026-10-30T10:00:00.000Z',
-      '2026-11-06T10:00:00.000Z',
+      '2027-10-22T09:00:00.000Z',
+      '2027-10-29T10:00:00.000Z',
+      '2027-11-05T10:00:00.000Z',
     ])
     const localStarts = body.created.map(item => new Intl.DateTimeFormat('sv-SE', {
       timeZone: 'Europe/Warsaw',
@@ -6953,9 +6953,9 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
       hourCycle: 'h23',
     }).format(new Date(item.starts_at)).replace(' ', 'T'))
     expect(localStarts).toEqual([
-      '2026-10-23T10:00',
-      '2026-10-30T10:00',
-      '2026-11-06T10:00',
+      '2027-10-22T10:00',
+      '2027-10-29T10:00',
+      '2027-11-05T10:00',
     ])
     expect(body.created.every(item => item.course_enrollment_id === fixture.courseId
       && item.instructor_id === fixture.instructor.id
@@ -7669,23 +7669,23 @@ test.describe('A17 calendar ICS projections use the OSK timezone', () => {
     expect(timezoneUpdate.status()).toBe(200)
     expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
 
-    // 17:00Z is 09:00 on Dec 19 in Los Angeles, but Dec 20 in Auckland.
+    // 17:00Z is 09:00 on Jan 19 in Los Angeles, but Jan 20 in Auckland.
     // The event later that evening is still inside the private feed's live retention window.
-    await page.clock.setFixedTime(new Date('2026-12-19T17:00:00Z'))
-    fixture.day = '2026-12-19'
+    await page.clock.setFixedTime(new Date('2027-01-19T17:00:00Z'))
+    fixture.day = '2027-01-19'
     expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
     const calendarEvents = responseFor(page, '/api/v1/calendar/events')
     await page.goto('/kalendarz')
     expect((await calendarEvents).status()).toBe(200)
 
     const lesson = await createLesson(page, fixture, 'A17 ICS lokalna jazda', '23:00')
-    expect(new Date(lesson.starts_at).toISOString()).toBe('2026-12-20T07:00:00.000Z')
-    expect(new Date(lesson.ends_at).toISOString()).toBe('2026-12-20T08:00:00.000Z')
+    expect(new Date(lesson.starts_at).toISOString()).toBe('2027-01-20T07:00:00.000Z')
+    expect(new Date(lesson.ends_at).toISOString()).toBe('2027-01-20T08:00:00.000Z')
 
     await page.getByRole('button', { name: 'Eksportuj kalendarz (ICS)', exact: true }).click()
     const editor = page.getByTestId('calendar-export')
-    await expect(editor.getByLabel('Eksport od', { exact: true })).toHaveValue('2026-12-01')
-    await expect(editor.getByLabel('Eksport do (włącznie)', { exact: true })).toHaveValue('2026-12-31')
+    await expect(editor.getByLabel('Eksport od', { exact: true })).toHaveValue('2027-01-01')
+    await expect(editor.getByLabel('Eksport do (włącznie)', { exact: true })).toHaveValue('2027-01-31')
     const downloadPending = page.waitForEvent('download')
     const exportResponsePending = responseFor(page, '/api/v1/calendar/export.ics')
     await editor.getByRole('button', { name: 'Pobierz plik ICS' }).click()
@@ -7696,8 +7696,8 @@ test.describe('A17 calendar ICS projections use the OSK timezone', () => {
     expect(exportUrl.searchParams.get('to')).toBe('2026-12-31')
     const download = await downloadPending
     const exportBody = await readFile(await download.path(), 'utf8')
-    expect(exportBody).toContain('DTSTART:20261220T070000Z')
-    expect(exportBody).toContain('DTEND:20261220T080000Z')
+    expect(exportBody).toContain('DTSTART:20270120T070000Z')
+    expect(exportBody).toContain('DTEND:20270120T080000Z')
     expect(exportBody).toContain('SUMMARY:Jazda szkoleniowa')
     expect(exportBody).not.toContain('A17 ICS lokalna jazda')
 
@@ -7710,8 +7710,8 @@ test.describe('A17 calendar ICS projections use the OSK timezone', () => {
     const feed = await page.request.get(feedUrl)
     expect(feed.status()).toBe(200)
     const feedBody = await feed.text()
-    expect(feedBody).toContain('DTSTART:20261220T070000Z')
-    expect(feedBody).toContain('DTEND:20261220T080000Z')
+    expect(feedBody).toContain('DTSTART:20270120T070000Z')
+    expect(feedBody).toContain('DTEND:20270120T080000Z')
     expect(feedBody).toContain('SUMMARY:Jazda szkoleniowa')
     expect(feedBody).not.toContain('A17 ICS lokalna jazda')
     expect(providerCalls).toEqual([])
@@ -9551,7 +9551,7 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
   })
   const timezonePage = await timezoneContext.newPage()
   try {
-    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-instructor-window-drop')
+    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-instructor-window-drop', false, '2027-01-12T08:00:00+01:00')
     const targetInstructor = await createInstructor(timezonePage, fixture.location, 'weekly-dispatch-target-instructor')
 
     // This regression asserts Warsaw wall-clock values. Pin the organization
@@ -9596,8 +9596,8 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
           instructor_id: targetInstructor.id,
           vehicle_id: null,
           location_id: fixture.location.id,
-          starts_at: '2026-09-15T07:00:00Z',
-          ends_at: '2026-09-15T08:30:00Z',
+          starts_at: '2027-01-12T08:00:00Z',
+          ends_at: '2027-01-12T09:30:00Z',
           status: 'available',
         },
         {
@@ -9605,8 +9605,8 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
           instructor_id: targetInstructor.id,
           vehicle_id: null,
           location_id: fixture.location.id,
-          starts_at: '2026-09-15T10:00:00Z',
-          ends_at: '2026-09-15T10:30:00Z',
+          starts_at: '2027-01-12T11:00:00Z',
+          ends_at: '2027-01-12T11:30:00Z',
           status: 'available',
         },
       ]),
@@ -9618,7 +9618,7 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     const board = timezonePage.getByTestId('calendar-weekly-dispatch')
     const instructorGroup = board.locator('#weekly-instructors-group')
     const resource = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + targetInstructor.id + '"]')
-    const tuesday = resource.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const tuesday = resource.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2027-01-12"]')
     const slots = tuesday.getByTestId('weekly-dispatch-instructor-availability')
     await expect(slots).toHaveCount(2)
     await expect(slots.nth(0)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*09:00–10:30/)
@@ -9630,8 +9630,8 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await dragLessonToTarget(firstSource, slots.nth(0))
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
-    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
-    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
+    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2027-01-12T09:00')
+    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2027-01-12T10:00')
     await expect(editor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
     await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
     expect(writesBeforeConfirm).toHaveLength(0)
@@ -9655,7 +9655,7 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     // the second native drag measures the same day column's drop geometry.
     await expect(tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })).toBeVisible()
 
-    const sourceInstructorDay = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const sourceInstructorDay = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2027-01-12"]')
     const secondSource = sourceInstructorDay.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
     await expect(secondSource).not.toHaveAttribute('draggable', 'true')
     await expect(secondSource.locator('button.weekly-dispatch-lesson-open')).toHaveAttribute('draggable', 'true')
@@ -10048,7 +10048,7 @@ test.describe('Recurring lesson series on selected weekdays', () => {
     await expect(courseSelect).toBeEnabled()
     await courseSelect.selectOption(fixture.courseId)
     await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
-    await dialog.getByLabel('Data pierwszej jazdy').fill('2026-09-11')
+    await dialog.getByLabel('Data pierwszej jazdy').fill('2027-01-08')
     await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
     await dialog.getByLabel('Czas trwania (min)').fill('60')
     await dialog.getByLabel('Liczba tygodni').fill('2')
@@ -10064,15 +10064,15 @@ test.describe('Recurring lesson series on selected weekdays', () => {
     await dialog.getByRole('button', { name: 'Sprawdź terminy' }).click()
     const preview = dialog.getByTestId('recurring-series-preview')
     await expect(preview).toContainText('4/4 dostępnych')
-    for (const date of ['2026-09-11', '2026-09-14', '2026-09-16', '2026-09-18']) {
+    for (const date of ['2027-01-08', '2027-01-11', '2027-01-13', '2027-01-15']) {
       await expect(preview).toContainText(date)
     }
     await expect.poll(() => requests.length).toBe(4)
     expect(requests.map(request => request.starts_at)).toEqual([
-      '2026-09-11T08:00:00.000Z',
-      '2026-09-14T08:00:00.000Z',
-      '2026-09-16T08:00:00.000Z',
-      '2026-09-18T08:00:00.000Z',
+      '2027-01-08T08:00:00.000Z',
+      '2027-01-11T08:00:00.000Z',
+      '2027-01-13T08:00:00.000Z',
+      '2027-01-15T08:00:00.000Z',
     ])
 
     await dialog.getByRole('checkbox', { name: 'Śr' }).uncheck()
@@ -10091,10 +10091,10 @@ test.describe('Recurring lesson series on selected weekdays', () => {
     expect(body.weeks).toBe(2)
     expect(body.created).toHaveLength(4)
     expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual([
-      '2026-09-11T08:00:00.000Z',
-      '2026-09-14T08:00:00.000Z',
-      '2026-09-16T08:00:00.000Z',
-      '2026-09-18T08:00:00.000Z',
+      '2027-01-08T08:00:00.000Z',
+      '2027-01-11T08:00:00.000Z',
+      '2027-01-13T08:00:00.000Z',
+      '2027-01-15T08:00:00.000Z',
     ])
     await expect(dialog).toHaveCount(0)
   })

@@ -277,7 +277,6 @@ final class RecurringDrivingLessonSeriesService
         $membership = $this->scopeAuthorizer->membership($sessionId);
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
 
-
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             $series = $this->seriesRow($membership['organization_id'], $seriesId, true);
@@ -334,7 +333,6 @@ final class RecurringDrivingLessonSeriesService
         }
         $membership = $this->scopeAuthorizer->membership($sessionId);
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
-
 
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $reason, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
