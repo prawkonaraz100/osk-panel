@@ -21,11 +21,13 @@ final class Student extends Model
 
     protected $guarded = [];
 
+    /** @return BelongsTo<OrganizationMembership, $this> */
     public function ownerMembership(): BelongsTo
     {
         return $this->belongsTo(OrganizationMembership::class, 'owner_membership_id', 'id');
     }
 
+    /** @return HasMany<CourseEnrollment, $this> */
     public function courseEnrollments(): HasMany
     {
         return $this->hasMany(CourseEnrollment::class, 'student_id', 'id');

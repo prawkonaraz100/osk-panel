@@ -20,6 +20,7 @@ final class OrganizationMembership extends Model
 
     protected $guarded = [];
 
+    /** @return HasMany<Student, $this> */
     public function ownedStudents(): HasMany
     {
         return $this->hasMany(Student::class, 'owner_membership_id', 'id');
