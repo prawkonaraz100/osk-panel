@@ -33,6 +33,7 @@ final class RecurringDrivingLessonSeriesController
         $result = $this->idempotency->execute($organizationId, 'calendar.driving_lessons.create_series', $this->idempotencyKey($request), $input,
             function () use ($sessionId, $input, $request): array {
                 $body = $this->series->create($sessionId, $input, $this->requestId($request));
+
                 return ['status' => 201, 'resource_type' => 'training_session_series', 'resource_id' => $body['series_id'], 'body' => $body];
             });
 
@@ -124,6 +125,7 @@ final class RecurringDrivingLessonSeriesController
 
                 return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $seriesId, 'body' => $body];
             });
+
         return response()->json($result['body'], $result['status']);
     }
 
