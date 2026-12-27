@@ -335,6 +335,54 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(0, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_rescheduled')->count());
     }
 
+
+    public function test_completed_series_occurrence_is_immutable_and_rolls_back_other_selected_updates(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        $completed = $created['created'][0];
+        $sessionId = $fixture['actor']['session_id'];
+        \Carbon\Carbon::setTestNow('2027-01-10T12:00:00+01:00');
+        try {
+            $attendance = app(\App\Modules\CalendarTraining\TrainingSessionService::class)->recordAttendance(
+                $sessionId, $completed['id'], 'present', (string) Str::uuid7(), '"v1"',
+            );
+            app(\App\Modules\CalendarTraining\TrainingSessionService::class)->complete(
+                $sessionId, $completed['id'], (string) Str::uuid7(), '"v'.(int) $attendance['session_version'].'"',
+            );
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+
+        $planned = $created['created'][1];
+        $updates = [
+            [
+                'training_session_id' => $completed['id'], 'version' => 3,
+                'starts_at' => '2027-01-08T11:00:00+01:00', 'ends_at' => '2027-01-08T12:00:00+01:00',
+                'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+            ],
+            [
+                'training_session_id' => $planned['id'], 'version' => 1,
+                'starts_at' => '2027-01-15T11:00:00+01:00', 'ends_at' => '2027-01-15T12:00:00+01:00',
+                'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+            ],
+        ];
+        $preview = $this->withSession(['auth_session_id' => $sessionId])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', ['operation' => 'reschedule', 'updates' => $updates]);
+        $preview->assertOk()->assertJsonPath('can_confirm', false);
+        $previewRows = $preview->json('results');
+        $this->assertCount(1, array_filter($previewRows, static fn (array $row): bool => $row['reason'] === 'Only future planned occurrences without attendance or terminal lifecycle may be changed.'));
+        $beforePlanned = DB::table('training_sessions')->where('id', $planned['id'])->value('starts_at');
+        $response = $this->withSession(['auth_session_id' => $sessionId])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', ['expected_series_version' => 1, 'updates' => $updates]);
+        $response->assertStatus(409);
+        $this->assertSame('completed', DB::table('training_sessions')->where('id', $completed['id'])->value('status'));
+        $this->assertSame(3, (int) DB::table('training_sessions')->where('id', $completed['id'])->value('version'));
+        $this->assertSame($beforePlanned, DB::table('training_sessions')->where('id', $planned['id'])->value('starts_at'));
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $planned['id'])->value('version'));
+        $this->assertSame(1, DB::table('training_hour_ledger_entries')->where('training_session_id', $completed['id'])->where('entry_type', 'credit')->count());
+    }
+
     public function test_series_cancellation_requires_reason_and_never_changes_terminal_occurrence_history(): void
     {
         $fixture = $this->fixture();
