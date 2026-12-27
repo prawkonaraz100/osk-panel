@@ -1445,4 +1445,83 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(2, $interruptedAuditCount, 'One audit event is created by the pre-interrupted fixture and one by the successful bulk interruption.');
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.resumed')->count());
     }
+
+    public function test_office_bulk_failed_student_owner_command_rolls_back_domain_write_and_persists_failure_audit(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $targetOwnerMembershipId = FoundationSchema::member($actor['organization_id']);
+        foreach (['students.view', 'students.create', 'students.archive', 'staff.view',
+            'crm_office_segments.view_students', 'crm_office_segments.manage_students',
+            'crm_office_segment_actions.execute_students', 'students.owner.assign'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = ['auth_session_id' => $actor['session_id']];
+        $students = app(StudentService::class);
+        $failedStudent = $students->create($actor['session_id'], [
+            'first_name' => 'Kursant', 'last_name' => 'Rollback audytu',
+            'birth_date' => '1990-01-01', 'no_pesel' => true,
+        ], (string) Str::uuid7());
+        $successfulStudent = $students->create($actor['session_id'], [
+            'first_name' => 'Kursant', 'last_name' => 'Sukces audytu',
+            'birth_date' => '1991-01-01', 'no_pesel' => true,
+        ], (string) Str::uuid7());
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Rollback audytu per rekord', 'filters' => [],
+        ])->assertCreated()->json();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_record_owner',
+            'subject_type' => 'student',
+            'selection_mode' => 'all_segment',
+            'assigned_membership_id' => $targetOwnerMembershipId,
+        ])->assertOk()->assertJsonPath('count', 2)->json();
+
+        // Fail only the domain audit insert for one student. StudentService has
+        // already issued its owner UPDATE when AtomicAuditOutbox reaches this
+        // trigger, so the nested transaction must roll that UPDATE back to its
+        // savepoint. The outer per-record transaction must still persist its
+        // failed outcome and the bulk failure audit event.
+        $functionName = 'fail_one_student_owner_audit_for_bulk_test';
+        $triggerName = 'fail_one_student_owner_audit_for_bulk_test_trigger';
+        DB::unprepared("CREATE FUNCTION {$functionName}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+            IF NEW.action = 'student.owner_assigned' AND NEW.entity_id = '{$failedStudent['id']}'::uuid THEN
+                RAISE EXCEPTION 'injected student owner audit failure' USING ERRCODE = '23514';
+            END IF;
+            RETURN NEW;
+        END; $$");
+        DB::unprepared("CREATE TRIGGER {$triggerName} BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION {$functionName}()");
+
+        try {
+            $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+                'preview_token' => $preview['preview_token'],
+                'confirm_count' => 2,
+                'assigned_membership_id' => $targetOwnerMembershipId,
+            ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+                ->assertJsonPath('total_count', 2)
+                ->assertJsonPath('success_count', 1)
+                ->assertJsonPath('failure_count', 1)
+                ->assertJsonPath('conflict_count', 0)
+                ->assertJsonPath('status', 'completed')
+                ->json();
+
+            $this->assertEqualsCanonicalizing(['failed', 'success'], array_column($report['results'], 'status'));
+            $this->assertSame(1, DB::table('students')->where('id', $failedStudent['id'])->whereNull('owner_membership_id')->count(),
+                'The failed domain command must not leave its owner UPDATE committed.');
+            $this->assertSame($targetOwnerMembershipId, DB::table('students')->where('id', $successfulStudent['id'])->value('owner_membership_id'));
+            $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->where('record_id', $failedStudent['id'])->where('status', 'failed')->count());
+            $this->assertSame(1, DB::table('sales_office_bulk_action_results')->where('batch_id', $report['batch_id'])->where('record_id', $successfulStudent['id'])->where('status', 'success')->count());
+            $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+                ->where('action', 'sales_office_segment.bulk_action.record_failed')->where('entity_id', $failedStudent['id'])->count());
+            $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+                ->where('action', 'student.owner_assigned')->where('entity_id', $successfulStudent['id'])->count());
+
+            $replayedReport = $this->withSession($session)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'])
+                ->assertOk()->json();
+            $this->assertSame($report, $replayedReport);
+        } finally {
+            DB::unprepared("DROP TRIGGER IF EXISTS {$triggerName} ON audit_logs");
+            DB::unprepared("DROP FUNCTION IF EXISTS {$functionName}()");
+        }
+    }
+
+
 }
