@@ -22,7 +22,6 @@ final class OrganizationMembership extends Model
 
     public function ownedStudents(): HasMany
     {
-        return $this->hasMany(Student::class, 'owner_membership_id', 'id')
-            ->where('students.organization_id', $this->organization_id);
+        return $this->hasMany(Student::class, 'owner_membership_id', 'id');
     }
 }

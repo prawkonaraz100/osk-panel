@@ -22,13 +22,11 @@ final class CourseEnrollment extends Model
 
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class, 'student_id', 'id')
-            ->where('students.organization_id', $this->organization_id);
+        return $this->belongsTo(Student::class, 'student_id', 'id');
     }
 
     public function ownerMembership(): BelongsTo
     {
-        return $this->belongsTo(OrganizationMembership::class, 'owner_membership_id', 'id')
-            ->where('organization_memberships.organization_id', $this->organization_id);
+        return $this->belongsTo(OrganizationMembership::class, 'owner_membership_id', 'id');
     }
 }
