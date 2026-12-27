@@ -14,7 +14,7 @@ final class SalesOfficeSegmentBulkActionController
     public function preview(Request $request, string $segmentId): JsonResponse
     {
         $input = Validator::make($request->all(), [
-            'action' => ['required', 'in:create_follow_up_task,assign_lead_owner,assign_student_owner,transition_lead_status,transition_course_stage'],
+            'action' => ['required', 'in:create_follow_up_task,assign_lead_owner,assign_student_owner,transition_lead_status,transition_course_stage,cancel_course,restore_course'],
             'subject_type' => ['required', 'in:lead,student'],
             'title' => ['required_if:action,create_follow_up_task', 'string', 'min:1', 'max:160'],
             'due_at' => ['required_if:action,create_follow_up_task', 'date'],
@@ -23,7 +23,7 @@ final class SalesOfficeSegmentBulkActionController
             'target_status' => ['required_if:action,transition_lead_status', 'in:contacted,qualified,offer_sent,lost,withdrawn,new'],
             'reason_code' => ['sometimes', 'nullable', 'string', 'max:64'],
             'target_stage' => ['required_if:action,transition_course_stage', 'in:unassigned,theory,practice,documentation,word_exam,supplementary_training,training_completed'],
-            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'reason' => ['required_if:action,cancel_course', 'sometimes', 'nullable', 'string', 'max:500'],
             'selection_page' => ['sometimes', 'integer', 'min:1'],
             'selection_mode' => ['sometimes', 'string', 'in:current_page,selected,all_segment'],
             'selection_per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
