@@ -18,6 +18,12 @@ changed_scope:
       - app/Modules/StudentsCourses/TeamPrivateViewController.php
       - app/Modules/SalesCrm/SalesOfficeSegmentService.php
       - app/Modules/StudentsCourses/CourseEnrollmentService.php
+      - app/Modules/StudentsCourses/StudentService.php
+      - app/Modules/StudentsCourses/Models/Student.php
+      - app/Modules/StudentsCourses/Models/CourseEnrollment.php
+      - app/Modules/IdentityTenant/Models/OrganizationMembership.php
+      - app/Modules/SalesCrm/SalesOfficeSegmentBulkActionService.php
+      - database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000008_add_student_owner_membership.php
       - app/Modules/StudentsCourses/StudentCourseController.php
       - app/Modules/SalesCrm/SalesOfficeSegmentController.php
       - routes/web.php
@@ -57,7 +63,10 @@ changed_scope:
       - course_owner_members_picker_requires_courses_edit_and_staff_view_and_returns_active_memberships_only
       - staff_view_is_default_deny_for_student_owner_preview_execution_and_resume
       - chromium_student_owner_assignment_controls_are_absent_after_segment_selection_when_any_required_grant_is_missing
-      - student_owner_assignment_uses_independent_course_enrollment_owner_membership_with_tenant_fk_active_membership_validation_and_version_precondition
+      - course_enrollment_owner_assignment_remains_separate_from_independent_student_record_owner_assignment
+      - student_record_owner_uses_students_owner_membership_with_tenant_fk_active_membership_validation_and_student_version_precondition
+      - student_record_owner_model_relations_cover_owner_membership_and_zero_or_multiple_course_enrollments
+      - unfiltered_student_segment_returns_each_student_once_including_students_without_course_enrollments_and_reads_student_level_owner
       - office_bulk_action_replay_returns_the_existing_durable_batch_report_for_a_consumed_preview
       - office_bulk_action_all_segment_mode_enumerates_all_server_pages_of_50_and_returns_one_aggregate_report
       - student_all_segment_owner_assignment_processes_251_courses_in_server_chunks_with_one_resumable_report_and_preserves_instructors
