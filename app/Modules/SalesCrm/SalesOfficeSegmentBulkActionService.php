@@ -132,7 +132,7 @@ final class SalesOfficeSegmentBulkActionService
                 || $record['course_id'] === ''
                 || (int) ($record['version'] ?? 0) < 1,
         )) {
-            throw ValidationException::withMessages(['segment' => ['Zmiana etapu lub opiekuna wymaga aktualnego, dostępnego CourseEnrollment dla każdego rekordu partii.']]);
+            throw ValidationException::withMessages(['segment' => ['Masowa akcja kursu wymaga aktualnego, dostępnego CourseEnrollment dla każdego rekordu partii.']]);
         }
         if ($selectionPage < 1 || $selectionPerPage < 1 || $selectionPerPage > 50) {
             throw ValidationException::withMessages(['selection_page' => ['Wybierz prawidłową, jawną partię segmentu (1–50 rekordów).']]);
