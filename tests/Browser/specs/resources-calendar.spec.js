@@ -544,7 +544,8 @@ test('calendar creates a complete weekly series of practical driving lessons fro
     && item.vehicle_id === fixture.vehicle.id
     && item.location_id === fixture.location.id)).toBeTruthy()
   await expect(dialog).toHaveCount(0)
-  const calendar = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  const calendarRange = new URLSearchParams({ from: '2027-01-01T00:00:00+01:00', to: '2027-02-01T00:00:00+01:00', 'event_type[]': 'driving_lesson' })
+  const calendar = await getJson(page, '/api/v1/calendar/events?' + calendarRange.toString())
   const projectedSeries = calendar.filter(item => body.created.some(created => created.id === item.source_id))
   expect(projectedSeries).toHaveLength(3)
   expect(new Set(projectedSeries.map(item => item.source_id)).size).toBe(3)
