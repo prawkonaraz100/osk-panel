@@ -4,7 +4,7 @@ import { ApiError, api } from '../ResourcesCore/api'
 import { zonedInstant } from './warsawTime'
 
 type Resource = { id: string; first_name?: string; last_name?: string; make?: string; model?: string; registration_number?: string; name?: string; archived_at: string | null }
-type Series = { id: string; course_enrollment_id: string; weeks: number; timezone: string; local_start_time: string; duration_minutes: number; status: string; version: number; occurrence_count: number; planned_future_count: number }
+type Series = { id: string; student_name: string | null; driving_category_code: string | null; course_enrollment_id: string; weeks: number; timezone: string; local_start_time: string; duration_minutes: number; status: string; version: number; occurrence_count: number; planned_future_count: number }
 type Occurrence = { training_session_id: string; occurrence_date: string; starts_at: string; ends_at: string; instructor_id: string; vehicle_id: string | null; location_id: string | null; status: string; version: number; editable: boolean; immutable_reason: string | null }
 type Detail = Series & { occurrences: Occurrence[] }
 type Draft = { starts_at: string; ends_at: string; instructor_id: string; vehicle_id: string; location_id: string }
@@ -169,10 +169,12 @@ async function confirmChanges(): Promise<void> {
     notice.value = operation.value === 'reschedule'
       ? 'Zmieniono ' + items.length + ' wystąpień serii.'
       : 'Anulowano ' + items.length + ' wystąpień serii.'
-    invalidatePreview()
+    preview.value = null
+    previewSignature.value = ''
     selectedIds.value = []
     await loadDetail(seriesId)
     await loadSeries()
+    resultRows.value = items.map(item => ({ training_session_id: item.id, status: item.status, version: item.version }))
     emit('updated')
   } catch (cause) {
     error.value = cause instanceof ApiError ? cause.message : 'Operacja nie została wykonana. Odśwież serię i przygotuj nowy podgląd.'
@@ -205,7 +207,7 @@ async function confirmChanges(): Promise<void> {
           <select :value="selectedSeriesId" @change="loadDetail(($event.target as HTMLSelectElement).value)">
             <option value="">Wybierz serię</option>
             <option v-for="item in series" :key="item.id" :value="item.id">
-              {{ item.id.slice(0, 8) }} · {{ item.occurrence_count }} terminów · {{ item.planned_future_count }} przyszłych do zmiany
+              {{ item.student_name ?? item.id.slice(0, 8) }} · kat. {{ item.driving_category_code ?? '—' }} · {{ item.occurrence_count }} terminów · {{ item.planned_future_count }} przyszłych do zmiany
             </option>
           </select>
         </label>
@@ -229,9 +231,9 @@ async function confirmChanges(): Promise<void> {
             </label>
           </div>
           <div class="series-manager-occurrences">
-            <article v-for="item in detail.occurrences" :key="item.training_session_id" class="series-manager-occurrence">
+            <article v-for="item in detail.occurrences" :key="item.training_session_id" class="series-manager-occurrence" :data-testid="'series-manager-occurrence-' + item.training_session_id">
               <label class="series-manager-select">
-                <input v-model="selectedIds" type="checkbox" :value="item.training_session_id" :disabled="!item.editable || saving || previewBusy" @change="invalidatePreview">
+                <input v-model="selectedIds" type="checkbox" :data-testid="'series-manager-select-' + item.training_session_id" :value="item.training_session_id" :disabled="!item.editable || saving || previewBusy" @change="invalidatePreview">
                 <span><strong>{{ item.occurrence_date }}</strong> · {{ item.status }} · v{{ item.version }}</span>
               </label>
               <p v-if="!item.editable" class="series-manager-immutable">Historia bez zmian: {{ item.immutable_reason }}</p>
