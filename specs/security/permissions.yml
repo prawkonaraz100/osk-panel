@@ -4,7 +4,7 @@ meta:
   status: ACTIVE
   decided_at: 2026-09-05
   doc: docs/04-roles-permissions.md
-  role_template_catalog_version: core-v1-2026-09-05
+  role_template_catalog_version: core-v1-2026-12-27
 
 principles:
   permission_based_rbac: true
@@ -26,7 +26,7 @@ principles:
 
 permission_materialization:
   source_catalog: this_file
-  catalog_version: core-v1-2026-09-05
+  catalog_version: core-v1-2026-12-27
   on_initial_template_assignment:
     - resolve_template_against_current_permission_catalog
     - materialize_one_membership_permission_decision_for_every_known_core_permission
@@ -83,6 +83,7 @@ permission_groups:
     - students.archive
     - students.restore
     - students.progress.view
+    - students.owner.assign
 
   student_access:
     - student_access.view
@@ -97,6 +98,8 @@ permission_groups:
     - courses.edit
     - courses.cancel
     - courses.restore
+    - courses.interrupt
+    - courses.resume
     - courses.stage.change
     - training_sessions.view
     - training_sessions.create
@@ -296,6 +299,7 @@ permission_scope_profile_by_code:
   students.archive: student_scoped
   students.restore: student_scoped
   students.progress.view: student_scoped
+  students.owner.assign: student_scoped
 
   student_access.view: student_scoped
   student_access.create: student_scoped
@@ -308,6 +312,8 @@ permission_scope_profile_by_code:
   courses.edit: student_scoped
   courses.cancel: student_scoped
   courses.restore: student_scoped
+  courses.interrupt: student_scoped
+  courses.resume: student_scoped
   courses.stage.change: student_scoped
   training_sessions.view: student_or_own_scoped
   training_sessions.create: student_or_own_scoped

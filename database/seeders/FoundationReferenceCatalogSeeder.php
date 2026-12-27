@@ -67,6 +67,9 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'sales_segment.bulk_action.executed' => 'resources.lifecycle.v1',
         'sales_lead.tag_assigned' => 'resources.lifecycle.v1',
         'sales_lead.tag_removed' => 'resources.lifecycle.v1',
+        'course.interrupted' => 'resources.lifecycle.v1',
+        'course.resumed' => 'resources.lifecycle.v1',
+        'student.owner_assigned' => 'resources.lifecycle.v1',
     ];
 
     public function run(): void
