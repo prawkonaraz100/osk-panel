@@ -534,6 +534,38 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         )->utc()->toIso8601String());
     }
 
+    public function test_foreign_tenant_cannot_preview_or_confirm_a_series_mutation_even_with_training_session_grants(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        $foreign = FoundationSchema::actor();
+        foreach (['training_sessions.view', 'training_sessions.edit', 'training_sessions.cancel'] as $permission) {
+            FoundationSchema::grant($foreign['membership_id'], $permission, ['organization']);
+        }
+        $lesson = $created['created'][0];
+        $updates = [[
+            'training_session_id' => $lesson['id'], 'version' => 1,
+            'starts_at' => '2027-01-08T11:00:00+01:00', 'ends_at' => '2027-01-08T12:00:00+01:00',
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+        ]];
+
+        $preview = $this->withSession(['auth_session_id' => $foreign['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
+                'operation' => 'reschedule', 'updates' => $updates,
+            ]);
+        $preview->assertNotFound();
+
+        $confirmation = $this->withSession(['auth_session_id' => $foreign['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', [
+                'expected_series_version' => 1, 'updates' => $updates,
+            ]);
+        $confirmation->assertNotFound();
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $lesson['id'])->value('version'));
+        $this->assertSame(1, (int) DB::table('recurring_driving_lesson_series')->where('id', $created['series_id'])->value('version'));
+        $this->assertSame(0, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_rescheduled')->count());
+    }
+
     public function test_series_view_and_mutation_remain_default_deny_without_automatic_grants(): void
     {
         $fixture = $this->fixture();
