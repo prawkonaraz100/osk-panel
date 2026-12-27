@@ -77,6 +77,8 @@ final class SalesOfficeSegmentBulkActionService
             || ($subjectType === 'lead' && ! in_array($action, ['create_follow_up_task', 'assign_lead_owner', 'transition_lead_status'], true))) {
             throw ValidationException::withMessages(['subject_type' => ['Ta akcja wymaga obsługiwanego typu segmentu.']]);
         }
+        /** @var list<array<string,mixed>> $context */
+        $context = [];
         if ($subjectType === 'lead') {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segments.view');
