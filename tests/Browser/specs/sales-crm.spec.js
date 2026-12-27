@@ -3920,10 +3920,10 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   if (await studentSubjectPicker.count()) await studentSubjectPicker.selectOption('student')
   await sharedActions.getByLabel('Segment', { exact: true }).selectOption({ label: 'Chromium — mieszane wyniki kursantów' })
   await sharedActions.getByLabel('Operacja').selectOption('assign_student_owner')
-  await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
-  const ownerPicker = sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')
-  await expect(ownerPicker.locator('option').nth(1)).toBeAttached()
-  await ownerPicker.selectOption({ index: 1 })
+  await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela zapisu' })).toBeVisible()
+  const courseOwnerPicker = sharedActions.getByLabel('Właściciel zapisu (aktywny członek OSK)')
+  await expect(courseOwnerPicker.locator('option').nth(1)).toBeAttached()
+  await courseOwnerPicker.selectOption({ index: 1 })
 
   const preview = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions/preview', 'POST')
   await sharedActions.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
@@ -3957,13 +3957,13 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect((await firstCourse.json()).lead_instructor_id).toBe(instructor.id)
   expect((await secondCourse.json()).lead_instructor_id).toBe(instructor.id)
 
-  // The no-enrollment student is intentionally added after the course-owner action:
-  // course ownership must operate only on students with enrollments, while student-record
-  // ownership below must include this student as well.
-  // Student owner is stored on the Student record, not on any individual course enrollment.
+  // Course-level ownership above excluded the student without an enrollment.
+  // Record-level ownership is stored on Student and includes all three students.
   await sharedActions.getByLabel('Operacja').selectOption('assign_student_record_owner')
   await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
-  await ownerPicker.selectOption({ index: 1 })
+  const studentOwnerPicker = sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')
+  await expect(studentOwnerPicker.locator('option').nth(1)).toBeAttached()
+  await studentOwnerPicker.selectOption({ index: 1 })
   const studentOwnerPreview = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions/preview', 'POST')
   await sharedActions.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
   expect((await studentOwnerPreview).status()).toBe(200)
