@@ -433,8 +433,12 @@ final class RecurringDrivingLessonSeriesService
             return false;
         }
 
-        return ! DB::table('training_session_attendance')->where('organization_id', $row->organization_id)
-            ->where('training_session_id', $row->id)->exists();
+        if (DB::table('training_session_attendance')->where('organization_id', $row->organization_id)
+            ->where('training_session_id', $row->id)->exists()) {
+            return false;
+        }
+
+        return ! $this->hasCredit($row);
     }
 
     private function hasCredit(\stdClass $row): bool
@@ -619,8 +623,7 @@ final class RecurringDrivingLessonSeriesService
     private function presentOccurrence(\stdClass $row): array
     {
         $editable = $this->editable($row);
-        $reason = $editable ? null : ((string) $row->status !== 'planned' ? 'terminal_or_completed' :
-            (CarbonImmutable::parse((string) $row->starts_at)->lessThanOrEqualTo(now()) ? 'past_occurrence' : 'attendance_already_recorded'));
+        $reason = $editable ? null : $this->immutableReason($row);
 
         return [
             'training_session_id' => (string) $row->id, 'occurrence_date' => (string) $row->occurrence_date,
