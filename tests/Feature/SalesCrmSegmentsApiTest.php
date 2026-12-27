@@ -1379,6 +1379,11 @@ final class SalesCrmSegmentsApiTest extends TestCase
         ])->assertCreated()->json();
 
         $interruptPayload = ['action' => 'interrupt_course', 'subject_type' => 'student', 'selection_mode' => 'all_segment', 'reason' => 'Powód przerwania wymagany'];
+        DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'courses.interrupt')->update(['granted' => false]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $interruptPayload)
+            ->assertForbidden();
+        FoundationSchema::grant($actor['membership_id'], 'courses.interrupt', ['organization']);
         $interruptPreview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $interruptPayload)
             ->assertOk()->assertJsonPath('count', 2)->json();
         $interruptReport = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
