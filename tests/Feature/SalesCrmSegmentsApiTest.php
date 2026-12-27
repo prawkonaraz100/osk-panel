@@ -1314,25 +1314,25 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'subject_type' => 'student', 'name' => 'Właściciel rekordu kursanta', 'filters' => [],
         ])->assertCreated()->json();
 
-        $payload = ['action' => 'assign_student_record_owner', 'subject_type' => 'student', 'selection_mode' => 'all_segment', 'assigned_membership_id' => $assignee['membership_id']];
+        $payload = ['action' => 'assign_student_record_owner', 'subject_type' => 'student', 'selection_mode' => 'all_segment', 'assigned_membership_id' => $assignee];
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $payload)
             ->assertForbidden();
         FoundationSchema::grant($actor['membership_id'], 'students.owner.assign', ['organization']);
         $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', $payload)
             ->assertOk()->assertJsonPath('count', 2)->json();
         $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
-            'preview_token' => $preview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $assignee['membership_id'],
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $assignee,
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
             ->assertJsonPath('total_count', 2)->assertJsonPath('success_count', 2)->assertJsonPath('status', 'completed')->json();
 
-        $this->assertSame($assignee['membership_id'], DB::table('students')->where('id', $withoutCourse['id'])->value('owner_membership_id'));
-        $this->assertSame($assignee['membership_id'], DB::table('students')->where('id', $withCourses['id'])->value('owner_membership_id'));
+        $this->assertSame($assignee, DB::table('students')->where('id', $withoutCourse['id'])->value('owner_membership_id'));
+        $this->assertSame($assignee, DB::table('students')->where('id', $withCourses['id'])->value('owner_membership_id'));
         $segmentProjection = $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student&saved_segment_id='.$segment['id'])
             ->assertOk()->json();
         $this->assertCount(2, $segmentProjection['data']);
         $this->assertEqualsCanonicalizing([$withoutCourse['id'], $withCourses['id']], array_column($segmentProjection['data'], 'id'));
         foreach ($segmentProjection['data'] as $studentRow) {
-            $this->assertSame($assignee['membership_id'], $studentRow['owner_membership_id']);
+            $this->assertSame($assignee, $studentRow['owner_membership_id']);
         }
         $this->assertSame(2, DB::table('course_enrollments')->where('student_id', $withCourses['id'])->whereNull('owner_membership_id')->count());
         $this->assertCount(2, $report['results']);
@@ -1342,7 +1342,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
             ->where('permission_code', 'students.owner.assign')->update(['granted' => false]);
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
-            'preview_token' => $secondPreview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $assignee['membership_id'],
+            'preview_token' => $secondPreview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $assignee,
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
     }
