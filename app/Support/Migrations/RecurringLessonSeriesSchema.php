@@ -13,7 +13,7 @@ final class RecurringLessonSeriesSchema
     public static function preflight(): void
     {
         self::assertContext('preflight');
-        foreach (['organizations', 'organization_memberships', 'course_enrollments', 'training_sessions', 'training_session_attendance', 'calendar_resource_claims'] as $table) {
+        foreach (['organizations', 'organization_memberships', 'course_enrollments', 'training_sessions', 'training_session_attendance', 'calendar_resource_claims', 'staff_profiles', 'vehicles', 'locations'] as $table) {
             if (! Schema::hasTable($table)) throw new LogicException("Recurring lesson series prerequisite table {$table} is missing.");
         }
         if (Schema::hasTable('recurring_driving_lesson_series') || Schema::hasTable('recurring_driving_lesson_series_occurrences')

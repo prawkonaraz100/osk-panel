@@ -52,7 +52,7 @@ final class RecurringDrivingLessonSeriesController
     {
         $input = $this->validated($request, [
             'operation' => ['required', 'string', 'in:reschedule,cancel'],
-            'reason' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'reason' => ['required_if:operation,cancel', 'nullable', 'string', 'max:1000'],
             'updates' => ['required', 'array', 'min:1', 'max:24'],
             'updates.*' => ['required', 'array'],
             'updates.*.training_session_id' => ['required', 'uuid', 'distinct'],
