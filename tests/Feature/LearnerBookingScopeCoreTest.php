@@ -121,6 +121,9 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'entity_reference_mode' => 'snapshot_only',
                 'entity_type' => 'organization',
                 'entity_id' => $actor['organization_id'],
+                // Keep the audit payload valid so each negative case reaches the actor-identity constraints.
+                'before_redacted_json' => json_encode(['fields' => ['phone'], 'version' => 1], JSON_THROW_ON_ERROR),
+                'after_redacted_json' => json_encode(['fields' => ['phone'], 'version' => 2], JSON_THROW_ON_ERROR),
                 'request_id' => (string) Str::uuid7(),
                 'created_at' => now(),
             ];
