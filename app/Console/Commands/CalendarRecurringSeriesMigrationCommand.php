@@ -39,18 +39,21 @@ final class CalendarRecurringSeriesMigrationCommand extends Command
 
             return self::FAILURE;
         }
+        /** @return list<string> */
         $loadApplied = static function (): array {
             if (! Schema::hasTable('migrations')) {
                 return [];
             }
             $values = DB::table('migrations')->pluck('migration')->all();
+            $applied = [];
             foreach ($values as $value) {
                 if (! is_string($value)) {
                     throw new LogicException('Migration repository contains a non-string migration name.');
                 }
+                $applied[] = $value;
             }
 
-            return $values;
+            return $applied;
         };
         $activeNode = null;
         try {

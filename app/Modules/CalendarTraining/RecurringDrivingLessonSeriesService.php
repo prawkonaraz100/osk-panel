@@ -274,6 +274,7 @@ final class RecurringDrivingLessonSeriesService
     public function reschedule(string $sessionId, string $seriesId, int $expectedSeriesVersion, array $updates, string $requestId): array
     {
         $this->assertSchemaReady();
+        $this->assertSelection($updates);
         $membership = $this->scopeAuthorizer->membership($sessionId);
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
 
@@ -327,6 +328,7 @@ final class RecurringDrivingLessonSeriesService
     public function cancelOccurrences(string $sessionId, string $seriesId, int $expectedSeriesVersion, array $updates, string $reason, string $requestId): array
     {
         $this->assertSchemaReady();
+        $this->assertSelection($updates);
         $reason = trim($reason);
         if ($reason === '' || mb_strlen($reason) > 1000) {
             throw ResourceDomainException::rule('A non-empty cancellation reason of at most 1000 characters is required.');
@@ -382,14 +384,14 @@ final class RecurringDrivingLessonSeriesService
     /** @return list<\stdClass> */
     private function occurrenceRows(string $organizationId, string $seriesId): array
     {
-        return DB::table('recurring_driving_lesson_series_occurrences as o')
+        return array_values(DB::table('recurring_driving_lesson_series_occurrences as o')
             ->join('training_sessions as ts', function ($join): void {
                 $join->on('ts.id', '=', 'o.training_session_id')->on('ts.organization_id', '=', 'o.organization_id');
             })
             ->where('o.organization_id', $organizationId)->where('o.series_id', $seriesId)
             ->select(['o.occurrence_date', 'ts.*'])
             ->orderBy('o.occurrence_date')->orderBy('ts.starts_at')
-            ->get()->all();
+            ->get()->all());
     }
 
     private function seriesRow(string $organizationId, string $seriesId, bool $lock = false): \stdClass
@@ -490,6 +492,29 @@ final class RecurringDrivingLessonSeriesService
             ];
         }
         throw new RecurringLessonSeriesConflictException($results, 'The recurring lesson series changed since preview.');
+    }
+
+    /**
+     * @param list<array<string,mixed>> $updates
+     */
+    private function assertSelection(array $updates): void
+    {
+        if (! array_is_list($updates) || $updates === [] || count($updates) > 24) {
+            throw ResourceDomainException::rule('Select between 1 and 24 series occurrences.');
+        }
+
+        $seen = [];
+        foreach ($updates as $update) {
+            $id = $update['training_session_id'] ?? null;
+            $version = $update['version'] ?? null;
+            if (! is_string($id) || ! Str::isUuid($id) || ! is_int($version) || $version < 1) {
+                throw ResourceDomainException::rule('Every selected occurrence requires a UUID and a positive version.');
+            }
+            if (isset($seen[$id])) {
+                throw ResourceDomainException::rule('A series occurrence may appear only once.');
+            }
+            $seen[$id] = true;
+        }
     }
 
     /** @param list<array<string,mixed>> $updates */

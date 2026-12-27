@@ -257,6 +257,24 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             $this->assertSame('55000', $exception->errorInfo[0] ?? null);
         }
 
+
+        $occurrenceId = $created['created'][0]['id'];
+        try {
+            DB::table('recurring_driving_lesson_series_occurrences')
+                ->where('series_id', $seriesId)->where('training_session_id', $occurrenceId)
+                ->update(['occurrence_date' => '2027-01-09']);
+            $this->fail('Recurring series occurrence membership must be immutable.');
+        } catch (QueryException $exception) {
+            $this->assertSame('55000', $exception->errorInfo[0] ?? null);
+        }
+        try {
+            DB::table('recurring_driving_lesson_series_occurrences')
+                ->where('series_id', $seriesId)->where('training_session_id', $occurrenceId)->delete();
+            $this->fail('Recurring series occurrence membership must not be deleted.');
+        } catch (QueryException $exception) {
+            $this->assertSame('55000', $exception->errorInfo[0] ?? null);
+        }
+
         $session = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
         $detail = $session->getJson('/api/v1/calendar/driving-lesson-series/'.$seriesId);
         $detail->assertOk()->assertJsonPath('id', $seriesId)->assertJsonCount(2, 'occurrences')
@@ -281,6 +299,14 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $before = DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->orderBy('id')->pluck('starts_at')->all();
         $claimsBefore = DB::table('calendar_resource_claims')->whereIn('training_session_id', array_column($updates, 'training_session_id'))->count();
         $session = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
+
+        $duplicateSelection = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
+                'operation' => 'reschedule', 'updates' => [$updates[0], $updates[0]],
+            ]);
+        $duplicateSelection->assertUnprocessable();
+        $this->assertSame($before, DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->orderBy('id')->pluck('starts_at')->all());
+
         $preview = $session->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', [
             'operation' => 'reschedule', 'updates' => $updates,
         ]);
