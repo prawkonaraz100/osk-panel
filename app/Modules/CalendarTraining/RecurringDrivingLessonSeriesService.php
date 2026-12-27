@@ -2,7 +2,6 @@
 
 namespace App\Modules\CalendarTraining;
 
-use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
@@ -13,7 +12,6 @@ final class RecurringDrivingLessonSeriesService
 {
     public function __construct(
         private readonly TrainingSessionService $training,
-        private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly TrainingSessionScopeAuthorizer $scopeAuthorizer,
     ) {}
 
@@ -82,8 +80,8 @@ final class RecurringDrivingLessonSeriesService
                     }
                     $occurrenceStart = $date->setTime($start->hour, $start->minute, $start->second);
                     $occurrenceEnd = $date->setTime($end->hour, $end->minute, $end->second);
-                    if (! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceStart->toDateTimeImmutable(), $zone)
-                        || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceEnd->toDateTimeImmutable(), $zone)
+                    if (! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceStart, $zone)
+                        || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceEnd, $zone)
                         || $occurrenceStart->diffInMinutes($occurrenceEnd) !== $duration) {
                         throw ResourceDomainException::rule('A weekly occurrence falls on an invalid local time or daylight-saving boundary; schedule that date separately.');
                     }
@@ -144,13 +142,13 @@ final class RecurringDrivingLessonSeriesService
             if ($occurrences === []) {
                 continue;
             }
-            $visible = false;
+            $visible = true;
             foreach ($occurrences as $occurrence) {
                 try {
                     $this->scopeAuthorizer->requireSessionTarget($sessionId, 'training_sessions.view', (string) $occurrence->training_session_id);
-                    $visible = true;
                 } catch (ResourceDomainException) {
-                    // A scoped operator sees a series only when at least one linked lesson is visible.
+                    $visible = false;
+                    break;
                 }
             }
             if ($visible) {
@@ -258,6 +256,7 @@ final class RecurringDrivingLessonSeriesService
     public function reschedule(string $sessionId, string $seriesId, int $expectedSeriesVersion, array $updates, string $requestId): array
     {
         $membership = $this->scopeAuthorizer->membership($sessionId);
+        usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             $series = $this->seriesRow($membership['organization_id'], $seriesId, true);
@@ -301,6 +300,7 @@ final class RecurringDrivingLessonSeriesService
             throw ResourceDomainException::rule('A non-empty cancellation reason of at most 1000 characters is required.');
         }
         $membership = $this->scopeAuthorizer->membership($sessionId);
+        usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $reason, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             $series = $this->seriesRow($membership['organization_id'], $seriesId, true);
@@ -384,6 +384,7 @@ final class RecurringDrivingLessonSeriesService
     private function lockAndValidateSelection(string $sessionId, string $organizationId, string $seriesId, array $updates, string $operation): void
     {
         if ($updates === [] || count($updates) > 24) throw ResourceDomainException::rule('Select between 1 and 24 series occurrences.');
+        usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
         $ids = array_column($updates, 'training_session_id');
         if (count(array_unique($ids)) !== count($ids)) throw ResourceDomainException::rule('A series occurrence may appear only once.');
         foreach ($updates as $update) {
@@ -420,8 +421,14 @@ final class RecurringDrivingLessonSeriesService
     /** @return array<string,mixed> */
     private function presentSeries(\stdClass $row): array
     {
+        $student = DB::table('course_enrollments as c')
+            ->join('students as s', function ($join): void { $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id'); })
+            ->where('c.organization_id', $row->organization_id)->where('c.id', $row->course_enrollment_id)
+            ->first(['s.first_name', 's.last_name', 'c.driving_category_code']);
         return [
             'id' => (string) $row->id, 'course_enrollment_id' => (string) $row->course_enrollment_id,
+            'student_name' => $student === null ? null : trim((string) $student->first_name.' '.(string) $student->last_name),
+            'driving_category_code' => $student === null ? null : (string) $student->driving_category_code,
             'weeks' => (int) $row->weeks, 'weekdays' => json_decode((string) $row->weekdays, true) ?: [],
             'timezone' => (string) $row->timezone, 'local_start_time' => (string) $row->local_start_time,
             'duration_minutes' => (int) $row->duration_minutes, 'instructor_id' => (string) $row->instructor_id,
