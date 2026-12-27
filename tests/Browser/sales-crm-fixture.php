@@ -81,6 +81,7 @@ $officeStudentBulkPermissionDenials = [
     'with-office-student-bulk-actions-without-courses-restore' => 'courses.restore',
     'with-office-student-bulk-actions-without-courses-interrupt' => 'courses.interrupt',
     'with-office-student-bulk-actions-without-courses-resume' => 'courses.resume',
+    'with-office-student-bulk-actions-without-student-owner-assign' => 'students.owner.assign',
 ];
 $officeStudentBulkMode = (string) ($argv[2] ?? '');
 $withOfficeStudentBulkActions = $officeStudentBulkMode === 'with-office-student-bulk-actions'

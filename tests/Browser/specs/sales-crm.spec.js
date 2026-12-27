@@ -3765,8 +3765,9 @@ for (const scenario of [
   { mode: 'with-office-student-bulk-actions-without-courses-edit', permission: 'courses.edit' },
   { mode: 'with-office-student-bulk-actions-without-staff-view', permission: 'staff.view' },
   { mode: 'with-office-student-bulk-actions-without-execute-students', permission: 'crm_office_segment_actions.execute_students' },
+  { mode: 'with-office-student-bulk-actions-without-student-owner-assign', permission: 'students.owner.assign' },
 ]) {
-  test('student owner assignment section stays hidden without ' + scenario.permission + ' in Chromium', async ({ page }) => {
+  test('student owner bulk actions respect explicit grants without ' + scenario.permission + ' in Chromium', async ({ page }) => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, scenario.mode], { cwd: root, env: process.env })
     await page.context().clearCookies()
@@ -3798,6 +3799,17 @@ for (const scenario of [
     await expect(sharedSegmentPicker).toContainText('Chromium — brak grantu ' + scenario.permission)
     await sharedSegmentPicker.selectOption({ label: 'Chromium — brak grantu ' + scenario.permission })
     expect(await sharedSegmentPicker.inputValue()).toBe(await savedSegmentPicker.inputValue())
+    const actionValues = await sharedActions.getByLabel('Operacja').locator('option').evaluateAll(options => options.map(option => option.value))
+    if (scenario.permission === 'courses.edit') {
+      expect(actionValues).not.toContain('assign_student_owner')
+      expect(actionValues).toContain('assign_student_record_owner')
+    } else if (scenario.permission === 'students.owner.assign') {
+      expect(actionValues).toContain('assign_student_owner')
+      expect(actionValues).not.toContain('assign_student_record_owner')
+    } else {
+      expect(actionValues).not.toContain('assign_student_owner')
+      expect(actionValues).not.toContain('assign_student_record_owner')
+    }
     await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toHaveCount(0)
     await expect(sharedActions.getByLabel('Właściciel kursanta (aktywny członek OSK)')).toHaveCount(0)
   })
@@ -3816,6 +3828,9 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect(salesPermissionHints).toContain('courses.stage.change')
   expect(salesPermissionHints).toContain('courses.cancel')
   expect(salesPermissionHints).toContain('courses.restore')
+  expect(salesPermissionHints).toContain('courses.interrupt')
+  expect(salesPermissionHints).toContain('courses.resume')
+  expect(salesPermissionHints).toContain('students.owner.assign')
 
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
