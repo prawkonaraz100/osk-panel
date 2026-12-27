@@ -2185,13 +2185,11 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
       return event.clientX >= rect.left && event.clientX <= rect.right
         && event.clientY >= rect.top && event.clientY <= rect.bottom
     })
-  // Chromium may retarget a native drop to the day container when the
-  // pointer crosses nested resource overlays. If geometry cannot identify
-  // the physical slot, a single published slot for this instructor/day is
-  // still an unambiguous target; never guess when multiple windows exist.
-  const daySlots = instructorAvailabilityForDay(instructorId, date)
-  const uniqueDaySlot = daySlots.length === 1 ? daySlots[0] : null
-  const slotId = availabilityTarget?.dataset.slotId ?? hitTestSlot?.id ?? uniqueDaySlot?.id
+  // A plain day drop must not be silently reinterpreted as a drop into
+  // the day's only published availability window. That window is a target
+  // only when the pointer/event actually identifies it; otherwise preserve
+  // the lesson's wall-clock time and open the ordinary day editor.
+  const slotId = availabilityTarget?.dataset.slotId ?? hitTestSlot?.id
   if (slotId) {
     // A native drop can be retargeted to the day during capture. Resolve the
     // actual published availability window from the pointer coordinates as

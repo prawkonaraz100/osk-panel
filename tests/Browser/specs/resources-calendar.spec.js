@@ -371,9 +371,14 @@ async function dragLessonToTarget(source, targetDay) {
         // If the requested drop boundary is itself a native control, it is
         // still the intended target. Descendant controls remain excluded.
         const overlapsInteractiveChild = Boolean(interactive && interactive !== element)
-        if (overlapsInteractiveChild) continue
+        const availabilityChild = hit.closest('.weekly-dispatch-availability-drop-target')
+        const overlapsUnrequestedAvailability = Boolean(
+          availabilityChild && availabilityChild !== element
+          && !element.matches('.weekly-dispatch-availability-drop-target'),
+        )
+        if (overlapsInteractiveChild || overlapsUnrequestedAvailability) continue
 
-        return { ...point, insideBoundary, overlapsInteractiveChild }
+        return { ...point, insideBoundary, overlapsInteractiveChild, overlapsUnrequestedAvailability }
       }
     }
 
