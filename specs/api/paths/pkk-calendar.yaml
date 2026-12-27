@@ -529,6 +529,7 @@ paths:
       operationId: calendarDrivingLessonsCreate
       x-requirement-id: calendar.driving_lessons.create
       x-permission: training_sessions.create
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
       requestBody:
@@ -745,6 +746,105 @@ paths:
                 properties:
                   created: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' } }
                   weeks: { type: integer }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lesson-series:
+    get:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonSeriesList
+      x-requirement-id: calendar.driving_lesson_series.list
+      x-permission: training_sessions.view
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Tenant- and lesson-visibility-scoped recurring series summaries
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, required: [id, course_enrollment_id, version, occurrence_count, planned_future_count], properties: { id: { type: string, format: uuid }, course_enrollment_id: { type: string, format: uuid }, version: { type: integer }, occurrence_count: { type: integer }, planned_future_count: { type: integer } } } }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lesson-series/{seriesId}:
+    parameters:
+      - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonSeriesGet
+      x-requirement-id: calendar.driving_lesson_series.get
+      x-permission: training_sessions.view
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Recurring series definition and canonical TrainingSession occurrences, including immutable historical outcomes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, timezone, occurrences]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  timezone: { type: string }
+                  occurrences: { type: array, items: { type: object, required: [training_session_id, occurrence_date, status, version, editable], properties: { training_session_id: { type: string, format: uuid }, occurrence_date: { type: string, format: date }, status: { type: string }, version: { type: integer }, editable: { type: boolean }, immutable_reason: { type: string, nullable: true } } } }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lesson-series/{seriesId}/changes/preview:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonSeriesChangePreview
+      x-requirement-id: calendar.driving_lesson_series.change_preview
+      x-permission: training_sessions.edit
+      x-runtime-status: implemented
+      description: Read-only per-occurrence preview. For operation=cancel, training_sessions.cancel is required instead of training_sessions.edit. Includes stale versions, resource claims, availability and document blockers. Preview never reserves or mutates a lesson.
+      parameters:
+        - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operation, updates]
+              properties:
+                operation: { type: string, enum: [reschedule, cancel] }
+                reason: { type: string, maxLength: 1000 }
+                updates: { type: array, minItems: 1, maxItems: 24, items: { type: object, required: [training_session_id, version], properties: { training_session_id: { type: string, format: uuid }, version: { type: integer }, starts_at: { type: string, format: date-time }, ends_at: { type: string, format: date-time }, instructor_id: { type: string, format: uuid }, vehicle_id: { type: string, format: uuid, nullable: true }, location_id: { type: string, format: uuid, nullable: true } } } }
+      responses:
+        '200': { description: Side-effect-free per-occurrence eligibility and conflict report }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lesson-series/{seriesId}/changes:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonSeriesChangeConfirm
+      x-requirement-id: calendar.driving_lesson_series.change_confirm
+      x-permission: training_sessions.edit
+      x-runtime-status: implemented
+      description: Explicitly confirms a reviewed schedule change. Rechecks series and occurrence versions, active course, tenant/resource permissions, availability, required documents and canonical resource claims. Entire selected set is atomic; any conflict rolls back every occurrence.
+      parameters:
+        - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [expected_series_version, updates], properties: { expected_series_version: { type: integer }, updates: { type: array, minItems: 1, maxItems: 24, items: { type: object, required: [training_session_id, version, starts_at, ends_at, instructor_id, vehicle_id, location_id], properties: { training_session_id: { type: string, format: uuid }, version: { type: integer }, starts_at: { type: string, format: date-time }, ends_at: { type: string, format: date-time }, instructor_id: { type: string, format: uuid }, vehicle_id: { type: string, format: uuid, nullable: true }, location_id: { type: string, format: uuid, nullable: true } } } } } }
+      responses:
+        '200': { description: All selected future occurrences updated atomically with per-record audit and replayable idempotency response }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lesson-series/{seriesId}/cancellations:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonSeriesCancelOccurrences
+      x-requirement-id: calendar.driving_lesson_series.cancel_occurrences
+      x-permission: training_sessions.cancel
+      x-runtime-status: implemented
+      description: Cancels only selected future planned occurrences with no attendance or credit. Requires a non-empty reason and expected versions. Completed, past, cancelled or attended history is immutable. Entire selected set is atomic.
+      parameters:
+        - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [expected_series_version, reason, updates], properties: { expected_series_version: { type: integer }, reason: { type: string, minLength: 1, maxLength: 1000 }, updates: { type: array, minItems: 1, maxItems: 24, items: { type: object, required: [training_session_id, version], properties: { training_session_id: { type: string, format: uuid }, version: { type: integer } } } } } }
+      responses:
+        '200': { description: Selected future occurrences cancelled through the canonical TrainingSession lifecycle and audited per record }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lessons/{sessionId}:
     get:
