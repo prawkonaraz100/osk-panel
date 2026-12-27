@@ -27,7 +27,7 @@ final class SalesOfficeSegmentBulkActionController
             'selection_page' => ['sometimes', 'integer', 'min:1'],
             'selection_mode' => ['sometimes', 'string', 'in:current_page,selected,all_segment'],
             'selection_per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
-            'selection_ids' => ['sometimes', 'array', 'min:1', 'max:50', 'list'],
+            'selection_ids' => ['required_if:selection_mode,selected', 'array', 'min:1', 'max:50', 'list'],
             'selection_ids.*' => ['required', 'uuid', 'distinct'],
         ])->validate();
         $subject = $input['subject_type'];
