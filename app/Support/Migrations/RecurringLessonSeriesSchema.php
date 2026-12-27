@@ -157,10 +157,14 @@ final class RecurringLessonSeriesSchema
             'recurring_driving_lesson_series_org_id_unique', 'recurring_driving_lesson_series_org_id_course_unique', 'recurring_driving_lesson_series_org_course_fk',
             'recurring_driving_lesson_series_org_instructor_fk', 'recurring_driving_lesson_series_org_vehicle_fk',
             'recurring_driving_lesson_series_org_location_fk', 'recurring_driving_lesson_series_org_created_by_fk',
-            'recurring_driving_lesson_series_org_updated_by_fk', 'recurring_driving_lesson_series_occurrences_series_fk',
+            'recurring_driving_lesson_series_org_updated_by_fk', 'recurring_driving_lesson_series_occurrences_pk', 'recurring_driving_lesson_series_occurrences_date_unique',
+            'recurring_driving_lesson_series_occurrences_session_unique', 'recurring_driving_lesson_series_occurrences_series_fk',
             'recurring_driving_lesson_series_occurrences_session_fk', 'recurring_driving_lesson_series_events_org_series_fk',
             'recurring_driving_lesson_series_events_org_session_fk', 'recurring_driving_lesson_series_events_org_actor_fk',
         ] as $constraint) if (! in_array($constraint, $constraints, true)) throw new LogicException("Controlled recurring series schema is missing constraint {$constraint}.");
+        if (DB::selectOne("SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'training_sessions' AND indexname = 'training_sessions_org_id_id_course_recurring_series_uidx'") === null) {
+            throw new LogicException('Canonical TrainingSession course-scope index is missing.');
+        }
         if (DB::selectOne("SELECT 1 FROM pg_trigger WHERE tgname = 'recurring_driving_lesson_series_occurrences_immutable' AND NOT tgisinternal") === null) {
             throw new LogicException('Recurring lesson series occurrence membership trigger is missing.');
         }
