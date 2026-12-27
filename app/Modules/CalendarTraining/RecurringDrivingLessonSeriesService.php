@@ -169,7 +169,6 @@ final class RecurringDrivingLessonSeriesService
     public function show(string $sessionId, string $seriesId): array
     {
         $this->assertSchemaReady();
-        $this->assertSelection($updates);
         $membership = $this->scopeAuthorizer->membership($sessionId);
         $series = $this->seriesRow($membership['organization_id'], $seriesId);
         $occurrences = $this->occurrenceRows($membership['organization_id'], $seriesId);
@@ -186,6 +185,7 @@ final class RecurringDrivingLessonSeriesService
     public function preview(string $sessionId, string $seriesId, string $operation, array $updates, ?string $reason = null): array
     {
         $this->assertSchemaReady();
+        $this->assertSelection($updates);
         $membership = $this->scopeAuthorizer->membership($sessionId);
         $series = $this->seriesRow($membership['organization_id'], $seriesId);
         $results = [];
