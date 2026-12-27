@@ -98,6 +98,7 @@ final class RecurringDrivingLessonSeriesService
                     DB::table('recurring_driving_lesson_series_occurrences')->insert([
                         'organization_id' => $organizationId,
                         'series_id' => $seriesId,
+                        'course_enrollment_id' => $input['course_enrollment_id'],
                         'training_session_id' => $lesson['id'],
                         'occurrence_date' => $date->toDateString(),
                         'created_at' => $now,

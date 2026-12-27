@@ -36,10 +36,12 @@ schema:
   tenant_key: organization_id
   canonical_lesson_table: training_sessions
   append_only_events: true
+  immutable_occurrence_membership: true
   constraints:
     - composite organization foreign key to course_enrollments
     - composite organization foreign key to instructor, vehicle, location and actor membership
-    - composite organization foreign key from occurrence to series and canonical training session
+    - composite organization and course foreign keys from occurrence to series and canonical training session
+    - occurrence membership is immutable after creation
     - one series membership per canonical training session
     - append-only event trigger
   history:
