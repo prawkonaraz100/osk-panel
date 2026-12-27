@@ -499,7 +499,7 @@ final class RecurringDrivingLessonSeriesService
      */
     private function assertSelection(array $updates): void
     {
-        if (! array_is_list($updates) || $updates === [] || count($updates) > 24) {
+        if ($updates === [] || count($updates) > 24) {
             throw ResourceDomainException::rule('Select between 1 and 24 series occurrences.');
         }
 
