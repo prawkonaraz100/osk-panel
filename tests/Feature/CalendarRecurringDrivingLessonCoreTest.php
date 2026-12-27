@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarDrivingLessonService;
+use App\Modules\ResourcesCore\ResourceIdempotency;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
@@ -393,6 +394,80 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.edit')->exists());
     }
 
+
+
+    public function test_parallel_series_confirmation_with_same_idempotency_key_commits_one_effect(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        $lesson = $created['created'][0];
+        $updates = [[
+            'training_session_id' => $lesson['id'], 'version' => 1,
+            'starts_at' => '2027-01-08T11:00:00+01:00', 'ends_at' => '2027-01-08T12:00:00+01:00',
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+        ]];
+        $payload = ['series_id' => $created['series_id'], 'expected_series_version' => 1, 'updates' => $updates];
+        $key = (string) Str::uuid7();
+        $requestId = (string) Str::uuid7();
+        $childFile = tempnam(sys_get_temp_dir(), 'series-idempotency-');
+        $this->assertIsString($childFile);
+        $sockets = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $this->assertIsArray($sockets);
+        $pid = pcntl_fork();
+        $this->assertNotSame(-1, $pid);
+
+        if ($pid === 0) {
+            fclose($sockets[0]);
+            fread($sockets[1], 1);
+            try {
+                DB::purge();
+                DB::reconnect();
+                $result = app(ResourceIdempotency::class)->execute(
+                    $fixture['actor']['organization_id'],
+                    'calendar.driving_lessons.series_reschedule',
+                    $key,
+                    $payload,
+                    function () use ($fixture, $created, $updates, $requestId): array {
+                        $body = app(\App\Modules\CalendarTraining\RecurringDrivingLessonSeriesService::class)->reschedule(
+                            $fixture['actor']['session_id'], $created['series_id'], 1, $updates, $requestId,
+                        );
+                        return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $created['series_id'], 'body' => $body];
+                    },
+                );
+                file_put_contents($childFile, json_encode(['ok' => true, 'result' => $result], JSON_THROW_ON_ERROR));
+                exit(0);
+            } catch (\Throwable $exception) {
+                file_put_contents($childFile, json_encode(['ok' => false, 'error' => $exception::class.': '.$exception->getMessage()], JSON_THROW_ON_ERROR));
+                exit(1);
+            }
+        }
+
+        fclose($sockets[1]);
+        fwrite($sockets[0], '1');
+        fclose($sockets[0]);
+        $parent = app(ResourceIdempotency::class)->execute(
+            $fixture['actor']['organization_id'],
+            'calendar.driving_lessons.series_reschedule',
+            $key,
+            $payload,
+            function () use ($fixture, $created, $updates, $requestId): array {
+                $body = app(\App\Modules\CalendarTraining\RecurringDrivingLessonSeriesService::class)->reschedule(
+                    $fixture['actor']['session_id'], $created['series_id'], 1, $updates, $requestId,
+                );
+                return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $created['series_id'], 'body' => $body];
+            },
+        );
+        pcntl_waitpid($pid, $status);
+        $child = json_decode((string) file_get_contents($childFile), true, 512, JSON_THROW_ON_ERROR);
+        unlink($childFile);
+        $this->assertTrue($child['ok'], $child['error'] ?? 'Child idempotent request failed.');
+        $this->assertTrue(pcntl_wifexited($status));
+        $this->assertSame(0, pcntl_wexitstatus($status));
+        $this->assertSame($parent, $child['result']);
+        $this->assertSame(2, (int) DB::table('training_sessions')->where('id', $lesson['id'])->value('version'));
+        $this->assertSame(2, (int) DB::table('recurring_driving_lesson_series')->where('id', $created['series_id'])->value('version'));
+        $this->assertSame(1, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_rescheduled')->count());
+    }
 
     public function test_series_rejects_stale_series_and_occurrence_versions_before_any_write(): void
     {
