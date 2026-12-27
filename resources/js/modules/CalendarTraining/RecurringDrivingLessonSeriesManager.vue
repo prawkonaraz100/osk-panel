@@ -198,7 +198,11 @@ async function confirmChanges(): Promise<void> {
     >
       Zarządzaj seriami jazd
     </button>
-    <div v-if="open" class="series-manager-backdrop" role="presentation">
+    <div
+      v-if="open"
+      class="series-manager-backdrop"
+      role="presentation"
+    >
       <section
         class="series-manager-dialog"
         role="dialog"
@@ -224,13 +228,22 @@ async function confirmChanges(): Promise<void> {
             ×
           </button>
         </header>
-        <p v-if="listBusy" role="status">
+        <p
+          v-if="listBusy"
+          role="status"
+        >
           Ładowanie serii…
         </p>
-        <p v-else-if="series.length === 0" class="series-manager-empty">
+        <p
+          v-else-if="series.length === 0"
+          class="series-manager-empty"
+        >
           Brak zapisanych serii jazd.
         </p>
-        <label v-else class="series-manager-picker">
+        <label
+          v-else
+          class="series-manager-picker"
+        >
           Wybierz serię
           <select
             :value="selectedSeriesId"
@@ -248,7 +261,10 @@ async function confirmChanges(): Promise<void> {
             </option>
           </select>
         </label>
-        <p v-if="detailBusy" role="status">
+        <p
+          v-if="detailBusy"
+          role="status"
+        >
           Ładowanie wystąpień…
         </p>
         <template v-if="detail">
@@ -274,7 +290,10 @@ async function confirmChanges(): Promise<void> {
                 </option>
               </select>
             </label>
-            <label v-if="operation === 'cancel'" class="series-manager-reason">
+            <label
+              v-if="operation === 'cancel'"
+              class="series-manager-reason"
+            >
               Powód anulowania
               <textarea
                 v-model="reason"
@@ -305,10 +324,16 @@ async function confirmChanges(): Promise<void> {
                   <strong>{{ item.occurrence_date }}</strong> · {{ item.status }} · v{{ item.version }}
                 </span>
               </label>
-              <p v-if="!item.editable" class="series-manager-immutable">
+              <p
+                v-if="!item.editable"
+                class="series-manager-immutable"
+              >
                 Historia bez zmian: {{ item.immutable_reason }}
               </p>
-              <div v-else class="series-manager-draft">
+              <div
+                v-else
+                class="series-manager-draft"
+              >
                 <label>
                   Od
                   <input
