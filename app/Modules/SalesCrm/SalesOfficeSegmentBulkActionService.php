@@ -626,14 +626,15 @@ final class SalesOfficeSegmentBulkActionService
             $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $preview->segment_id);
             // Re-evaluate the exact source permission intersection at execute/resume,
             // including finance, progress and calendar filters when those are present.
-            $this->officeSegments->list($sessionId, 'student', $filters, 1, 1);
+            if ($preview->action === 'assign_student_record_owner') {
+                $this->officeSegments->listStudentOwnerCandidates($sessionId, $preview->segment_id, 1, 1);
+            } else {
+                $this->officeSegments->list($sessionId, 'student', $filters, 1, 1);
+            }
             if ($preview->action === 'create_follow_up_task') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
             } elseif ($preview->action === 'assign_student_owner') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.edit');
-                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
-            } elseif ($preview->action === 'assign_student_record_owner') {
-                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'students.owner.assign');
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'staff.view');
             } elseif ($preview->action === 'assign_student_record_owner') {
                 $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'students.owner.assign');
