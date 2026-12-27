@@ -195,7 +195,11 @@ final class RecurringDrivingLessonSeriesService
                 'training_session_id' => (string) $row->id,
                 'current_version' => (int) $row->version,
                 'expected_version' => (int) $update['version'],
-                'before' => ['starts_at' => (string) $row->starts_at, 'ends_at' => (string) $row->ends_at, 'status' => (string) $row->status],
+                'before' => [
+                    'starts_at' => (string) $row->starts_at, 'ends_at' => (string) $row->ends_at, 'status' => (string) $row->status,
+                    'instructor_id' => (string) $row->instructor_id, 'vehicle_id' => $row->vehicle_id === null ? null : (string) $row->vehicle_id,
+                    'location_id' => $row->location_id === null ? null : (string) $row->location_id,
+                ],
                 'eligible' => false,
                 'conflicts' => [],
                 'document_checks' => ['blocked' => false, 'blockers' => [], 'warnings' => []],

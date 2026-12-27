@@ -597,6 +597,8 @@ test('office manages a mixed recurring driving series through preview, explicit 
   await manager.getByRole('button', { name: 'Sprawdź wybrane terminy' }).click()
   expect((await previewResponse).status()).toBe(200)
   await expect(manager.getByTestId('recurring-series-change-preview')).toContainText('1 możliwych')
+  await expect(manager.getByTestId('recurring-series-change-preview')).toContainText('2027-01-15 10:00')
+  await expect(manager.getByTestId('recurring-series-change-preview')).toContainText('2027-01-15 11:00')
   await expect(manager.getByTestId('confirm-recurring-series-change')).toBeEnabled()
   expect(mutationRequests).toBe(0)
 
@@ -615,6 +617,8 @@ test('office manages a mixed recurring driving series through preview, explicit 
     && new URL(response.url()).pathname.endsWith('/changes/preview'))
   await manager.getByRole('button', { name: 'Sprawdź wybrane terminy' }).click()
   expect((await cancelPreview).status()).toBe(200)
+  await expect(manager.getByTestId('recurring-series-change-preview')).toContainText('planned → cancelled')
+  await expect(manager.getByTestId('recurring-series-change-preview')).toContainText('Zmiana planu instruktora')
   await expect(manager.getByTestId('confirm-recurring-series-change')).toBeEnabled()
   const cancelResponse = page.waitForResponse(response => response.request().method() === 'POST'
     && new URL(response.url()).pathname.endsWith('/cancellations'))

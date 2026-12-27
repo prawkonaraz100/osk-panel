@@ -50,6 +50,24 @@ function draftFor(item: Occurrence): Draft {
     instructor_id: item.instructor_id, vehicle_id: item.vehicle_id ?? '', location_id: item.location_id ?? '',
   }
 }
+function dateTimeLabel(value: unknown): string {
+  return typeof value === 'string' ? localInput(value).replace('T', ' ') : '—'
+}
+function instructorLabel(value: unknown): string {
+  if (typeof value !== 'string') return '—'
+  const item = props.instructors.find(resource => resource.id === value)
+  return item ? (item.first_name + ' ' + item.last_name).trim() : value.slice(0, 8)
+}
+function vehicleLabel(value: unknown): string {
+  if (typeof value !== 'string') return 'Bez pojazdu'
+  const item = props.vehicles.find(resource => resource.id === value)
+  return item ? [item.registration_number, item.make, item.model].filter(Boolean).join(' ') : value.slice(0, 8)
+}
+function locationLabel(value: unknown): string {
+  if (typeof value !== 'string') return 'Bez lokalizacji'
+  const item = props.locations.find(resource => resource.id === value)
+  return item?.name ?? value.slice(0, 8)
+}
 function signature(): string {
   return JSON.stringify([operation.value, reason.value, selectedIds.value.slice().sort(), selected.value.map(item => {
     const draft = draftFor(item)
@@ -436,6 +454,16 @@ async function confirmChanges(): Promise<void> {
             >
               <strong>{{ row.training_session_id.slice(0, 8) }}</strong>
               <span>{{ row.eligible ? 'Gotowe' : (row.reason ?? 'Konflikt') }}</span>
+              <div v-if="preview.operation === 'reschedule' && row.after" class="series-manager-diff">
+                <p><strong>Termin:</strong> {{ dateTimeLabel(row.before.starts_at) }}–{{ dateTimeLabel(row.before.ends_at) }} → {{ dateTimeLabel(row.after.starts_at) }}–{{ dateTimeLabel(row.after.ends_at) }}</p>
+                <p><strong>Instruktor:</strong> {{ instructorLabel(row.before.instructor_id) }} → {{ instructorLabel(row.after.instructor_id) }}</p>
+                <p><strong>Pojazd:</strong> {{ vehicleLabel(row.before.vehicle_id) }} → {{ vehicleLabel(row.after.vehicle_id) }}</p>
+                <p><strong>Lokalizacja:</strong> {{ locationLabel(row.before.location_id) }} → {{ locationLabel(row.after.location_id) }}</p>
+              </div>
+              <div v-else-if="preview.operation === 'cancel'" class="series-manager-diff">
+                <p><strong>Status:</strong> {{ row.before.status }} → cancelled</p>
+                <p><strong>Powód:</strong> {{ reason }}</p>
+              </div>
               <ul v-if="row.conflicts.length || row.document_checks.blockers.length">
                 <li
                   v-for="(conflict, index) in row.conflicts"
@@ -542,6 +570,8 @@ async function confirmChanges(): Promise<void> {
 .series-manager-preview, .series-manager-results { margin-top: 1rem; padding: .8rem; border: 1px solid var(--border, #cbd5e1); border-radius: 9px; }
 .series-manager-preview h3, .series-manager-results h3 { margin: 0 0 .45rem; }
 .series-manager-preview-row { display: grid; grid-template-columns: 7rem 1fr; gap: .4rem; padding: .45rem 0; border-top: 1px solid var(--border, #e2e8f0); }
+.series-manager-diff { grid-column: 1 / -1; display: grid; gap: .2rem; padding: .35rem .5rem; border-left: 3px solid var(--border, #94a3b8); background: var(--surface-muted, #f8fafc); }
+.series-manager-diff p { margin: 0; overflow-wrap: anywhere; }
 .series-manager-error { color: #b42318; }
 .series-manager-notice { color: var(--muted, #475569); }
 .series-manager-dialog input, .series-manager-dialog select, .series-manager-dialog textarea { min-width: 0; max-width: 100%; }
