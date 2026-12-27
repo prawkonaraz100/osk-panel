@@ -15,7 +15,7 @@ Status: implementation in PR #601. CRM remains NOT FOR RELEASE. A17 remains OPEN
 
 - training_sessions remains the only canonical lesson/lifecycle/attendance/claim record. Series tables store grouping, local schedule intent and immutable audit events only.
 - Series, occurrences, events, course, resources and actor memberships are organization-scoped with composite foreign keys.
-- Only future planned occurrences without attendance are eligible. Past, completed, cancelled, attended or credited lessons remain immutable and are shown as history.
+- Only future planned occurrences without attendance or issued training-hour credits are eligible. Past, completed, cancelled, attended or credited lessons remain immutable and are shown as history.
 - Reschedule uses TrainingSessionService preflightUpdate() and update(), preserving course, resource, document, claim, optimistic-version and canonical audit rules.
 - Cancellation requires a reason and uses TrainingSessionService cancel(). It never edits lifecycle timestamps directly.
 - A single conflicting/stale/ineligible selected occurrence prevents every write in the requested operation.
