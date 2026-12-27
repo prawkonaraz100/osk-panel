@@ -206,18 +206,24 @@ final class RecurringDrivingLessonSeriesService
                 continue;
             }
             if ($operation === 'reschedule') {
-                $check = $this->training->preflightUpdate(
-                    $sessionId,
-                    (string) $row->id,
-                    (string) $update['starts_at'],
-                    (string) $update['ends_at'],
-                    (string) $update['instructor_id'],
-                    $update['vehicle_id'] ?? null,
-                    $update['location_id'] ?? null,
-                );
-                $result['eligible'] = (bool) $check->available;
-                $result['conflicts'] = $check->conflicts;
-                $result['document_checks'] = $check->document_checks;
+                try {
+                    $check = $this->training->preflightUpdate(
+                        $sessionId,
+                        (string) $row->id,
+                        (string) $update['starts_at'],
+                        (string) $update['ends_at'],
+                        (string) $update['instructor_id'],
+                        $update['vehicle_id'] ?? null,
+                        $update['location_id'] ?? null,
+                    );
+                    $result['eligible'] = (bool) $check->available;
+                    $result['conflicts'] = $check->conflicts;
+                    $result['document_checks'] = $check->document_checks;
+                } catch (ResourceDomainException $exception) {
+                    if ($exception->httpStatus !== 409) throw $exception;
+                    $result['reason'] = 'course_or_domain_state_conflict';
+                    $result['message'] = $exception->getMessage();
+                }
                 $result['after'] = [
                     'starts_at' => (string) $update['starts_at'],
                     'ends_at' => (string) $update['ends_at'],
@@ -225,7 +231,7 @@ final class RecurringDrivingLessonSeriesService
                     'vehicle_id' => $update['vehicle_id'] ?? null,
                     'location_id' => $update['location_id'] ?? null,
                 ];
-                if (! $result['eligible']) {
+                if (! $result['eligible'] && $result['reason'] === null) {
                     $result['reason'] = 'resource_or_document_conflict';
                 }
             } else {
@@ -443,12 +449,18 @@ final class RecurringDrivingLessonSeriesService
             } elseif ((int) $row->version !== (int) $update['version']) {
                 $result['reason'] = 'stale_version';
             } elseif ($operation === 'reschedule') {
-                $check = $this->training->preflightUpdate($sessionId, (string) $row->id, (string) $update['starts_at'], (string) $update['ends_at'],
-                    (string) $update['instructor_id'], $update['vehicle_id'] ?? null, $update['location_id'] ?? null);
-                $result['eligible'] = (bool) $check->available;
-                $result['conflicts'] = $check->conflicts;
-                $result['document_checks'] = $check->document_checks;
-                if (! $result['eligible']) $result['reason'] = 'resource_or_document_conflict';
+                try {
+                    $check = $this->training->preflightUpdate($sessionId, (string) $row->id, (string) $update['starts_at'], (string) $update['ends_at'],
+                        (string) $update['instructor_id'], $update['vehicle_id'] ?? null, $update['location_id'] ?? null);
+                    $result['eligible'] = (bool) $check->available;
+                    $result['conflicts'] = $check->conflicts;
+                    $result['document_checks'] = $check->document_checks;
+                    if (! $result['eligible']) $result['reason'] = 'resource_or_document_conflict';
+                } catch (ResourceDomainException $exception) {
+                    if ($exception->httpStatus !== 409) throw $exception;
+                    $result['reason'] = 'course_or_domain_state_conflict';
+                    $result['message'] = $exception->getMessage();
+                }
             } else {
                 $credits = DB::table('training_hour_ledger_entries')->where('organization_id', $organizationId)
                     ->where('training_session_id', $row->id)->where('entry_type', 'credit')->exists();
