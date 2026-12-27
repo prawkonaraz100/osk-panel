@@ -50,6 +50,8 @@ const props = defineProps<{
   canStudentOwner: boolean
   canStudentCancel: boolean
   canStudentRestore: boolean
+  canStudentInterrupt: boolean
+  canStudentResume: boolean
 }>()
 
 const subjectType = ref<SubjectType>(props.canStudentView && !props.canLeadView ? 'student' : 'lead')
@@ -99,6 +101,8 @@ const actionOptions = computed<ActionOption[]>(() => {
     ...(props.canStudentStage ? [{ value: 'transition_course_stage', label: 'Zmień etap kursów' }] : []),
     ...(props.canStudentCancel ? [{ value: 'cancel_course', label: 'Anuluj kursy' }] : []),
     ...(props.canStudentRestore ? [{ value: 'restore_course', label: 'Przywróć anulowane kursy' }] : []),
+    ...(props.canStudentInterrupt ? [{ value: 'interrupt_course', label: 'Przerwij kursy' }] : []),
+    ...(props.canStudentResume ? [{ value: 'resume_course', label: 'Wznów kursy' }] : []),
     ...(props.canStudentTask ? [{ value: 'create_follow_up_task', label: 'Utwórz zadanie follow-up' }] : []),
   ]
 })
@@ -115,7 +119,7 @@ const canPrepare = computed(() => Boolean(
   && (selectionMode.value !== 'selected' || hasSelectedLeadIds.value)
   && (!isOwnerAction.value || ownerMembershipId.value)
   && (action.value !== 'create_follow_up_task' || (taskTitle.value.trim() && taskDueAt.value))
-  && (action.value !== 'cancel_course' || reason.value.trim().length > 0),
+  && (!['cancel_course', 'interrupt_course', 'resume_course'].includes(action.value) || reason.value.trim().length > 0),
 ))
 
 function clearPreview() {
@@ -198,7 +202,7 @@ function actionPayload(): Record<string, unknown> {
   if (action.value === 'transition_course_stage') {
     return { target_stage: targetCourseStage.value, reason: reason.value.trim() || null }
   }
-  if (action.value === 'cancel_course') {
+  if (['cancel_course', 'interrupt_course', 'resume_course'].includes(action.value)) {
     return { reason: reason.value.trim() }
   }
   return {}
@@ -640,9 +644,9 @@ onBeforeUnmount(() => {
     </section>
 
     <section
-      v-if="selectedSegment && action === 'cancel_course'"
+      v-if="selectedSegment && ['cancel_course', 'interrupt_course', 'resume_course'].includes(action)"
       class="sales-form-grid"
-      aria-label="Masowe anulowanie kursów"
+      aria-label="Masowa zmiana statusu kursów"
     >
       <label>
         Powód anulowania (wymagany)

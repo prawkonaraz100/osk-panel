@@ -402,7 +402,7 @@ paths:
               additionalProperties: false
               required: [action, subject_type]
               properties:
-                action: { type: string, enum: [create_follow_up_task, assign_lead_owner, assign_student_owner, transition_lead_status, transition_course_stage, cancel_course, restore_course] }
+                action: { type: string, enum: [create_follow_up_task, assign_lead_owner, assign_student_owner, transition_lead_status, transition_course_stage, cancel_course, restore_course, interrupt_course, resume_course] }
                 subject_type: { type: string, enum: [lead, student] }
                 title: { type: string, minLength: 1, maxLength: 160 }
                 due_at: { type: string, format: date-time }
@@ -421,7 +421,7 @@ paths:
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
                 reason_code: { type: [string, 'null'], maxLength: 64 }
                 target_stage: { type: string, enum: [unassigned, theory, practice, documentation, word_exam, supplementary_training, training_completed] }
-                reason: { type: [string, 'null'], maxLength: 500, description: Required and non-empty for cancel_course; optional for stage transitions }
+                reason: { type: [string, 'null'], maxLength: 500, description: Required and non-empty for cancel_course, interrupt_course and resume_course; optional for stage transitions }
       responses:
         '200': { description: Exact selected records, count, selection metadata, action effect and expiring preview token }
         '403': { description: Missing explicit action or source-data permission }
