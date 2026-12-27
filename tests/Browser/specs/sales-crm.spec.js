@@ -3813,6 +3813,7 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect(salesPermissionHints).toContain('courses.edit')
   expect(salesPermissionHints).toContain('staff.view')
   expect(salesPermissionHints).toContain('crm_office_segment_actions.execute_students')
+  expect(salesPermissionHints).toContain('courses.stage.change')
 
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
