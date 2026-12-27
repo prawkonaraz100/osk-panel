@@ -50,6 +50,7 @@ changed_scope:
       - resources/js/modules/CalendarTraining/CalendarWorkspace.vue
       - tests/Feature/SalesCrmSegmentsApiTest.php
       - test_office_bulk_failed_student_owner_command_rolls_back_domain_write_and_persists_failure_audit
+      - test_office_manager_cannot_read_or_pause_student_batch_without_student_visibility_grant
     completed_capabilities:
       - persisted_owner_private_student_segment_definitions_in_versioned_organization_settings
       - student_segment_create_list_update_archive_with_optimistic_versioning
@@ -105,6 +106,7 @@ changed_scope:
       - test_office_bulk_failed_student_owner_command_rolls_back_domain_write_and_persists_failure_audit
       - office_bulk_action_student_resume_revalidates_students_courses_finance_progress_and_calendar_source_scope_grants
       - office_bulk_action_student_actor_can_read_pause_and_resume_own_report_without_lead_task_read_grant
+      - office_manager_student_batch_report_and_pause_require_subject_specific_student_visibility_in_addition_to_task_management
       - student_saved_segment_accepts_explicit_empty_filters_to_represent_the_full_student_population
       - office_bulk_action_execution_serializes_on_organization_and_commits_preview_domain_effects_per_record_audit_and_report_atomically
       - office_bulk_action_preview_batch_and_result_tables_are_registered_in_stage5_expand_plan_with_manual_review_and_no_automatic_down

@@ -1522,4 +1522,63 @@ final class SalesCrmSegmentsApiTest extends TestCase
             DB::unprepared("DROP FUNCTION IF EXISTS {$functionName}()");
         }
     }
+
+    public function test_office_manager_cannot_read_or_pause_student_batch_without_student_visibility_grant(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $targetOwnerMembershipId = FoundationSchema::member($actor['organization_id']);
+        foreach (['students.view', 'students.create', 'staff.view',
+            'crm_office_segments.view_students', 'crm_office_segments.manage_students',
+            'crm_office_segment_actions.execute_students', 'students.owner.assign'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = ['auth_session_id' => $actor['session_id']];
+        $student = app(StudentService::class)->create($actor['session_id'], [
+            'first_name' => 'Kursant', 'last_name' => 'Raport chroniony',
+            'birth_date' => '1990-01-01', 'no_pesel' => true,
+        ], (string) Str::uuid7());
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/office-segments', [
+            'subject_type' => 'student', 'name' => 'Raport tylko dla uprawnionych', 'filters' => [],
+        ])->assertCreated()->json();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'assign_student_record_owner',
+            'subject_type' => 'student',
+            'selection_mode' => 'all_segment',
+            'assigned_membership_id' => $targetOwnerMembershipId,
+        ])->assertOk()->assertJsonPath('count', 1)->json();
+        $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
+            'preview_token' => $preview['preview_token'],
+            'confirm_count' => 1,
+            'assigned_membership_id' => $targetOwnerMembershipId,
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()->json();
+
+        $managerMembershipId = FoundationSchema::member($actor['organization_id']);
+        $managerUserId = DB::table('organization_memberships')->where('id', $managerMembershipId)->value('user_id');
+        $managerSessionId = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $managerSessionId,
+            'user_id' => $managerUserId,
+            'organization_membership_id' => $managerMembershipId,
+            'token_or_framework_session_hash' => hash('sha256', $managerSessionId),
+            'created_at' => now(),
+        ]);
+        FoundationSchema::grant($managerMembershipId, 'sales_lead_tasks.manage', ['organization']);
+        $managerSession = ['auth_session_id' => $managerSessionId];
+
+        $this->withSession($managerSession)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'])
+            ->assertForbidden();
+        $this->withSession($managerSession)->postJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'].'/pause')
+            ->assertForbidden();
+        $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $managerMembershipId)
+            ->where('permission_code', 'crm_office_segments.view_students')->where('granted', true)->count());
+        $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $managerMembershipId)
+            ->where('permission_code', 'students.view')->where('granted', true)->count());
+
+        FoundationSchema::grant($managerMembershipId, 'crm_office_segments.view_students', ['organization']);
+        $this->withSession($managerSession)->getJson('/api/v1/sales/office-segments/bulk-action-reports/'.$report['batch_id'])
+            ->assertOk()->assertJsonPath('batch_id', $report['batch_id'])->assertJsonPath('total_count', 1);
+        $this->assertSame($student['id'], $report['results'][0]['record_id']);
+    }
+
+
 }

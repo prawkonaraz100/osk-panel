@@ -785,9 +785,10 @@ final class SalesOfficeSegmentBulkActionService
     private function requireBatchReportVisibility(string $sessionId, array $membership, \stdClass $batch): void
     {
         if ((string) $batch->actor_membership_id !== (string) $membership['id']) {
+            // Office managers may inspect another actor's batch only when they
+            // also hold the subject-specific visibility grant. Task management
+            // alone must never disclose student or lead records across scopes.
             $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'sales_lead_tasks.manage');
-
-            return;
         }
 
         if ($batch->subject_type === 'student') {
