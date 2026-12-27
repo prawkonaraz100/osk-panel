@@ -355,6 +355,32 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(1, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_cancelled')->count());
     }
 
+
+    public function test_series_reschedule_rechecks_course_lifecycle_state_at_preview_and_confirmation(): void
+    {
+        $fixture = $this->fixture();
+        $created = $this->createFutureSeries($fixture, 2);
+        app(\App\Modules\StudentsCourses\CourseEnrollmentService::class)->interrupt(
+            $fixture['actor']['session_id'], $fixture['course']['id'], 'Przerwa w szkoleniu', (string) Str::uuid7(), '"v1"',
+        );
+        $lesson = $created['created'][0];
+        $updates = [[
+            'training_session_id' => $lesson['id'], 'version' => 1,
+            'starts_at' => '2027-01-08T11:00:00+01:00', 'ends_at' => '2027-01-08T12:00:00+01:00',
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+        ]];
+        $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes/preview', ['operation' => 'reschedule', 'updates' => $updates]);
+        $preview->assertOk()->assertJsonPath('can_confirm', false)->assertJsonPath('results.0.reason', 'course_or_domain_state_conflict');
+        $before = DB::table('training_sessions')->where('id', $lesson['id'])->value('starts_at');
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', ['expected_series_version' => 1, 'updates' => $updates]);
+        $response->assertStatus(409)->assertJsonPath('results.0.reason', 'course_or_domain_state_conflict');
+        $this->assertSame($before, DB::table('training_sessions')->where('id', $lesson['id'])->value('starts_at'));
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $lesson['id'])->value('version'));
+        $this->assertSame(1, (int) DB::table('recurring_driving_lesson_series')->where('id', $created['series_id'])->value('version'));
+    }
+
     public function test_series_reschedule_rechecks_expired_resource_documents_at_preview_and_confirmation(): void
     {
         $fixture = $this->fixture();
