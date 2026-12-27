@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5CalendarRecurringSeriesMigrationPlan;
 use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
@@ -191,6 +192,20 @@ try {
             '--force' => true,
         ]) !== 0) {
             throw new RuntimeException('Browser work-time schema migration failed: '.Artisan::output());
+        }
+    }
+
+    // Recurring driving lesson series are installed only in this explicitly
+    // isolated browser database through their registered Stage-5 plan.
+    $recurringSeriesPlan = app(Stage5CalendarRecurringSeriesMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:calendar-recurring-series:controlled', [
+            '--plan' => $recurringSeriesPlan->identity(),
+            '--execution' => $recurringSeriesPlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser recurring-series schema migration failed: '.Artisan::output());
         }
     }
 
