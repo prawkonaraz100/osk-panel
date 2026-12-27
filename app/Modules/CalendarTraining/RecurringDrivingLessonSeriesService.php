@@ -389,7 +389,7 @@ final class RecurringDrivingLessonSeriesService
                 $join->on('ts.id', '=', 'o.training_session_id')->on('ts.organization_id', '=', 'o.organization_id');
             })
             ->where('o.organization_id', $organizationId)->where('o.series_id', $seriesId)
-            ->select(['o.occurrence_date', 'ts.*'])
+            ->select(['o.training_session_id as training_session_id', 'o.occurrence_date', 'ts.*'])
             ->orderBy('o.occurrence_date')->orderBy('ts.starts_at')
             ->get()->all());
     }
@@ -415,7 +415,7 @@ final class RecurringDrivingLessonSeriesService
                 $join->on('ts.id', '=', 'o.training_session_id')->on('ts.organization_id', '=', 'o.organization_id');
             })
             ->where('o.organization_id', $organizationId)->where('o.series_id', $seriesId)->where('ts.id', $trainingSessionId)
-            ->select(['ts.*', 'o.occurrence_date']);
+            ->select(['ts.*', 'o.training_session_id as training_session_id', 'o.occurrence_date']);
         if ($lock) {
             $query->lockForUpdate();
         }

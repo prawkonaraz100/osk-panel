@@ -296,7 +296,8 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
         ], $created['created']);
         $before = DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->orderBy('id')->pluck('starts_at')->all();
-        $claimsBefore = DB::table('calendar_resource_claims')->whereIn('training_session_id', array_column($updates, 'training_session_id'))->count();
+        $claimsBefore = DB::table('calendar_resource_claims')->where('claim_owner_kind', 'training_session')
+            ->whereIn('claim_owner_id', array_column($updates, 'training_session_id'))->count();
         $session = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
 
         $duplicateSelection = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
@@ -578,6 +579,9 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         }
 
         fclose($sockets[1]);
+        // Forked PDO handles share the inherited socket; reconnect the parent before releasing the child.
+        DB::purge();
+        DB::reconnect();
         fwrite($sockets[0], '1');
         fclose($sockets[0]);
         $parent = app(ResourceIdempotency::class)->execute(
@@ -652,7 +656,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         foreach ([
             'calendar.view', 'calendar.manage.organization',
             'students.view', 'students.create', 'courses.view', 'courses.create',
-            'training_sessions.view', 'training_sessions.create', 'training_sessions.edit', 'training_sessions.cancel',
+            'training_sessions.view', 'training_sessions.create', 'training_sessions.edit', 'training_sessions.cancel', 'courses.interrupt',
         ] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }

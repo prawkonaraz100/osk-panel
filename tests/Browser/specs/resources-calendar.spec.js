@@ -544,7 +544,7 @@ test('calendar creates a complete weekly series of practical driving lessons fro
     && item.vehicle_id === fixture.vehicle.id
     && item.location_id === fixture.location.id)).toBeTruthy()
   await expect(dialog).toHaveCount(0)
-  const calendarRange = new URLSearchParams({ from: '2027-01-01T00:00:00+01:00', to: '2027-02-01T00:00:00+01:00', 'event_type[]': 'driving_lesson' })
+  const calendarRange = new URLSearchParams({ from: '2026-09-01T00:00:00+02:00', to: '2026-10-01T00:00:00+02:00', 'event_type[]': 'driving_lesson' })
   const calendar = await getJson(page, '/api/v1/calendar/events?' + calendarRange.toString())
   const projectedSeries = calendar.filter(item => body.created.some(created => created.id === item.source_id))
   expect(projectedSeries).toHaveLength(3)
@@ -6917,12 +6917,12 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     await expect.poll(() => preflightResponses.length).toBe(3)
     expect(preflightRequests.map(request => request.starts_at)).toEqual([
       '2027-10-22T08:00:00.000Z',
-      '2027-10-29T09:00:00.000Z',
+      '2027-10-29T08:00:00.000Z',
       '2027-11-05T09:00:00.000Z',
     ])
     expect(preflightRequests.map(request => request.ends_at)).toEqual([
       '2027-10-22T09:00:00.000Z',
-      '2027-10-29T10:00:00.000Z',
+      '2027-10-29T09:00:00.000Z',
       '2027-11-05T10:00:00.000Z',
     ])
     expect((await Promise.all(preflightResponses.map(response => response.json()))).every(result => result.available)).toBeTruthy()
@@ -10069,10 +10069,10 @@ test.describe('Recurring lesson series on selected weekdays', () => {
     }
     await expect.poll(() => requests.length).toBe(4)
     expect(requests.map(request => request.starts_at)).toEqual([
-      '2027-01-08T08:00:00.000Z',
-      '2027-01-11T08:00:00.000Z',
-      '2027-01-13T08:00:00.000Z',
-      '2027-01-15T08:00:00.000Z',
+      '2027-01-08T09:00:00.000Z',
+      '2027-01-11T09:00:00.000Z',
+      '2027-01-13T09:00:00.000Z',
+      '2027-01-15T09:00:00.000Z',
     ])
 
     await dialog.getByRole('checkbox', { name: 'Śr' }).uncheck()
