@@ -26,11 +26,11 @@ final class Stage5CalendarRecurringSeriesMigrationPlan
 
     private const PLAN_BLOB = '40497ff31bc8328b5421425e73fbdbbe4d0d7f6a';
 
-    private const REGISTRY_BLOB = '4a72e73ee0f87df6d18aabcf79e8852a5d6fac25';
+    private const REGISTRY_BLOB = '8059c62e45201d73e5d986125e7ab393dbfe6b84';
 
     private const AUTHORITY_BLOB = 'a2421835d155e8f172a74051f18e7ba81671cf9f';
 
-    private const HELPER_BLOB = '5c31382ab72b6d763ae1af99072ab3d3de02a11c';
+    private const HELPER_BLOB = 'cc51b98b08b3cb16670ddf16ffa3771866580693';
     /** @var array<string,mixed> */
     private array $registry;
 

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "plan_git_blob": "40497ff31bc8328b5421425e73fbdbbe4d0d7f6a",
   "authority_git_blob": "a2421835d155e8f172a74051f18e7ba81671cf9f",
-  "helper_git_blob": "5c31382ab72b6d763ae1af99072ab3d3de02a11c",
+  "helper_git_blob": "cc51b98b08b3cb16670ddf16ffa3771866580693",
   "stage5_root": "database/migrations/stage5/calendar-recurring-series",
   "implemented_steps": [
     {
