@@ -67,7 +67,6 @@ changed_scope:
       - student_record_owner_is_stored_on_students_and_is_independent_of_course_enrollments
       - student_record_owner_bulk_action_uses_students_owner_assign_and_active_same_tenant_membership
       - student_owner_assigned_audit_payload_allowlists_owner_membership_id_as_a_tenant_scoped_reference
-      - bulk_action_audit_metadata_uses_bounded_reason_presence_flag_while_record_result_retains_detail
       - student_record_owner_bulk_action_deduplicates_students_with_multiple_courses_and_includes_students_without_courses
       - student_record_owner_bulk_action_rechecks_grant_at_preview_execution_and_resume_and_persists_per_student_audit
       - student_course_status_bulk_actions_persist_per_record_success_conflict_and_audit_without_partial_domain_writes
