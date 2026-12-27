@@ -51,7 +51,11 @@ final class SalesOfficeSegmentBulkActionService
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'courses.stage.change');
         }
         $subjectType = $payload['subject_type'] ?? null;
-        $allSegment = ($payload['selection_mode'] ?? 'current_page') === 'all_segment';
+        $selectionMode = (string) ($payload['selection_mode'] ?? 'current_page');
+        $allSegment = $selectionMode === 'all_segment';
+        if ($subjectType === 'student' && ($selectionMode === 'selected' || $selectionIds !== null)) {
+            throw ValidationException::withMessages(['selection_mode' => ['Ręczna selekcja rekordów jest dostępna wyłącznie dla segmentów leadów.']]);
+        }
         if ($allSegment && ($selectionIds !== null || $selectionPage !== 1)) {
             throw ValidationException::withMessages(['selection_mode' => ['Tryb całego segmentu nie łączy się z ręczną selekcją ani numerem strony.']]);
         }
