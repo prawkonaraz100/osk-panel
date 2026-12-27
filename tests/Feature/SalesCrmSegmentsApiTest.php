@@ -1483,7 +1483,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $functionName = 'fail_one_student_owner_audit_for_bulk_test';
         $triggerName = 'fail_one_student_owner_audit_for_bulk_test_trigger';
         DB::unprepared("CREATE FUNCTION {$functionName}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
-            IF NEW.action = 'student.owner_assigned' AND NEW.entity_id = '{$failedStudent['id']}'::uuid THEN
+            IF NEW.action = 'student.owner_assigned' AND NEW.entity_id = '{$failedStudent['id']}' THEN
                 RAISE EXCEPTION 'injected student owner audit failure' USING ERRCODE = '23514';
             END IF;
             RETURN NEW;
