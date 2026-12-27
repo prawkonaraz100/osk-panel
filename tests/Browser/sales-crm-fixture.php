@@ -105,7 +105,6 @@ if (($argv[2] ?? '') === 'bump-lead-version') {
     exit(0);
 }
 
-
 if (($argv[2] ?? '') === 'interrupt-course') {
     $courseId = $argv[3] ?? '';
     if (! Str::isUuid($courseId)) {

@@ -1420,5 +1420,4 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.interrupted')->count());
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'course.resumed')->count());
     }
-
 }
