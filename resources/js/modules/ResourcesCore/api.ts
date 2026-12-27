@@ -3,6 +3,16 @@ import { ref } from 'vue'
 export const officeContextChanged = ref(false)
 
 export type ApiErrorPayload = {
+  code?: string
+  message?: string
+  results?: Array<{
+    training_session_id: string
+    current_version: number
+    expected_version: number
+    eligible: boolean
+    reason: string
+    message?: string
+  }>
   error?: {
     code?: string
     message?: string
@@ -17,6 +27,7 @@ export class ApiError extends Error {
     public readonly code: string,
     message: string,
     public readonly fields: Record<string, string[]> = {},
+    public readonly payload: ApiErrorPayload = {},
   ) {
     super(message)
   }
@@ -105,9 +116,10 @@ export async function api<T>(
     if (payload.error?.code === 'OFFICE_CONTEXT_CHANGED') officeContextChanged.value = true
     throw new ApiError(
       response.status,
-      payload.error?.code ?? 'REQUEST_FAILED',
-      payload.error?.message ?? 'Nie udało się wykonać operacji.',
+      payload.error?.code ?? payload.code ?? 'REQUEST_FAILED',
+      payload.error?.message ?? payload.message ?? 'Nie udało się wykonać operacji.',
       payload.error?.fields ?? {},
+      payload,
     )
   }
 

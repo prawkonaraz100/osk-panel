@@ -23,7 +23,7 @@ const operation = ref<'reschedule' | 'cancel'>('reschedule')
 const reason = ref('')
 const preview = ref<Preview | null>(null)
 const previewSignature = ref('')
-const resultRows = ref<Array<{ training_session_id: string; status: string; version: number }>>([])
+const resultRows = ref<Array<{ training_session_id: string; status: string; version: number; reason?: string }>>([])
 const listBusy = ref(false)
 const detailBusy = ref(false)
 const previewBusy = ref(false)
@@ -178,9 +178,18 @@ async function confirmChanges(): Promise<void> {
     emit('updated')
   } catch (cause) {
     const message = cause instanceof ApiError ? cause.message : 'Operacja nie została wykonana. Odśwież serię i przygotuj nowy podgląd.'
+    const conflictResults = cause instanceof ApiError ? cause.payload.results : undefined
     const seriesId = detail.value?.id
     invalidatePreview()
     if (seriesId) await loadDetail(seriesId)
+    if (conflictResults?.length) {
+      resultRows.value = conflictResults.map((item) => ({
+        training_session_id: item.training_session_id,
+        status: item.eligible ? 'Gotowe' : 'Konflikt',
+        version: item.current_version,
+        reason: item.message ?? item.reason,
+      }))
+    }
     error.value = message
   } finally {
     saving.value = false
@@ -464,7 +473,7 @@ async function confirmChanges(): Promise<void> {
               v-for="item in resultRows"
               :key="item.training_session_id"
             >
-              {{ item.training_session_id.slice(0, 8) }} · {{ item.status }} · v{{ item.version }}
+              {{ item.training_session_id.slice(0, 8) }} · {{ item.reason ?? item.status }} · v{{ item.version }}
             </p>
           </div>
         </template>
