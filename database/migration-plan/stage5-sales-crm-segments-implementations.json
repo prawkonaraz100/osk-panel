@@ -84,6 +84,15 @@
       "file_git_blob": "ff8b7e1a6aa1d32da4299bf622c4b456aa3732d7",
       "restart_classification": "manual_review",
       "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000008_add_student_owner_membership.php",
+      "migration_name": "2026_12_27_000008_add_student_owner_membership",
+      "file_git_blob": "c5530df27f6b8a1ef15d921536d7bcdfc4a65cae",
+      "restart_classification": "manual_review",
+      "safe_down": false
     }
   ],
   "claim_any_DDL_implemented": true,
