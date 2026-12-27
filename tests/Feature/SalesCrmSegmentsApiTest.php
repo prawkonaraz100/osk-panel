@@ -1191,6 +1191,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(1, DB::table('sales_lead_tasks')->where('organization_id', $owner['organization_id'])->count());
         $this->assertNotSame($ownerLead['id'], $memberLead['id']);
     }
+
     public function test_office_student_bulk_course_status_actions_cancel_and_restore_with_mixed_results(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
@@ -1276,5 +1277,4 @@ final class SalesCrmSegmentsApiTest extends TestCase
         }
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
     }
-
 }
