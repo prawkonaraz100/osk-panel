@@ -248,5 +248,11 @@ office_segments:
     student_owner_assignment_requires: [courses.edit, crm_office_segment_actions.execute_students]
     student_owner_assignment_reuses_course_update_command: true
     student_owner_membership_must_be_active_in_same_organization: true
+    student_record_owner_assignment_target: students.owner_membership_id
+    student_record_owner_assignment_is_independent_from_course_owner_and_lead_instructor: true
+    student_record_owner_assignment_requires: [students.owner.assign, staff.view, crm_office_segment_actions.execute_students]
+    student_record_owner_membership_must_be_active_in_same_organization: true
+    student_record_owner_audit_reference_allowed_by_database_lifecycle_policy: owner_membership_id
+    student_record_owner_audit_requires_per_record_domain_event: true
     course_owner_picker: GET /course-owner-members guarded_by_courses.edit
     no_delete_or_archive_or_finance_mutation: true

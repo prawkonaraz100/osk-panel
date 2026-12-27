@@ -90,3 +90,8 @@ The lifecycle event catalog now includes `resumed`, and the same database guard 
 ## Append-only history fixture reset
 
 The deterministic test reset now uses PostgreSQL `TRUNCATE` for `course_enrollment_lifecycle_events` and `training_hour_ledger_entries`, both append-only evidence tables. It no longer issues row-level `DELETE` against those tables. This is confined to the isolated synthetic test database; production triggers remain installed and unchanged.
+
+
+## Database lifecycle audit allowlist correction
+
+The repeated student-owner bulk failures were not caused by the PHP payload validator alone. The PostgreSQL `events_audit_log_payload_policy` trigger still omitted `owner_membership_id` from the `resources.lifecycle.v1` allowlist, so the database rejected the owner audit event with SQLSTATE 23514 and the per-record savepoint correctly rolled back the owner update. The controlled Stage-5 migration `2026_12_27_000010_extend_lifecycle_audit_owner_reference` replaces only that reviewed trigger definition, adding the tenant-scoped membership reference while retaining the closed allowlist and all sensitive-key checks. Feature coverage exercises the real PostgreSQL trigger path; arbitrary payload keys remain rejected.

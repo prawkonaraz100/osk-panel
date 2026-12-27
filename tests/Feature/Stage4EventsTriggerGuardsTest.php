@@ -57,6 +57,17 @@ final class Stage4EventsTriggerGuardsTest extends TestCase
 
             $actor = FoundationSchema::actor();
             $requestId = (string) Str::uuid7();
+            $studentOwnerMembershipId = FoundationSchema::member($actor['organization_id']);
+            $studentOwnerAudit = app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                $actor['organization_id'], $actor['membership_id'], $actor['user_id'],
+                'student.owner_assigned', 'student', (string) Str::uuid7(), (string) Str::uuid7(),
+                ['fields' => ['owner_membership_id'], 'owner_membership_id' => null],
+                ['fields' => ['owner_membership_id'], 'owner_membership_id' => $studentOwnerMembershipId],
+            );
+            $this->assertSame($studentOwnerMembershipId, json_decode(
+                (string) DB::table('audit_logs')->where('id', $studentOwnerAudit['audit_log_id'])->value('after_redacted_json'),
+                true, 512, JSON_THROW_ON_ERROR,
+            )['owner_membership_id']);
             $triple = app(AtomicAuditOutbox::class)->recordOrganizationEvent(
                 $actor['organization_id'],
                 $actor['membership_id'],

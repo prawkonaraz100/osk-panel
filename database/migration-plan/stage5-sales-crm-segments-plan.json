@@ -3,7 +3,7 @@
   "extension_id": "sales_crm_segments_v1",
   "source": {
     "authority_path": "specs/database/sales-crm-segments.yml",
-    "authority_git_blob": "5309419c4a87f8f471e0eed19427d6c231c285ab"
+    "authority_git_blob": "eea587f5cdb99857d2476751a7cf8d9adcc783b8"
   },
   "phase_order": [
     "preflight",
@@ -31,7 +31,7 @@
     {
       "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
       "type": "office_segment_bulk_action_previews_batches_and_per_record_results",
-      "object_name": "sales_office_bulk_action_previews,sales_office_bulk_action_batches,sales_office_bulk_action_results,course_enrollments.owner_membership_id,unbounded_office_bulk_action_aggregate_counters,resumable_bulk_batch_status_next_offset_and_stop_checkpoint",
+      "object_name": "sales_office_bulk_action_previews,sales_office_bulk_action_batches,sales_office_bulk_action_results,course_enrollments.owner_membership_id,unbounded_office_bulk_action_aggregate_counters,resumable_bulk_batch_status_next_offset_and_stop_checkpoint,students.owner_membership_id,resources.lifecycle.v1.owner_membership_id_audit_reference",
       "phases": [
         "expand"
       ],

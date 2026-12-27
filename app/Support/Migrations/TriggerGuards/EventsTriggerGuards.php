@@ -169,7 +169,7 @@ BEGIN
                 END IF;
             ELSIF v_policy.payload_validator_code = 'resources.lifecycle.v1' THEN
                 IF NOT (v_key = ANY (ARRAY[
-                    'fields', 'state', 'document_type', 'membership_id', 'archived', 'has_login_account'
+                    'fields', 'state', 'document_type', 'membership_id', 'owner_membership_id', 'archived', 'has_login_account'
                 ]::text[])) THEN
                     RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'audit payload key is not allowlisted by lifecycle policy';
                 END IF;

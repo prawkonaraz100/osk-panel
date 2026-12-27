@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "plan_git_blob": "1d9253fb9874c914b4cc5782c3add1d4d4996692",
+  "plan_git_blob": "b802152c71e21d7e148da1e2b8b7b8d8d61eca9f",
   "helper_git_blob": "7052eeeba9ae0f7a68e3a5c372724304c8bb4be6",
   "stage5_root": "database/migrations/stage5/sales-crm-segments",
   "implemented_steps": [
@@ -100,6 +100,15 @@
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000009_extend_course_lifecycle_resume_event_catalog.php",
       "migration_name": "2026_12_27_000009_extend_course_lifecycle_resume_event_catalog",
       "file_git_blob": "c6ab08f5295b5e9855f278e98d04cbdd84252848",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-OFFICE-BULK-ACTIONS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000010_extend_lifecycle_audit_owner_reference.php",
+      "migration_name": "2026_12_27_000010_extend_lifecycle_audit_owner_reference",
+      "file_git_blob": "211402c51785f88f1f0b3534998ce8c994f1ab71",
       "restart_classification": "manual_review",
       "safe_down": false
     }
