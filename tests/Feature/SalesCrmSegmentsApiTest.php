@@ -1347,7 +1347,6 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(2, DB::table('sales_office_bulk_action_batches')->where('organization_id', $actor['organization_id'])->count());
     }
 
-
     public function test_office_student_bulk_interrupt_resume_is_audited_mixed_and_rechecks_grants(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();

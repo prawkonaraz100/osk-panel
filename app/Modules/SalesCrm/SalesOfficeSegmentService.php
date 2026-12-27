@@ -43,6 +43,7 @@ final class SalesOfficeSegmentService
         $total = (clone $query)->count('s.id');
         $rows = $query->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('s.id')
             ->forPage($page, $perPage)->get(['s.id', 's.first_name', 's.last_name', 's.owner_membership_id', 's.version']);
+
         return [
             'subject_type' => 'student',
             'data' => array_values($rows->map(static fn ($row): array => [

@@ -480,7 +480,6 @@ final class CourseEnrollmentService
         });
     }
 
-
     /** @return array<string,mixed> */
     public function interrupt(string $sessionId, string $courseId, string $reason, string $requestId, ?string $expectedTag): array
     {

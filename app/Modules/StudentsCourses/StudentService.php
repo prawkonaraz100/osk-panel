@@ -379,11 +379,11 @@ final class StudentService
         });
     }
 
-
     /** @return array<string,mixed> */
     public function assignOwner(string $sessionId, string $studentId, string $ownerMembershipId, string $requestId, ?string $expectedTag): array
     {
         $actor = $this->scopeAuthorizer->requireStudentTarget($sessionId, 'students.owner.assign', $studentId);
+
         return DB::transaction(function () use ($actor, $studentId, $ownerMembershipId, $requestId, $expectedTag): array {
             $row = DB::table('students')->where('organization_id', $actor['organization_id'])->where('id', $studentId)->lockForUpdate()->first();
             if ($row === null || $row->archived_at !== null) {
