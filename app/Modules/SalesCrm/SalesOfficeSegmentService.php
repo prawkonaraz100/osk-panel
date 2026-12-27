@@ -97,6 +97,44 @@ final class SalesOfficeSegmentService
             return ['subject_type' => 'student', 'data' => [], 'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => 0, 'last_page' => 1]];
         }
 
+
+        if ($filters === []) {
+            $latestCourses = DB::table('course_enrollments as course')
+                ->selectRaw('DISTINCT ON (course.organization_id, course.student_id) course.organization_id, course.student_id, course.id, course.training_stage, course.started_at, course.version, course.lead_instructor_id, course.driving_category_id')
+                ->orderBy('course.organization_id')->orderBy('course.student_id')
+                ->orderByDesc('course.started_at')->orderByDesc('course.id');
+            $studentQuery = DB::table('students as s')
+                ->leftJoinSub($latestCourses, 'c', function ($join): void {
+                    $join->on('c.organization_id', '=', 's.organization_id')->on('c.student_id', '=', 's.id');
+                })
+                ->leftJoin('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
+                ->where('s.organization_id', $organizationId)->whereNull('s.archived_at')
+                ->when($visible !== null, fn ($q) => $q->whereIn('s.id', $visible));
+            $total = (clone $studentQuery)->count('s.id');
+            $rows = $studentQuery->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('s.id')
+                ->forPage($page, $perPage)->get([
+                    's.id as student_id', 's.first_name', 's.last_name', 's.owner_membership_id', 's.version as student_version',
+                    'c.id as course_id', 'c.training_stage', 'c.started_at', 'c.version as course_version', 'c.lead_instructor_id',
+                    'd.code as category',
+                ]);
+            return [
+                'subject_type' => 'student',
+                'data' => array_values($rows->map(static fn ($row): array => [
+                    'id' => (string) $row->student_id,
+                    'course_id' => $row->course_id === null ? null : (string) $row->course_id,
+                    'label' => trim((string) $row->first_name.' '.(string) $row->last_name),
+                    'category' => $row->category === null ? null : (string) $row->category,
+                    'stage' => $row->training_stage === null ? null : (string) $row->training_stage,
+                    'version' => $row->course_version === null ? 0 : (int) $row->course_version,
+                    'student_version' => (int) $row->student_version,
+                    'lead_instructor_id' => $row->lead_instructor_id === null ? null : (string) $row->lead_instructor_id,
+                    'owner_membership_id' => $row->owner_membership_id === null ? null : (string) $row->owner_membership_id,
+                    'started_at' => $row->started_at === null ? null : CarbonImmutable::parse($row->started_at)->utc()->toIso8601String(),
+                ])->all()),
+                'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))],
+            ];
+        }
+
         $query = DB::table('students as s')
             ->join('course_enrollments as c', function ($join): void {
                 $join->on('c.organization_id', '=', 's.organization_id')->on('c.student_id', '=', 's.id');
