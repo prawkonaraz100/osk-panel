@@ -10,6 +10,7 @@ import BulkDrivingLessonCancelPanel from './BulkDrivingLessonCancelPanel.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
+import RecurringDrivingLessonSeriesManager from './RecurringDrivingLessonSeriesManager.vue'
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import CalendarDayCopyPanel from './CalendarDayCopyPanel.vue'
 import CalendarInstructorWeekCopyPanel from './CalendarInstructorWeekCopyPanel.vue'
@@ -6430,6 +6431,14 @@ function handleError(caught: unknown): void {
       :vehicles="vehicles"
       :locations="locations"
       @created="loadEvents"
+    />
+
+    <RecurringDrivingLessonSeriesManager
+      :organization-timezone="organizationTimezone"
+      :instructors="staff"
+      :vehicles="vehicles"
+      :locations="locations"
+      @updated="loadEvents"
     />
 
     <CalendarLessonEditor

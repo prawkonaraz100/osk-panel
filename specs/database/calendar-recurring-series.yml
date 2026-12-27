@@ -1,0 +1,91 @@
+meta:
+  project: osk-panel
+  scope: calendar_recurring_driving_lesson_series
+  status: IMPLEMENTED
+  decided_at: 2026-12-27
+  authority: docs/618-calendar-recurring-series-lifecycle.md
+
+product_boundary:
+  canonical_training_session_remains_authoritative: true
+  series_is_tenant_scoped_grouping_and_scheduling_metadata: true
+  legacy_lessons_are_not_backfilled_or_guessed_into_series: true
+  only_future_planned_occurrences_without_attendance_are_mutable: true
+  completed_cancelled_past_or_attended_occurrences_are_immutable: true
+  external_communications: false
+  payments_or_paid_providers: false
+  automatic_booking_or_publication: false
+
+activation:
+  global_env: null
+  organization_setting: null
+  automatic_activation: false
+  automatic_permission_grants: false
+  new_permission_codes: []
+
+permissions:
+  view: training_sessions.view
+  reschedule: training_sessions.edit
+  cancel: training_sessions.cancel
+  default_deny: true
+  tenant_scope_checked_before_permission: true
+
+schema:
+  series_table: recurring_driving_lesson_series
+  occurrence_table: recurring_driving_lesson_series_occurrences
+  event_table: recurring_driving_lesson_series_events
+  tenant_key: organization_id
+  canonical_lesson_table: training_sessions
+  append_only_events: true
+  immutable_occurrence_membership: true
+  constraints:
+    - composite organization foreign key to course_enrollments
+    - composite organization foreign key to instructor, vehicle, location and actor membership
+    - composite organization and course foreign keys from occurrence to series and canonical training session
+    - occurrence membership is immutable after creation
+    - one series membership per canonical training session
+    - append-only event trigger
+  history:
+    - no hard deletion of series or occurrence links
+    - no mutation of completed, cancelled, past or attended lessons
+    - each canonical lesson update/cancel uses existing versioned domain command and audit outbox
+
+operations:
+  preview:
+    side_effect_free: true
+    includes_per_occurrence_eligibility_conflicts_and_document_warnings: true
+  confirmation:
+    explicit: true
+    series_and_occurrence_versions_required: true
+    revalidates_tenant_permissions_course_resources_documents_claims: true
+    transaction_scope: entire_selected_occurrence_set
+    conflict_behavior: rollback_every_occurrence
+  idempotency:
+    required_uuid_header: true
+    key_scope: organization_and_operation
+    same_payload_replay: same_result
+    different_payload_reuse: conflict
+
+migration:
+  strategy: controlled_stage5_extension
+  plan_file: database/migration-plan/stage5-calendar-recurring-series-plan.json
+  registry_file: database/migration-plan/stage5-calendar-recurring-series-implementations.json
+  root: database/migrations/stage5/calendar-recurring-series
+  phases: [preflight, expand, validate]
+  node_id: S5CAL-RECURRING-SERIES
+  restart_classification: manual_review
+  safe_down: false
+  ordinary_laravel_migrate_discovery: false
+
+acceptance:
+  - tenant_isolation_and_composite_foreign_keys
+  - default_deny_for_view_edit_and_cancel
+  - persistent_series_identity_and_explicit_occurrence_links
+  - preview_is_side_effect_free_and_per_occurrence
+  - stale_series_and_occurrence_versions_rejected
+  - resource_conflict_and_document_expiry_rechecked
+  - all_or_nothing_multi_occurrence_mutation
+  - cancellation_requires_reason_and_uses_canonical_lifecycle
+  - completed_cancelled_past_and_attended_history_unchanged
+  - concurrent_idempotent_confirmation_has_one_effect
+  - chromium_office_preview_confirm_result_flow
+  - no_notifications_no_external_providers_no_payments

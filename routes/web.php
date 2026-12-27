@@ -345,6 +345,11 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/calendar/driving-lessons', [CalendarDrivingLessonController::class, 'create']);
     Route::post('/calendar/driving-lessons/bulk-copy', [CalendarDrivingLessonController::class, 'bulkCopy']);
     Route::post('/calendar/driving-lessons/series', [RecurringDrivingLessonSeriesController::class, 'create']);
+    Route::get('/calendar/driving-lesson-series', [RecurringDrivingLessonSeriesController::class, 'index']);
+    Route::get('/calendar/driving-lesson-series/{seriesId}', [RecurringDrivingLessonSeriesController::class, 'show'])->whereUuid('seriesId');
+    Route::post('/calendar/driving-lesson-series/{seriesId}/changes/preview', [RecurringDrivingLessonSeriesController::class, 'preview'])->whereUuid('seriesId');
+    Route::post('/calendar/driving-lesson-series/{seriesId}/changes', [RecurringDrivingLessonSeriesController::class, 'reschedule'])->whereUuid('seriesId');
+    Route::post('/calendar/driving-lesson-series/{seriesId}/cancellations', [RecurringDrivingLessonSeriesController::class, 'cancel'])->whereUuid('seriesId');
     Route::post('/calendar/driving-lessons/bulk-reschedule', [TrainingSessionController::class, 'bulkReschedule']);
     Route::post('/calendar/driving-lessons/bulk-assign', [TrainingSessionController::class, 'bulkAssign']);
     Route::post('/calendar/driving-lessons/bulk-cancel', [TrainingSessionController::class, 'bulkCancel']);

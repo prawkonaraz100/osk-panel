@@ -2,6 +2,8 @@
 
 use App\Console\Commands\CalendarInternalWaitlistMigrationCommand;
 use App\Console\Commands\CalendarInternalWaitlistMigrationPlanValidateCommand;
+use App\Console\Commands\CalendarRecurringSeriesMigrationCommand;
+use App\Console\Commands\CalendarRecurringSeriesMigrationPlanValidateCommand;
 use App\Console\Commands\CalendarWorktimeMigrationCommand;
 use App\Console\Commands\CrmCommunicationTemplatesMigrationCommand;
 use App\Console\Commands\CrmCommunicationTemplatesMigrationPlanValidateCommand;
@@ -33,7 +35,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
-    ->withCommands([CalendarInternalWaitlistMigrationCommand::class, CalendarInternalWaitlistMigrationPlanValidateCommand::class, GroupTheoryAttendanceMigrationCommand::class, GroupTheoryAttendanceMigrationPlanValidateCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmAccessMigrationCommand::class, SalesCrmLeadsMigrationCommand::class, CalendarWorktimeMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class, CrmRecordNotesMigrationCommand::class, CrmCommunicationTemplatesMigrationCommand::class, PublicInquiriesMigrationCommand::class, CrmCommunicationTemplatesMigrationPlanValidateCommand::class])
+    ->withCommands([CalendarInternalWaitlistMigrationCommand::class, CalendarInternalWaitlistMigrationPlanValidateCommand::class, GroupTheoryAttendanceMigrationCommand::class, GroupTheoryAttendanceMigrationPlanValidateCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmAccessMigrationCommand::class, SalesCrmLeadsMigrationCommand::class, CalendarWorktimeMigrationCommand::class, CalendarRecurringSeriesMigrationCommand::class, CalendarRecurringSeriesMigrationPlanValidateCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class, CrmRecordNotesMigrationCommand::class, CrmCommunicationTemplatesMigrationCommand::class, PublicInquiriesMigrationCommand::class, CrmCommunicationTemplatesMigrationPlanValidateCommand::class])
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',

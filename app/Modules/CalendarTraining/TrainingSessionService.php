@@ -165,7 +165,7 @@ final class TrainingSessionService
         ?string $vehicleId,
         string $startsAt,
     ): array {
-        $lessonDate = CarbonImmutable::parse($startsAt)->setTimezone('Europe/Warsaw')->toDateString();
+        $lessonDate = CarbonImmutable::parse($startsAt)->setTimezone(CalendarOrganizationTimezone::forOrganization($organizationId))->toDateString();
         $warningThrough = CarbonImmutable::parse($lessonDate)->addDays(30)->toDateString();
         $documents = [];
 

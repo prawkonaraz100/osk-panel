@@ -914,6 +914,7 @@ components:
         id: { type: string, format: uuid }
         source_kind: { type: string, enum: [calendar_event, availability_slot_booking, training_session, group_training_session, staff_document, vehicle_document, important_date], readOnly: true }
         source_id: { type: string, readOnly: true }
+        recurring_series_id: { type: [string, 'null'], format: uuid, readOnly: true }
         course_enrollment_id: { type: [string, 'null'], format: uuid, readOnly: true }
         event_type: { type: string, enum: [general_event, driving_lesson, group_theory_session, important_date] }
         name: { type: [string, 'null'] }

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "extension_id": "calendar_recurring_driving_lesson_series_v1",
+  "source": {
+    "authority_path": "specs/database/calendar-recurring-series.yml",
+    "authority_git_blob": "a2421835d155e8f172a74051f18e7ba81671cf9f"
+  },
+  "phase_order": [
+    "preflight",
+    "expand",
+    "validate"
+  ],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CAL-RECURRING-SERIES",
+      "type": "tenant_tables",
+      "object_name": "recurring_driving_lesson_series",
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
+}

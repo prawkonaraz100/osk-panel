@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5CalendarRecurringSeriesMigrationPlan;
 use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
@@ -194,6 +195,20 @@ try {
         }
     }
 
+    // Recurring driving lesson series are installed only in this explicitly
+    // isolated browser database through their registered Stage-5 plan.
+    $recurringSeriesPlan = app(Stage5CalendarRecurringSeriesMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:calendar-recurring-series:controlled', [
+            '--plan' => $recurringSeriesPlan->identity(),
+            '--execution' => $recurringSeriesPlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser recurring-series schema migration failed: '.Artisan::output());
+        }
+    }
+
     // Fail at bootstrap rather than letting the learner UI collapse a missing
     // schema into a generic HTTP 503 several steps later in Chromium.
     foreach ([
@@ -221,6 +236,9 @@ try {
         'sales_lead_privacy_holds' => Schema::hasTable('sales_lead_privacy_holds'),
         'sales_lead_privacy_hold_events' => Schema::hasTable('sales_lead_privacy_hold_events'),
         'sales_leads.anonymized_at' => Schema::hasColumn('sales_leads', 'anonymized_at'),
+        'recurring_driving_lesson_series' => Schema::hasTable('recurring_driving_lesson_series'),
+        'recurring_driving_lesson_series_occurrences' => Schema::hasTable('recurring_driving_lesson_series_occurrences'),
+        'recurring_driving_lesson_series_events' => Schema::hasTable('recurring_driving_lesson_series_events'),
         'group_training_sessions' => Schema::hasTable('group_training_sessions'),
         'group_training_session_participants' => Schema::hasTable('group_training_session_participants'),
         'group_training_attendance_events' => Schema::hasTable('group_training_attendance_events'),
