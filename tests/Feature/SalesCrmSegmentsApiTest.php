@@ -1324,7 +1324,8 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $report = $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
             'preview_token' => $preview['preview_token'], 'confirm_count' => 2, 'assigned_membership_id' => $assignee,
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
-            ->assertJsonPath('total_count', 2)->assertJsonPath('success_count', 2)->assertJsonPath('status', 'completed')->json();
+            ->assertJsonPath('total_count', 2)->assertJsonPath('status', 'completed')->json();
+        $this->assertSame(2, $report['success_count'], 'Student owner bulk results: '.json_encode($report['results'], JSON_THROW_ON_ERROR));
 
         $this->assertSame($assignee, DB::table('students')->where('id', $withoutCourse['id'])->value('owner_membership_id'));
         $this->assertSame($assignee, DB::table('students')->where('id', $withCourses['id'])->value('owner_membership_id'));
