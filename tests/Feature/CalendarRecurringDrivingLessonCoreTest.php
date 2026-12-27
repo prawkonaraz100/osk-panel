@@ -489,7 +489,6 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.cancel')->exists());
     }
 
-
     public function test_foundation_reset_truncates_immutable_series_membership_before_deleting_sessions(): void
     {
         $fixture = $this->fixture();
@@ -541,6 +540,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
                         $body = app(RecurringDrivingLessonSeriesService::class)->reschedule(
                             $fixture['actor']['session_id'], $created['series_id'], 1, $updates, $requestId,
                         );
+
                         return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $created['series_id'], 'body' => $body];
                     },
                 );
@@ -564,6 +564,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
                 $body = app(RecurringDrivingLessonSeriesService::class)->reschedule(
                     $fixture['actor']['session_id'], $created['series_id'], 1, $updates, $requestId,
                 );
+
                 return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $created['series_id'], 'body' => $body];
             },
         );
