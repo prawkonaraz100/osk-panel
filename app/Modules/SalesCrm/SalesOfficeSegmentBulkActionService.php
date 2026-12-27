@@ -119,7 +119,7 @@ final class SalesOfficeSegmentBulkActionService
         } else {
             $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'crm_office_segment_actions.execute_students');
             $filters = $this->officeSegments->savedStudentSegmentFilters($sessionId, $segmentId);
-            if ($action === 'assign_student_record_owner') {
+            if ($action === 'assign_student_record_owner' && $allSegment) {
                 $firstPage = $this->officeSegments->listStudentOwnerCandidates($sessionId, $segmentId, 1, 50);
                 $members = [];
                 for ($pageNumber = 1; $pageNumber <= (int) $firstPage['meta']['last_page']; $pageNumber++) {
@@ -127,6 +127,11 @@ final class SalesOfficeSegmentBulkActionService
                     array_push($members, ...$candidatePage['data']);
                 }
                 $selectionMeta = ['page' => 1, 'per_page' => 50, 'total' => (int) $firstPage['meta']['total'], 'last_page' => (int) $firstPage['meta']['last_page']];
+                $context = $members;
+            } elseif ($action === 'assign_student_record_owner') {
+                $page = $this->officeSegments->listStudentOwnerCandidates($sessionId, $segmentId, $selectionPage, $selectionPerPage);
+                $members = $page['data'];
+                $selectionMeta = $page['meta'];
                 $context = $members;
             } elseif ($allSegment) {
                 $firstPage = $this->officeSegments->list($sessionId, 'student', $filters, 1, 50);

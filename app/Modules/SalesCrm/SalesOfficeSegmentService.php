@@ -165,7 +165,7 @@ final class SalesOfficeSegmentService
         $rows = $query->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.started_at')->orderBy('s.id')->orderBy('c.id')
             ->forPage($page, $perPage)->get([
                 's.id as student_id', 's.first_name', 's.last_name',
-                'c.id as course_id', 'c.training_stage', 'c.started_at', 'c.version as course_version', 'c.lead_instructor_id', 'c.owner_membership_id',
+                'c.id as course_id', 'c.training_stage', 'c.started_at', 'c.version as course_version', 'c.lead_instructor_id', 's.owner_membership_id',
                 'd.code as category',
             ]);
 
