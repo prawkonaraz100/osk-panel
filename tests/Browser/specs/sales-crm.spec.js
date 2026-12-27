@@ -3834,6 +3834,7 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect(staffResponse.status()).toBe(201)
   const instructor = await staffResponse.json()
   const courseIds = []
+  const studentIds = []
   const studentNames = ['Kursant OwnerFirst', 'Kursant OwnerSecond']
   for (let index = 0; index < studentNames.length; index += 1) {
     const studentResponse = await page.request.post('/api/v1/students', {
@@ -3842,6 +3843,7 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
     })
     expect(studentResponse.status()).toBe(201)
     const student = await studentResponse.json()
+    studentIds.push(student.id)
     const courseResponse = await page.request.post('/api/v1/students/' + student.id + '/course-enrollments', {
       headers: { ...headers, 'Idempotency-Key': randomUUID() },
       data: {
@@ -3855,6 +3857,15 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
     expect(courseResponse.status()).toBe(201)
     courseIds.push((await courseResponse.json()).id)
   }
+
+
+  const noCourseStudentResponse = await page.request.post('/api/v1/students', {
+    headers: { ...headers, 'Idempotency-Key': randomUUID() },
+    data: { first_name: 'Kursant', last_name: 'BezZapisu', birth_date: '1990-01-01', no_pesel: true },
+  })
+  expect(noCourseStudentResponse.status()).toBe(201)
+  const noCourseStudent = await noCourseStudentResponse.json()
+  studentIds.push(noCourseStudent.id)
 
   // The student segment panel is intentionally mounted whenever its view grants are present;
   // opening office segmentation activates (and refreshes) its owner picker without remounting it.
@@ -3915,6 +3926,26 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect((await secondCourse.json()).owner_membership_id).toBe(concurrentOwnerMembershipId)
   expect((await firstCourse.json()).lead_instructor_id).toBe(instructor.id)
   expect((await secondCourse.json()).lead_instructor_id).toBe(instructor.id)
+
+
+  // Student owner is stored on the Student record, not on any individual course enrollment.
+  await sharedActions.getByLabel('Operacja').selectOption('assign_student_record_owner')
+  await expect(sharedActions.getByRole('region', { name: 'Masowe przypisanie właściciela kursanta' })).toBeVisible()
+  await ownerPicker.selectOption({ index: 1 })
+  const studentOwnerPreview = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions/preview', 'POST')
+  await sharedActions.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
+  expect((await studentOwnerPreview).status()).toBe(200)
+  await expect(sharedActions.getByRole('dialog')).toContainText('Dokładny zakres: 3 rekordów')
+  await sharedActions.getByRole('checkbox', { name: /Potwierdzam operację dla dokładnie 3 rekordów/ }).check()
+  const studentOwnerExecution = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions', 'POST')
+  await sharedActions.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
+  expect((await studentOwnerExecution).status()).toBe(200)
+  expect(await (await studentOwnerExecution).json()).toMatchObject({ total_count: 3, success_count: 3, conflict_count: 0, status: 'completed' })
+  for (const studentId of studentIds) {
+    const student = await page.request.get('/api/v1/students/' + studentId, { headers })
+    expect(student.status()).toBe(200)
+    expect((await student.json()).owner_membership_id).toBeTruthy()
+  }
 
   await sharedActions.getByLabel('Operacja').selectOption('transition_course_stage')
   await sharedActions.getByLabel('Docelowy etap').selectOption('theory')
