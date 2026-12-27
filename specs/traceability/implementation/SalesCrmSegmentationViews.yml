@@ -26,6 +26,8 @@ changed_scope:
       - app/Modules/SalesCrm/SalesOfficeSegmentBulkActionController.php
       - database/seeders/FoundationReferenceCatalogSeeder.php
       - specs/security/permissions.yml
+      - app/Modules/IdentityTenant/RegistrationService.php
+      - tests/Feature/AuthRegistrationCoreTest.php
       - database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000008_add_student_owner_membership.php
       - app/Modules/StudentsCourses/StudentCourseController.php
       - app/Modules/SalesCrm/SalesOfficeSegmentController.php
@@ -56,7 +58,8 @@ changed_scope:
       - student_course_status_bulk_cancel_and_restore_reuse_course_enrollment_lifecycle_commands_with_course_version_preconditions
       - student_course_status_bulk_actions_require_explicit_courses_cancel_or_courses_restore_grants_at_preview_execution_and_resume
       - course_interrupt_and_resume_commands_require_separate_courses_interrupt_and_courses_resume_grants_and_non_empty_reasons
-      - courses_interrupt_resume_and_students_owner_assign_are_registered_in_the_permission_catalog_with_student_scoped_grants_and_default_deny
+      - courses_interrupt_resume_and_students_owner_assign_are_registered_in_sales_crm_bulk_actions_group_with_student_scoped_grants_and_default_deny
+      - sales_crm_bulk_actions_group_is_excluded_from_owner_registration_template_and_is_not_auto_granted_to_any_default_role
       - course_interrupt_and_resume_commands_write_versioned_lifecycle_history_and_per_record_audit_events
       - student_record_owner_is_stored_on_students_and_is_independent_of_course_enrollments
       - student_record_owner_bulk_action_uses_students_owner_assign_and_active_same_tenant_membership

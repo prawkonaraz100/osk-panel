@@ -359,3 +359,8 @@ Dla każdej grupy permissions:
 - concurrent owner demotions nie mogą oba zakończyć się powodzeniem,
 - stale authorization cache nie przeżywa zmiany `authorization_version`,
 - revoke elevated permission obowiązuje najpóźniej przy następnym autoryzowanym request.
+
+
+### OSK office bulk-action permissions
+
+The `sales_crm_bulk_actions` permission group contains `courses.interrupt`, `courses.resume` and `students.owner.assign`. All three use the `student_scoped` profile and are absent from default role-template grants. The group is explicitly excluded from the Owner registration template; an organization must grant each permission deliberately. The existing course-enrollment owner permission remains separate from the Student-record owner permission.
