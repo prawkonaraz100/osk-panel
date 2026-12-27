@@ -1522,6 +1522,4 @@ final class SalesCrmSegmentsApiTest extends TestCase
             DB::unprepared("DROP FUNCTION IF EXISTS {$functionName}()");
         }
     }
-
-
 }
