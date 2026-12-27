@@ -1,0 +1,154 @@
+module: SalesCrm
+core_traceability_modules:
+  - sales_crm
+  - students_courses
+  - student_finance
+  - student_progress
+changed_scope:
+  - evidence: docs/621-crm-segmentation-saved-views-bulk-actions.md + docs/567-crm-a29-private-segments-bulk-actions.md + docs/290-sales-crm-bulk-lead-assignment.md + docs/394-sales-crm-bulk-follow-up-task-planning.md + app/Modules/SalesCrm/SalesCrmSegmentsService.php + app/Modules/StudentsCourses/PrivateViewController.php
+    requirement: extend existing CRM segmentation and saved-view foundations to support authorized team views and source-backed lead/student segments without duplicating A29 segments, existing student filters, or per-record bulk lead commands
+    domain_data: existing tenant-scoped sales_leads, students, course_enrollments, student_finance ledger, StudentProgress projections and existing office task/attention projections; add persistence only when existing authorities cannot safely represent team-view ownership/versioning
+    api_use_case: extend existing sales segment and private-view contracts; document every new endpoint and schema in OpenAPI before runtime implementation
+    permission: dedicated crm_saved_views.view_team/manage_team and student-segment visibility/action grants are organization-only default-deny; existing lead/student/course/finance/progress grants and scope intersections remain mandatory; no role-template or membership auto-grants
+    ui: CRM and student workspaces expose private/team saved views and typed source-backed segments; bulk actions show exact selection, eligible/blocked counts, explicit confirmation and per-record outcomes
+    safety: only in-app owner assignment, follow-up task creation and allowed lifecycle transition; no bulk delete, messaging, delivery providers, payment actions, automatic activation, production or demo
+    acceptance_test: PostgreSQL feature/policy tests cover default-deny, tenant isolation, source permission intersection, stale versions, idempotency, per-record audit and partial failure; Chromium verifies real panel flows for private/team view and mixed bulk outcomes
+    status: IMPLEMENTED
+    completed_runtime:
+      - app/Modules/StudentsCourses/TeamPrivateViewController.php
+      - app/Modules/SalesCrm/SalesOfficeSegmentService.php
+      - app/Modules/StudentsCourses/CourseEnrollmentService.php
+      - tests/Support/FoundationSchema.php
+      - app/Support/Migrations/TriggerGuards/TrainingTriggerGuards.php
+      - database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000009_extend_course_lifecycle_resume_event_catalog.php
+      - tests/Feature/Stage4TrainingTriggerGuardsTest.php
+      - app/Modules/StudentsCourses/StudentService.php
+      - app/Modules/AuditNotification/AtomicAuditOutbox.php
+      - app/Support/Migrations/TriggerGuards/EventsTriggerGuards.php
+      - database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000010_extend_lifecycle_audit_owner_reference.php
+      - tests/Feature/AuditOutboxFoundationTest.php
+      - tests/Feature/Stage4EventsTriggerGuardsTest.php
+      - app/Modules/StudentsCourses/Models/Student.php
+      - app/Modules/StudentsCourses/Models/CourseEnrollment.php
+      - app/Modules/IdentityTenant/Models/OrganizationMembership.php
+      - app/Modules/SalesCrm/SalesOfficeSegmentBulkActionService.php
+      - app/Modules/SalesCrm/SalesOfficeSegmentBulkActionController.php
+      - database/seeders/FoundationReferenceCatalogSeeder.php
+      - specs/security/permissions.yml
+      - app/Modules/IdentityTenant/RegistrationService.php
+      - tests/Feature/AuthRegistrationCoreTest.php
+      - database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000008_add_student_owner_membership.php
+      - app/Modules/StudentsCourses/StudentCourseController.php
+      - app/Modules/SalesCrm/SalesOfficeSegmentController.php
+      - routes/web.php
+      - resources/js/modules/ResourcesCore/PrivateViews.vue
+      - resources/js/modules/SalesCrm/OfficeStudentSegmentsPanel.vue
+      - resources/js/modules/SalesCrm/SalesCrmSegmentsPanel.vue
+      - resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+      - resources/js/modules/SalesCrm/OfficeBulkActionsPanel.vue
+      - resources/views/app.blade.php
+      - resources/js/modules/CalendarTraining/CalendarWorkspace.vue
+      - tests/Feature/SalesCrmSegmentsApiTest.php
+      - test_office_bulk_failed_student_owner_command_rolls_back_domain_write_and_persists_failure_audit
+      - test_office_manager_cannot_read_or_pause_student_batch_without_student_visibility_grant
+    completed_capabilities:
+      - persisted_owner_private_student_segment_definitions_in_versioned_organization_settings
+      - student_segment_create_list_update_archive_with_optimistic_versioning
+      - student_segment_filter_evaluation_reuses_authorized_student_course_finance_progress_projections
+      - student_segment_status_filters_use_course_lifecycle_timestamps_independently_from_training_stage_filters
+      - student_segment_default_deny_and_owner_isolation_feature_coverage
+      - team_saved_views_separate_view_and_manage_grants_with_default_deny
+      - team_saved_view_ui_hides_create_update_and_delete_controls_without_manage_team_grant
+      - student_segment_ui_exposes_status_stage_course_category_finance_progress_and_due_date_criteria_under_individual_grants
+      - chromium_student_office_segment_persists_and_evaluates_active_lifecycle_and_training_stage_filters_against_authorized_course_fixture
+      - office_student_segment_results_use_explicit_pages_with_total_and_last_page_metadata_instead_of_silent_250_record_truncation
+      - office_bulk_action_preview_selects_one_explicit_page_with_page_size_limited_to_50_and_returns_total_last_page_metadata
+      - lead_bulk_owner_assignment_reuses_sales_lead_assign_domain_command_with_record_version_precondition
+      - lead_bulk_status_transition_reuses_sales_lead_transition_domain_command_with_record_version_precondition
+      - student_course_stage_bulk_transition_reuses_course_enrollment_stage_command_with_course_version_precondition
+      - student_course_status_bulk_cancel_and_restore_reuse_course_enrollment_lifecycle_commands_with_course_version_preconditions
+      - student_course_status_bulk_actions_require_explicit_courses_cancel_or_courses_restore_grants_at_preview_execution_and_resume
+      - course_level_bulk_actions_exclude_students_without_course_enrollments_and_return_an_explicit_excluded_count_in_preview
+      - course_interrupt_and_resume_commands_require_separate_courses_interrupt_and_courses_resume_grants_and_non_empty_reasons
+      - courses_interrupt_resume_are_registered_with_student_scoped_grants_and_students_owner_assign_uses_organization_only_scope_with_explicit_default_deny
+      - sales_crm_bulk_actions_group_is_excluded_from_owner_registration_template_and_is_not_auto_granted_to_any_default_role
+      - course_interrupt_and_resume_commands_write_versioned_lifecycle_history_and_per_record_audit_events
+      - course_resume_event_type_is_in_closed_postgresql_catalog_and_reason_is_database_enforced
+      - student_record_owner_is_stored_on_students_and_is_independent_of_course_enrollments
+      - student_record_owner_bulk_action_uses_students_owner_assign_and_active_same_tenant_membership
+      - student_owner_assigned_audit_payload_allowlists_owner_membership_id_as_a_tenant_scoped_reference
+      - student_owner_audit_database_trigger_allows_only_tenant_membership_reference
+      - student_owner_audit_allowlist_stage5_migration_executes_in_controlled_context_and_replaces_the_signed_trigger
+      - student_record_owner_bulk_action_deduplicates_students_with_multiple_courses_and_includes_students_without_courses
+      - student_record_owner_bulk_action_rechecks_grant_at_preview_execution_and_resume_and_persists_per_student_audit
+      - bulk_action_audit_metadata_uses_bounded_reason_presence_flag_while_record_result_retains_detail
+      - chromium_office_bulk_actions_hide_interrupt_and_resume_without_their_distinct_explicit_grants
+      - student_course_status_bulk_actions_persist_per_record_success_conflict_and_audit_without_partial_domain_writes
+      - student_owner_membership_is_independent_from_lead_instructor_and_requires_active_same_tenant_membership
+      - course_owner_members_picker_requires_courses_edit_and_staff_view_and_returns_active_memberships_only
+      - staff_view_is_default_deny_for_student_owner_preview_execution_and_resume
+      - chromium_student_owner_assignment_controls_are_absent_after_segment_selection_when_any_required_grant_is_missing
+      - course_enrollment_owner_assignment_remains_separate_from_independent_student_record_owner_assignment
+      - student_record_owner_uses_students_owner_membership_with_tenant_fk_active_membership_validation_and_student_version_precondition
+      - student_record_owner_model_relations_cover_owner_membership_and_zero_or_multiple_course_enrollments
+      - unfiltered_student_segment_returns_each_student_once_including_students_without_course_enrollments_and_reads_student_level_owner
+      - office_bulk_action_replay_returns_the_existing_durable_batch_report_for_a_consumed_preview
+      - office_bulk_action_all_segment_mode_enumerates_all_server_pages_of_50_and_returns_one_aggregate_report
+      - student_all_segment_owner_assignment_processes_251_courses_in_server_chunks_with_one_resumable_report_and_preserves_instructors
+      - office_bulk_action_aggregate_counters_use_bigint_stage5_columns_without_50_or_250_cap
+      - office_bulk_action_persists_each_record_and_audit_in_its_own_transaction_with_unique_batch_record_boundary
+      - office_bulk_action_checkpoint_next_offset_survives_process_interruption_and_resumes_remaining_records
+      - office_bulk_action_pause_and_resume_revalidate_current_grants_and_skip_committed_records
+      - office_bulk_action_parallel_same_key_execution_serializes_on_organization_and_batch_rows_and_creates_one_effect_per_record
+      - office_bulk_action_interrupted_running_checkpoint_is_recovered_without_repeating_committed_effects
+      - office_bulk_action_student_251_course_test_simulates_process_termination_after_committed_chunk_then_resumes_running_batch
+      - office_bulk_action_failed_domain_command_rolls_back_to_savepoint_before_committing_record_outcome_and_audit
+      - test_office_bulk_failed_student_owner_command_rolls_back_domain_write_and_persists_failure_audit
+      - office_bulk_action_student_resume_revalidates_students_courses_finance_progress_and_calendar_source_scope_grants
+      - office_bulk_action_student_actor_can_read_pause_and_resume_own_report_without_lead_task_read_grant
+      - office_manager_student_batch_report_and_pause_require_subject_specific_student_visibility_in_addition_to_task_management
+      - student_saved_segment_accepts_explicit_empty_filters_to_represent_the_full_student_population
+      - office_bulk_action_execution_serializes_on_organization_and_commits_preview_domain_effects_per_record_audit_and_report_atomically
+      - office_bulk_action_preview_batch_and_result_tables_are_registered_in_stage5_expand_plan_with_manual_review_and_no_automatic_down
+      - office_bulk_action_results_write_per_record_success_failure_conflict_or_denial_audit_events
+      - student_owner_assignment_feature_test_covers_independent_membership_owner_versioned_update_audit_and_unchanged_instructor
+      - office_bulk_partial_failure_feature_test_covers_success_and_stale_record_conflict
+      - weekly_dispatch_resource_lesson_cards_are_native_drag_sources_with_separate_edit_action
+      - crm_permission_metadata_exposes_only_explicitly_granted_team_and_student_segment_capabilities
+      - lead_bulk_owner_and_status_actions_use_the_office_partial_outcome_endpoint_for_explicit_selected_ids
+      - lead_selection_ids_are_revalidated_against_current_segment_membership_before_preview
+      - lead_bulk_execution_requires_explicit_sales_segment_actions_execute_or_execute_all_grant_at_preview_and_execution
+      - uncertain_lead_bulk_execution_preserves_the_original_idempotency_key_for_safe_result_replay
+      - shared_office_bulk_actions_panel_unifies_lead_and_student_preview_confirmation_execution_with_separate_default_deny_permission_scopes
+      - shared_office_bulk_panel_preserves_explicit_lead_selection_and_server_side_all_segment_modes
+      - shared_office_bulk_panel_exposes_allowed_lead_status_and_student_course_stage_transitions_with_reason_and_domain_audit
+      - lead_office_panel_exposes_explicit_all_segment_preview_and_confirmed_server_chunks_for_owner_status_and_follow_up_actions
+      - chromium_office_lead_panel_executes_whole_segment_follow_up_task_with_exact_preview_and_single_durable_report
+      - chromium_shared_office_bulk_panel_selects_lead_or_student_and_uses_one_preview_confirmation_report_flow
+      - chromium_shared_office_bulk_panel_runs_lead_status_and_student_stage_transitions_with_server_validation_and_per_record_audit
+      - chromium_shared_office_bulk_panel_runs_student_course_status_cancellation_with_mixed_per_record_success_and_conflict_outcomes
+      - chromium_shared_office_bulk_panel_runs_student_course_interrupt_and_resume_with_mixed_per_record_success_and_conflict_outcomes
+      - chromium_shared_office_bulk_panel_assigns_independent_student_record_owner_for_students_with_zero_one_or_multiple_course_enrollments
+    remaining_runtime: []
+    acceptance_evidence:
+      - tests/Feature/SalesCrmSegmentsApiTest.php
+      - student_all_segment_251_course_chunking_and_resume_feature_test
+      - student_segment_lifecycle_status_and_stage_filters_feature_test
+      - student_owner_picker_staff_view_default_deny_feature_test
+      - office_bulk_all_segment_251_record_chunking_and_resume_feature_test
+      - test_student_all_segment_bulk_owner_assignment_recovers_interrupted_running_batch_over_250_courses
+      - test_office_student_bulk_course_status_actions_cancel_and_restore_with_mixed_results
+      - test_office_student_bulk_interrupt_resume_is_audited_mixed_and_rechecks_grants
+      - tests/Feature/Stage4TrainingTriggerGuardsTest.php
+      - controlled_stage5_course_resume_trigger_catalog_expansion
+      - test_office_bulk_student_record_owner_is_independent_of_course_enrollments_and_default_deny
+      - course_status_bulk_action_rechecks_courses_cancel_grant_after_preview_before_any_batch_write
+      - tests/Browser/specs/sales-crm.spec.js
+      - tests/Browser/sales-crm-fixture.php
+      - chromium_student_office_segment_persists_and_evaluates_active_lifecycle_and_training_stage_filters_against_authorized_course_fixture
+      - chromium_team_saved_views_are_separate_from_personal_views_and_reader_grants_are_enforced
+      - chromium_student_owner_assignment_reports_mixed_per_record_outcomes_without_changing_instructors
+      - chromium_student_owner_assignment_section_hidden_without_courses_edit_staff_view_or_execute_students
+      - chromium_shared_office_bulk_panel_shows_student_owner_controls_only_after_segment_selection_and_all_required_grants
+      - chromium_shared_office_workspace_renders_lead_and_student_segment_panels_together
+      - chromium_office_lead_panel_executes_whole_segment_follow_up_task_with_exact_preview_and_single_durable_report

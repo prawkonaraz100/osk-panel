@@ -50,6 +50,15 @@ final class Stage4EventsTriggerGuardsTest extends TestCase
 
             EventsTriggerGuards::install();
 
+            ControlledMigrationContext::enter('expand', 'S5CRM-OFFICE-BULK-ACTIONS', 'sales-crm-segments-v1-2026-12-26');
+            try {
+                /** @var Migration $ownerAuditMigration */
+                $ownerAuditMigration = require base_path('database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000010_extend_lifecycle_audit_owner_reference.php');
+                $ownerAuditMigration->up();
+            } finally {
+                ControlledMigrationContext::leave();
+            }
+
             $triggers = $this->signedEventTriggers();
             $this->assertCount(9, $triggers);
             $this->assertCount(2, array_filter($triggers, static fn (array $row): bool => $row['constraint']));
@@ -57,6 +66,17 @@ final class Stage4EventsTriggerGuardsTest extends TestCase
 
             $actor = FoundationSchema::actor();
             $requestId = (string) Str::uuid7();
+            $studentOwnerMembershipId = FoundationSchema::member($actor['organization_id']);
+            $studentOwnerAudit = app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                $actor['organization_id'], $actor['membership_id'], $actor['user_id'],
+                'student.owner_assigned', 'student', (string) Str::uuid7(), (string) Str::uuid7(),
+                ['fields' => ['owner_membership_id'], 'owner_membership_id' => null],
+                ['fields' => ['owner_membership_id'], 'owner_membership_id' => $studentOwnerMembershipId],
+            );
+            $this->assertSame($studentOwnerMembershipId, json_decode(
+                (string) DB::table('audit_logs')->where('id', $studentOwnerAudit['audit_log_id'])->value('after_redacted_json'),
+                true, 512, JSON_THROW_ON_ERROR,
+            )['owner_membership_id']);
             $triple = app(AtomicAuditOutbox::class)->recordOrganizationEvent(
                 $actor['organization_id'],
                 $actor['membership_id'],

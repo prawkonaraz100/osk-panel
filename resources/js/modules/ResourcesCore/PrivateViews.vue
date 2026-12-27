@@ -4,17 +4,26 @@ import { api, ApiError } from './api'
 
 type View = { name: string; filters: T }
 type Snapshot = { revision: string; items: View[] }
-const props = defineProps<{ area: string; label: string; filters: T; busy: boolean }>()
+const props = defineProps<{ area: string; label: string; filters: T; busy: boolean; canViewTeam: boolean; canManageTeam: boolean }>()
 const emit = defineEmits<{ apply: [filters: T] }>()
 const snapshot = shallowRef<Snapshot>()
 const pending = ref(false)
 const message = ref('')
 const selected = ref(-1)
 const name = ref('')
+const team = ref(false)
 
 function choose(index: number) {
   selected.value = index
   name.value = snapshot.value?.items[index]?.name ?? ''
+}
+
+async function openScope(shared: boolean) {
+  if (pending.value || props.busy) return
+  team.value = shared
+  snapshot.value = undefined
+  selected.value = -1
+  await run('open')
 }
 
 async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
@@ -25,11 +34,11 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
   pending.value = true
   message.value = ''
   try {
-    const path = '/api/v1/private-views/' + props.area
+    const path = '/api/v1/private-views/' + props.area + (team.value ? '/team' : '')
     if (!previous || action === 'open' || action === 'apply') {
       const current = (await api<Snapshot>(path)).data
       snapshot.value = current
-      choose(-1)
+      choose(team.value && !props.canManageTeam && current.items.length > 0 ? 0 : -1)
       if (action === 'apply') {
         const view = current.items[index]
         if (previous?.revision !== current.revision || !view || props.busy) {
@@ -70,28 +79,52 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
 <template>
   <section
     class="private-views"
-    :aria-label="'Moje widoki · ' + label"
+    :aria-label="(team ? 'Widoki zespołowe · ' : 'Moje widoki · ') + label"
   >
-    <button
-      type="button"
-      class="button ghost"
-      :aria-expanded="!!snapshot"
-      :disabled="busy || pending"
-      @click="snapshot ? (snapshot = undefined) : run('open')"
-    >
-      Moje widoki · {{ label }}
-    </button>
+    <div class="view-scope-actions">
+      <button
+        type="button"
+        class="button ghost"
+        :aria-pressed="!team"
+        :disabled="busy || pending"
+        @click="openScope(false)"
+      >
+        Moje widoki
+      </button>
+      <button
+        v-if="canViewTeam"
+        type="button"
+        class="button ghost"
+        :aria-pressed="team"
+        :disabled="busy || pending"
+        @click="openScope(true)"
+      >
+        Widoki zespołowe
+      </button>
+      <button
+        v-if="snapshot"
+        type="button"
+        class="button ghost"
+        :disabled="busy || pending"
+        @click="snapshot = undefined"
+      >
+        Zamknij
+      </button>
+    </div>
     <fieldset
       v-if="snapshot"
       :disabled="busy || pending"
     >
-      <legend>Widoczne tylko dla Ciebie w tej szkole</legend>
+      <legend>{{ team ? 'Współdzielone w tej szkole' : 'Widoczne tylko dla Ciebie w tej szkole' }}</legend>
       <label>Widok
         <select
           v-model="selected"
           @change="choose(selected)"
         >
-          <option :value="-1">Nowy widok</option>
+          <option
+            v-if="!team || canManageTeam"
+            :value="-1"
+          >Nowy widok</option>
           <option
             v-for="(item, index) in snapshot.items"
             :key="item.name"
@@ -109,7 +142,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
       >
         Zastosuj widok
       </button>
-      <label>Nazwa widoku
+      <label v-if="!team || canManageTeam">Nazwa widoku
         <input
           v-model="name"
           maxlength="60"
@@ -118,6 +151,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
         >
       </label>
       <button
+        v-if="!team || canManageTeam"
         type="button"
         class="button primary"
         :disabled="!name.trim()"
@@ -126,6 +160,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
         Zapisz jako nowy
       </button>
       <button
+        v-if="!team || canManageTeam"
         type="button"
         class="button ghost"
         :disabled="selected < 0 || !name.trim()"
@@ -134,6 +169,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
         Zastąp nazwę i filtry
       </button>
       <button
+        v-if="!team || canManageTeam"
         type="button"
         class="button ghost"
         :disabled="selected < 0"
@@ -151,6 +187,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
 
 <style scoped>
 .private-views { margin-block: 0.75rem; }
+.private-views .view-scope-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .private-views fieldset { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; border: 0; min-width: 0; }
 .private-views label { display: grid; gap: 0.25rem; min-width: 0; }
 .private-views select, .private-views input { max-width: 100%; padding: 0.5rem; }

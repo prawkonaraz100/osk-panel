@@ -380,6 +380,34 @@ final class StudentService
     }
 
     /** @return array<string,mixed> */
+    public function assignOwner(string $sessionId, string $studentId, string $ownerMembershipId, string $requestId, ?string $expectedTag): array
+    {
+        $actor = $this->scopeAuthorizer->requireStudentTarget($sessionId, 'students.owner.assign', $studentId);
+
+        return DB::transaction(function () use ($actor, $studentId, $ownerMembershipId, $requestId, $expectedTag): array {
+            $row = DB::table('students')->where('organization_id', $actor['organization_id'])->where('id', $studentId)->lockForUpdate()->first();
+            if ($row === null || $row->archived_at !== null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($row, $expectedTag);
+            if (! DB::table('organization_memberships')->where('organization_id', $actor['organization_id'])->where('id', $ownerMembershipId)->where('status', 'active')->exists()) {
+                throw ResourceDomainException::rule('Student owner must be an active membership in this organization.');
+            }
+            if ((string) ($row->owner_membership_id ?? '') !== $ownerMembershipId) {
+                DB::table('students')->where('organization_id', $actor['organization_id'])->where('id', $studentId)->update([
+                    'owner_membership_id' => $ownerMembershipId, 'version' => (int) $row->version + 1, 'updated_at' => now(),
+                ]);
+                $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
+                    'student.owner_assigned', 'student', $studentId, $requestId,
+                    ['fields' => ['owner_membership_id' => $row->owner_membership_id]],
+                    ['fields' => ['owner_membership_id' => $ownerMembershipId]]);
+            }
+
+            return $this->present(DB::table('students')->where('organization_id', $actor['organization_id'])->where('id', $studentId)->firstOrFail());
+        });
+    }
+
+    /** @return array<string,mixed> */
     public function archive(string $sessionId, string $studentId, string $requestId, ?string $reason): array
     {
         $actor = $this->scopeAuthorizer->requireStudentTarget($sessionId, 'students.archive', $studentId);
@@ -597,6 +625,7 @@ final class StudentService
 
         return [
             'id' => (string) ($data['id'] ?? ''),
+            'owner_membership_id' => ($data['owner_membership_id'] ?? null) === null ? null : (string) $data['owner_membership_id'],
             'first_name' => (string) ($data['first_name'] ?? ''),
             'last_name' => (string) ($data['last_name'] ?? ''),
             'birth_date' => ($data['birth_date'] ?? null) === null ? null : (string) $data['birth_date'],

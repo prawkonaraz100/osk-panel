@@ -30,6 +30,9 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'sales_office_bulk_action_results',
+        'sales_office_bulk_action_batches',
+        'sales_office_bulk_action_previews',
         'sales_crm_segment_action_batches',
         'sales_crm_segment_members',
         'sales_lead_tag_assignments',
@@ -284,6 +287,27 @@ final class FoundationSchema
         app(FoundationReferenceCatalogSeeder::class)->run();
         app(ResourceReferenceCatalogSeeder::class)->run();
         self::ensureSalesCrmAccessMigrated();
+        self::ensureOfficeBulkActionTablesMigrated();
+    }
+
+    private static function ensureOfficeBulkActionTablesMigrated(): void
+    {
+        self::ensureSalesCrmSegmentsMigrated();
+
+        foreach ([
+            'sales_office_bulk_action_previews',
+            'sales_office_bulk_action_batches',
+            'sales_office_bulk_action_results',
+        ] as $table) {
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("Stage-5 CRM office bulk-actions migration did not create {$table}.");
+            }
+        }
+        foreach (['idempotency_key', 'request_hash', 'conflict_count', 'denied_count'] as $column) {
+            if (! Schema::hasColumn('sales_office_bulk_action_batches', $column)) {
+                throw new LogicException("Stage-5 CRM office bulk-actions migration did not create {$column}.");
+            }
+        }
     }
 
     public static function ensureGroupTheoryMigrated(): void
@@ -648,7 +672,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['organization_expenses', 'calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_task_history', 'sales_lead_privacy_hold_events', 'sales_crm_segment_members', 'sales_crm_segment_action_batches', 'sales_crm_segments', 'group_training_attendance_events', 'public_inquiry_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
+            if (in_array($table, ['organization_expenses', 'calendar_waitlist_events', 'calendar_waitlist_entries', 'course_enrollment_lifecycle_events', 'training_hour_ledger_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_task_history', 'sales_lead_privacy_hold_events', 'sales_crm_segment_members', 'sales_crm_segment_action_batches', 'sales_crm_segments', 'group_training_attendance_events', 'public_inquiry_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
                 DB::table($table)->truncate();
 
                 continue;

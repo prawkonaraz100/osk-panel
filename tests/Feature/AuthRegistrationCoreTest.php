@@ -67,7 +67,7 @@ final class AuthRegistrationCoreTest extends TestCase
         $membershipId = (string) $membership->id;
         $this->assertTrue((bool) $membership->is_owner);
         $this->assertSame('Owner', (string) $membership->role_template_code);
-        $this->assertSame('core-v1-2026-09-05', (string) $membership->role_template_catalog_version);
+        $this->assertSame('core-v1-2026-12-27', (string) $membership->role_template_catalog_version);
         $this->assertSame(1, (int) $membership->version);
         $this->assertSame(1, (int) $membership->authorization_version);
 

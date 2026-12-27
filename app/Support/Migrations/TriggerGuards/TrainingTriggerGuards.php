@@ -127,6 +127,7 @@ BEGIN
         'stage_changed',
         'completed',
         'interrupted',
+        'resumed',
         'cancelled',
         'restored',
         'closed_course_corrected',
@@ -155,7 +156,7 @@ BEGIN
             MESSAGE = 'runtime course lifecycle event requires actor';
     END IF;
 
-    IF NEW.event_type IN ('interrupted', 'cancelled', 'closed_course_corrected', 'lifecycle_corrected')
+    IF NEW.event_type IN ('interrupted', 'resumed', 'cancelled', 'closed_course_corrected', 'lifecycle_corrected')
        AND NULLIF(BTRIM(COALESCE(NEW.reason, '')), '') IS NULL THEN
         RAISE EXCEPTION USING
             ERRCODE = '23514',

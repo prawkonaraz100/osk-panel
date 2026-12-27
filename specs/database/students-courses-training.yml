@@ -150,6 +150,16 @@ same_tenant_integrity:
       match: MATCH_SIMPLE
       on_update: RESTRICT
       on_delete: RESTRICT
+    owner_membership_same_organization:
+      source_table: course_enrollments
+      source_columns: [organization_id, owner_membership_id]
+      target_table: organization_memberships
+      target_columns: [organization_id, id]
+      nullable_relation: true
+      match: MATCH_SIMPLE
+      on_update: RESTRICT
+      on_delete: RESTRICT
+      semantics: independent_office_owner_not_training_instructor
     location_same_organization:
       source_table: course_enrollments
       source_columns: [organization_id, location_id]
@@ -944,6 +954,7 @@ course_lifecycle_stage_history_cancel_restore:
       - stage_changed
       - completed
       - interrupted
+      - resumed
       - cancelled
       - restored
       - closed_course_corrected
@@ -972,6 +983,7 @@ course_lifecycle_stage_history_cancel_restore:
       migration_baseline_exception: course_version_before_is_null
     reason_required_for_event_types:
       - interrupted
+      - resumed
       - cancelled
       - closed_course_corrected
       - lifecycle_corrected
@@ -1073,7 +1085,24 @@ course_lifecycle_stage_history_cancel_restore:
       - append_interrupted_event_with_reason
       - write_audit_and_outbox_same_transaction
     normal_restore_operation_clears_interrupted_at: false
-    reopening_mistaken_interruption_requires_explicit_lifecycle_correction: true
+    reopening_interrupted_course_requires_explicit_resume_command: true
+
+  resumption_transaction:
+    formal_meaning: explicitly resume a course previously interrupted without claiming completion
+    exact_HTTP_operation_surface: Stage5_acceptance_contract_sync
+    precondition_current_state: interrupted
+    reason_required: true
+    lock_course_row: FOR_UPDATE
+    expected_course_version_required: true
+    atomically:
+      - clear_interrupted_at
+      - preserve_current_noncompleted_training_stage
+      - keep_completed_at_and_cancelled_at_null
+      - increment_course_version_once
+      - append_resumed_event_with_reason
+      - write_audit_and_outbox_same_transaction
+    normal_restore_alias: false
+    cancellation_restore_command_does_not_resume_interrupted_course: true
 
   cancellation_transaction:
     operation: POST_/course-enrollments/{courseEnrollmentId}/cancel
@@ -1221,6 +1250,9 @@ course_lifecycle_stage_history_cancel_restore:
     - transition_target_training_completed_atomically_sets_stage_and_completed_at
     - completion_does_not_also_set_cancelled_or_interrupted
     - interruption_preserves_last_noncompleted_stage_and_appends_reasoned_history
+    - interrupted_course_resumption_requires_explicit_versioned_command_and_reason
+    - resumption_appends_resumed_event_and_preserves_prior_interruption_history
+    - normal_cancel_restore_does_not_reopen_interrupted_course
     - cancel_active_course_preserves_stage_sets_cancel_projection_and_appends_history
     - cancel_does_not_hard_delete_or_rewrite_formal_financial_or_PKK_history
     - fresh_second_cancel_of_already_cancelled_course_conflicts_without_new_version

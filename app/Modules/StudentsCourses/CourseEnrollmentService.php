@@ -269,6 +269,13 @@ final class CourseEnrollmentService
                 $this->assertInstructor($actor['organization_id'], (string) $input['lead_instructor_id']);
                 $updates['lead_instructor_id'] = (string) $input['lead_instructor_id'];
             }
+            if (array_key_exists('owner_membership_id', $input)) {
+                $ownerMembershipId = $input['owner_membership_id'];
+                if ($ownerMembershipId !== null && ! DB::table('organization_memberships')->where('organization_id', $actor['organization_id'])->where('id', $ownerMembershipId)->where('status', 'active')->exists()) {
+                    throw ResourceDomainException::rule('Course owner must be an active membership in this organization.');
+                }
+                $updates['owner_membership_id'] = $ownerMembershipId;
+            }
             if (array_key_exists('location_id', $input)) {
                 $this->assertLocation($actor['organization_id'], $input['location_id']);
                 $updates['location_id'] = $input['location_id'];
@@ -468,6 +475,75 @@ final class CourseEnrollmentService
                 ['fields' => ['cancelled_at'], 'state' => 'cancelled'],
                 ['fields' => ['cancelled_at'], 'state' => 'active'],
             );
+
+            return $this->present($updated);
+        });
+    }
+
+    /** @return array<string,mixed> */
+    public function interrupt(string $sessionId, string $courseId, string $reason, string $requestId, ?string $expectedTag): array
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ResourceDomainException::rule('Interruption requires a non-empty reason.');
+        }
+        $actor = $this->scopeAuthorizer->requireCourseTarget($sessionId, 'courses.interrupt', $courseId);
+
+        return DB::transaction(function () use ($actor, $courseId, $reason, $requestId, $expectedTag): array {
+            $row = DB::table('course_enrollments')->where('organization_id', $actor['organization_id'])
+                ->where('id', $courseId)->lockForUpdate()->first();
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($row, $expectedTag);
+            if ($this->lifecycleState($row) !== 'active') {
+                throw ResourceDomainException::conflict('Only an active CourseEnrollment can be interrupted.');
+            }
+            $now = now();
+            DB::table('course_enrollments')->where('id', $courseId)->update([
+                'interrupted_at' => $now, 'version' => (int) $row->version + 1, 'updated_at' => $now,
+            ]);
+            $updated = DB::table('course_enrollments')->where('id', $courseId)->firstOrFail();
+            $this->appendHistory($updated, 'interrupted', 'active', 'interrupted', (string) $row->training_stage,
+                (string) $row->training_stage, $reason, $actor['user_id'], (int) $row->version);
+            $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
+                'course.interrupted', 'course_enrollment', $courseId, $requestId,
+                ['fields' => ['interrupted_at'], 'state' => 'active'],
+                ['fields' => ['interrupted_at'], 'state' => 'interrupted'], $reason);
+
+            return $this->present($updated);
+        });
+    }
+
+    /** @return array<string,mixed> */
+    public function resume(string $sessionId, string $courseId, string $reason, string $requestId, ?string $expectedTag): array
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ResourceDomainException::rule('Resumption requires a non-empty reason.');
+        }
+        $actor = $this->scopeAuthorizer->requireCourseTarget($sessionId, 'courses.resume', $courseId);
+
+        return DB::transaction(function () use ($actor, $courseId, $reason, $requestId, $expectedTag): array {
+            $row = DB::table('course_enrollments')->where('organization_id', $actor['organization_id'])
+                ->where('id', $courseId)->lockForUpdate()->first();
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($row, $expectedTag);
+            if ($this->lifecycleState($row) !== 'interrupted') {
+                throw ResourceDomainException::conflict('Only an interrupted CourseEnrollment can be resumed.');
+            }
+            DB::table('course_enrollments')->where('id', $courseId)->update([
+                'interrupted_at' => null, 'version' => (int) $row->version + 1, 'updated_at' => now(),
+            ]);
+            $updated = DB::table('course_enrollments')->where('id', $courseId)->firstOrFail();
+            $this->appendHistory($updated, 'resumed', 'interrupted', 'active', (string) $row->training_stage,
+                (string) $row->training_stage, $reason, $actor['user_id'], (int) $row->version);
+            $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
+                'course.resumed', 'course_enrollment', $courseId, $requestId,
+                ['fields' => ['interrupted_at'], 'state' => 'interrupted'],
+                ['fields' => ['interrupted_at'], 'state' => 'active'], $reason);
 
             return $this->present($updated);
         });
@@ -1474,6 +1550,7 @@ final class CourseEnrollmentService
             'declared_theory_minutes' => (int) ($data['declared_theory_minutes'] ?? 0),
             'declared_practical_minutes' => (int) ($data['declared_practical_minutes'] ?? 0),
             'lead_instructor_id' => (string) ($data['lead_instructor_id'] ?? ''),
+            'owner_membership_id' => ($data['owner_membership_id'] ?? null) === null ? null : (string) $data['owner_membership_id'],
             'location_id' => ($data['location_id'] ?? null) === null ? null : (string) $data['location_id'],
             'training_stage' => (string) ($data['training_stage'] ?? ''),
             'cancelled_at' => ($data['cancelled_at'] ?? null) === null ? null : (string) $data['cancelled_at'],

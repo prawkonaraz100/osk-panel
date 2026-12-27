@@ -139,6 +139,8 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
       label="kontakty"
       :filters="{ period, owner, date }"
       :busy="loading"
+      :can-view-team="false"
+      :can-manage-team="false"
       @apply="restoreView"
     />
     <div class="queue-controls">

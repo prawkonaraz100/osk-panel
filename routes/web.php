@@ -41,11 +41,14 @@ use App\Modules\SalesCrm\SalesCrmOrganizationAccess;
 use App\Modules\SalesCrm\SalesCrmSegmentsController;
 use App\Modules\SalesCrm\SalesLeadController;
 use App\Modules\SalesCrm\SalesLeadPrivacyController;
+use App\Modules\SalesCrm\SalesOfficeSegmentBulkActionController;
+use App\Modules\SalesCrm\SalesOfficeSegmentController;
 use App\Modules\SalesCrm\SalesStudentAttentionQueueController;
 use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
 use App\Modules\StudentsCourses\PrivateViewController;
 use App\Modules\StudentsCourses\StudentCourseController;
+use App\Modules\StudentsCourses\TeamPrivateViewController;
 use App\Modules\UploadsAssets\UploadAssetController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -82,6 +85,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);
+    Route::get('/private-views/{area}/team', TeamPrivateViewController::class);
+    Route::put('/private-views/{area}/team', TeamPrivateViewController::class);
 
     Route::post('/public/inquiries', [PublicInquiryController::class, 'submit'])->middleware('throttle:5,1');
     Route::get('/organization/settings/public-inquiries', [PublicInquiryController::class, 'settings']);
@@ -124,6 +129,16 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
         Route::get('/sales/office-tasks/{taskId}/history', [SalesLeadController::class, 'officeTaskHistory'])->whereUuid('taskId');
         Route::get('/sales/report', [SalesLeadController::class, 'report']);
         Route::get('/sales/student-attention-queue', [SalesStudentAttentionQueueController::class, 'index']);
+        Route::get('/sales/office-segments/saved', [SalesOfficeSegmentController::class, 'savedStudents']);
+        Route::post('/sales/office-segments', [SalesOfficeSegmentController::class, 'store']);
+        Route::patch('/sales/office-segments/{segmentId}', [SalesOfficeSegmentController::class, 'update'])->whereUuid('segmentId');
+        Route::post('/sales/office-segments/{segmentId}/archive', [SalesOfficeSegmentController::class, 'archive'])->whereUuid('segmentId');
+        Route::get('/sales/office-segments', [SalesOfficeSegmentController::class, 'index']);
+        Route::post('/sales/office-segments/{segmentId}/bulk-actions/preview', [SalesOfficeSegmentBulkActionController::class, 'preview'])->whereUuid('segmentId');
+        Route::post('/sales/office-segments/{segmentId}/bulk-actions', [SalesOfficeSegmentBulkActionController::class, 'execute'])->whereUuid('segmentId');
+        Route::get('/sales/office-segments/bulk-action-reports/{batchId}', [SalesOfficeSegmentBulkActionController::class, 'report'])->whereUuid('batchId');
+        Route::post('/sales/office-segments/bulk-action-reports/{batchId}/pause', [SalesOfficeSegmentBulkActionController::class, 'pause'])->whereUuid('batchId');
+        Route::post('/sales/office-segments/bulk-action-reports/{batchId}/resume', [SalesOfficeSegmentBulkActionController::class, 'resume'])->whereUuid('batchId');
         Route::get('/sales/segments', [SalesCrmSegmentsController::class, 'index']);
         Route::post('/sales/segments', [SalesCrmSegmentsController::class, 'store']);
         Route::post('/sales/segments/{segmentId}/snapshots', [SalesCrmSegmentsController::class, 'snapshot'])->whereUuid('segmentId');
@@ -230,6 +245,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/finance/summary', [StudentFinanceController::class, 'organizationSummary']);
     Route::get('/students/{studentId}/finance-summary', [StudentFinanceController::class, 'summary']);
 
+    Route::get('/course-owner-members', [StudentCourseController::class, 'courseOwnerMembers']);
     Route::get('/students/{studentId}/course-enrollments', [StudentCourseController::class, 'coursesList']);
     Route::post('/students/{studentId}/course-enrollments', [StudentCourseController::class, 'coursesCreate']);
     Route::get('/course-enrollments/{courseEnrollmentId}', [StudentCourseController::class, 'coursesGet']);

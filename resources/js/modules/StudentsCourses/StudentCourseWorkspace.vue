@@ -1148,6 +1148,8 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
           label="kursanci"
           :filters="{ includeArchived, missingExam, selectedCategories, selectedStages }"
           :busy="loading || saving"
+          :can-view-team="false"
+          :can-manage-team="false"
           @apply="restoreView"
         />
         <section class="student-list-head">

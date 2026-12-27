@@ -265,6 +265,7 @@ const quickNextCourseId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<LessonDropTarget | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
+const weeklyDispatchDropTarget = ref<{ date: string; resourceId: string; resourceKind: 'instructor' | 'vehicle' } | null>(null)
 const weekTimelineRangeAnchor = ref<{
   dayKey: string
   dayElement: HTMLElement
@@ -1968,6 +1969,7 @@ function startLessonDrag(event: DragEvent, item: CalendarItem): void {
     : undefined
   const lessonId = source || item.source_id
   draggedLessonSourceId.value = lessonId
+  weeklyDispatchDropTarget.value = null
   if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
   event.dataTransfer.setData('application/x-osk-training-session', lessonId)
@@ -1991,6 +1993,18 @@ function consumeDraggedLessonId(event: DragEvent): string | null {
 function allowLessonDrop(event: DragEvent): void {
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+function trackWeeklyDispatchDropTarget(
+  event: DragEvent,
+  date: string,
+  resourceId: string,
+  resourceKind: 'instructor' | 'vehicle',
+): void {
+  allowLessonDrop(event)
+  if (draggedLessonSourceId.value !== null) {
+    weeklyDispatchDropTarget.value = { date, resourceId, resourceKind }
+  }
 }
 
 function dropWeeklyDispatchResourceAtPosition(
@@ -2042,22 +2056,112 @@ function dropWeeklyDispatchResourceAtPosition(
       ? target.closest<HTMLElement>('.weekly-dispatch-day')
       : null)
     .find((day): day is HTMLElement => Boolean(day && resource.contains(day))) ?? null
-  const targetDay = physicalDay
-    ?? Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
-      .find(day => {
-        const rect = day.getBoundingClientRect()
-        const visibleLeft = Math.max(rect.left, 0)
-        const visibleRight = Math.min(rect.right, window.innerWidth)
-        const visibleTop = Math.max(rect.top, 0)
-        const visibleBottom = Math.min(rect.bottom, window.innerHeight)
-        return event.clientX >= visibleLeft && event.clientX <= visibleRight
-          && event.clientY >= visibleTop && event.clientY <= visibleBottom
-      })
+  const geometricDay = Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+    .find(day => {
+      const rect = day.getBoundingClientRect()
+      const visibleLeft = Math.max(rect.left, 0)
+      const visibleRight = Math.min(rect.right, window.innerWidth)
+      const visibleTop = Math.max(rect.top, 0)
+      const visibleBottom = Math.min(rect.bottom, window.innerHeight)
+      return event.clientX >= visibleLeft && event.clientX <= visibleRight
+        && event.clientY >= visibleTop && event.clientY <= visibleBottom
+    }) ?? null
+  // Chromium can retarget the native drop to the resource wrapper while its
+  // hit-test coordinates no longer resolve to the nested day. The last
+  // dragenter/dragover-captured day is the strongest fallback for this same
+  // resource; startLessonDrag clears it and dragend clears it after the drop.
+  const trackedTarget = weeklyDispatchDropTarget.value
+  const trackedDay = trackedTarget && draggedLessonSourceId.value !== null
+    && trackedTarget.resourceId === resourceId
+    && trackedTarget.resourceKind === resourceKind
+    ? Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
+      .find(day => day.dataset.date === trackedTarget.date) ?? null
+    : null
+  const targetDay = physicalDay ?? trackedDay ?? geometricDay
   const date = targetDay?.dataset.date
   if (!date) return
   event.preventDefault()
   event.stopPropagation()
   if (resourceKind === 'instructor') dropLesson(event, date, resourceId)
+  else dropVehicleLesson(event, date, resourceId)
+}
+
+function dropWeeklyDispatchBoardAtPosition(event: DragEvent): void {
+  const board = event.currentTarget
+  if (!(board instanceof HTMLElement)) return
+
+  // Chromium may retarget a native drop to the board instead of the nested
+  // day/availability element. The rendered day cells share the
+  // weekly-dispatch-day class; their stable test ids identify resource kind.
+  // Resolve the physical pointer location against those actual DOM contracts.
+  const instructorSelector = '.weekly-dispatch-day[data-testid="weekly-dispatch-instructor-day"]'
+  const vehicleSelector = '.weekly-dispatch-day[data-testid="weekly-dispatch-vehicle-day"]'
+  // Preserve the browser's semantic drop target before consulting hit-testing.
+  // Chromium can retarget native drag events to an overlay or ancestor; when
+  // event.target is still inside a resource day it is the strongest evidence
+  // of the intended destination. Pointer hit-testing and geometry are fallbacks.
+  const eventTargetDay = event.target instanceof Element
+    ? event.target.closest<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`)
+    : null
+  const pointTargets = document.elementsFromPoint(event.clientX, event.clientY)
+  const trackedTarget = weeklyDispatchDropTarget.value
+  const trackedDay = trackedTarget && draggedLessonSourceId.value !== null
+    ? Array.from(board.querySelectorAll<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`))
+      .find(candidate => candidate.dataset.date === trackedTarget.date
+        && candidate.dataset.resourceId === trackedTarget.resourceId
+        && candidate.matches(trackedTarget.resourceKind === 'instructor' ? instructorSelector : vehicleSelector)) ?? null
+    : null
+  const day = (eventTargetDay && board.contains(eventTargetDay) ? eventTargetDay : null)
+    ?? pointTargets
+      .map(target => target instanceof Element
+        ? target.closest<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`)
+        : null)
+      .find((candidate): candidate is HTMLElement => Boolean(candidate && board.contains(candidate)))
+    ?? Array.from(board.querySelectorAll<HTMLElement>(`${instructorSelector}, ${vehicleSelector}`))
+      .find(candidate => {
+        const bounds = candidate.getBoundingClientRect()
+        return event.clientX >= bounds.left && event.clientX <= bounds.right
+          && event.clientY >= bounds.top && event.clientY <= bounds.bottom
+      })
+    ?? trackedDay
+  if (!day) return
+
+  const resourceId = day.dataset.resourceId
+  const date = day.dataset.date
+  if (!resourceId || !date) return
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  // Prefer the actual hit-tested slot, with a geometry fallback for browser
+  // retargeting/overlays. A slot is valid only when it belongs to this day and
+  // to the resource represented by the day cell.
+  const slotTarget = pointTargets
+    .map(target => target instanceof Element
+      ? target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+      : null)
+    .find((candidate): candidate is HTMLElement => Boolean(candidate && day.contains(candidate)))
+    ?? Array.from(day.querySelectorAll<HTMLElement>('.weekly-dispatch-availability-drop-target'))
+      .find(candidate => {
+        const bounds = candidate.getBoundingClientRect()
+        return event.clientX >= bounds.left && event.clientX <= bounds.right
+          && event.clientY >= bounds.top && event.clientY <= bounds.bottom
+      })
+  const slotId = slotTarget?.dataset.slotId
+
+  if (day.matches(instructorSelector)) {
+    const slot = slotId
+      ? instructorAvailabilitySlots.value.find(candidate => candidate.id === slotId && candidate.instructor_id === resourceId)
+      : undefined
+    if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: resourceId })
+    else dropLesson(event, date, resourceId)
+    return
+  }
+
+  const slot = slotId
+    ? vehicleAvailabilitySlots.value.find(candidate => candidate.id === slotId && candidate.vehicle_id === resourceId)
+    : undefined
+  if (slot) dropLessonAtAvailability(event, slot, { kind: 'vehicle', id: resourceId })
   else dropVehicleLesson(event, date, resourceId)
 }
 
@@ -2072,14 +2176,27 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
     ?? (event.target instanceof Element
       ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
       : null)
-  if (availabilityTarget) {
-    // The instructor day is the stable capture boundary for this nested
-    // target. Resolve the published slot here rather than relying on a second
-    // capture listener on the child after the parent has already handled the
-    // same native drop.
+  const hitTestSlot = instructorAvailabilityForDay(instructorId, date)
+    .find(slot => {
+      const element = Array.from(document.querySelectorAll<HTMLElement>('.weekly-dispatch-availability-drop-target'))
+        .find(candidate => candidate.dataset.slotId === slot.id)
+      if (!element) return false
+      const rect = element.getBoundingClientRect()
+      return event.clientX >= rect.left && event.clientX <= rect.right
+        && event.clientY >= rect.top && event.clientY <= rect.bottom
+    })
+  // A plain day drop must not be silently reinterpreted as a drop into
+  // the day's only published availability window. That window is a target
+  // only when the pointer/event actually identifies it; otherwise preserve
+  // the lesson's wall-clock time and open the ordinary day editor.
+  const slotId = availabilityTarget?.dataset.slotId ?? hitTestSlot?.id
+  if (slotId) {
+    // A native drop can be retargeted to the day during capture. Resolve the
+    // actual published availability window from the pointer coordinates as
+    // well as the event target, so the lesson is moved to the slot instant
+    // rather than merely retaining its original wall-clock time.
     event.preventDefault()
     event.stopPropagation()
-    const slotId = availabilityTarget.dataset.slotId
     const slot = instructorAvailabilitySlots.value.find(candidate =>
       candidate.id === slotId && candidate.instructor_id === instructorId)
     if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: instructorId })
@@ -2185,7 +2302,10 @@ function finishLessonDrag(event: DragEvent): void {
   // A drop handler consumes the lesson ID before dragend. Always clear any
   // remaining state so a cancelled or rejected drag cannot leak into the
   // next drag session.
-  if (event.type === 'dragend') draggedLessonSourceId.value = null
+  if (event.type === 'dragend') {
+    draggedLessonSourceId.value = null
+    weeklyDispatchDropTarget.value = null
+  }
 }
 
 function lessonStatus(item: CalendarItem): string {
@@ -4582,6 +4702,7 @@ function handleError(caught: unknown): void {
           class="weekly-dispatch-board"
           data-testid="calendar-weekly-dispatch"
           aria-label="Dyspozytornia tygodnia"
+          @drop="dropWeeklyDispatchBoardAtPosition"
         >
           <header
             class="weekly-dispatch-summary"
@@ -4819,28 +4940,23 @@ function handleError(caught: unknown): void {
                 :aria-label="eventAccessibleLabel(item) + '. ' + (!item.instructor_id ? 'Brak instruktora. ' : '') + (!item.vehicle_id ? 'Brak pojazdu.' : '')"
                 data-testid="weekly-dispatch-unassigned"
                 :data-lesson-id="item.source_id"
+                :draggable="isFormalLesson(item) && item.status === 'planned'"
+                @dragstart="startLessonDrag($event, item)"
+                @dragend="finishLessonDrag($event)"
               >
-                <article
-                  class="weekly-dispatch-lesson"
+                <button
+                  type="button"
+                  class="weekly-dispatch-lesson weekly-dispatch-lesson-open"
                   data-testid="weekly-dispatch-unassigned-drag-handle"
-                  :aria-label="eventAccessibleLabel(item)"
-                  :draggable="isFormalLesson(item) && item.status === 'planned'"
-                  @dragstart="startLessonDrag($event, item)"
-                  @dragend="finishLessonDrag($event)"
+                  :data-lesson-id="item.source_id"
+                  :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item) + '. Przeciągnij do przydziału lub wybierz, aby edytować.'"
+                  @click="openLessonEditor(item)"
                 >
                   <small>{{ eventMeta(item) }}</small>
                   <strong>{{ eventLabel(item) }}</strong>
                   <span class="dispatch-missing">
                     {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
                   </span>
-                </article>
-                <button
-                  type="button"
-                  class="dispatch-edit"
-                  :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item)"
-                  @click="openLessonEditor(item)"
-                >
-                  Edytuj / przypisz
                 </button>
               </div>
             </section>
@@ -4974,8 +5090,8 @@ function handleError(caught: unknown): void {
                     :data-resource-id="person.id"
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(person.items, day.key, 'instructor')}`"
-                    @dragenter.capture.prevent="allowLessonDrop"
-                    @dragover.capture.prevent="allowLessonDrop"
+                    @dragenter.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, person.id, 'instructor')"
+                    @dragover.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, person.id, 'instructor')"
                     @drop.capture.prevent="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
@@ -5028,7 +5144,7 @@ function handleError(caught: unknown): void {
                         class="weekly-dispatch-lesson"
                         :data-lesson-id="item.source_id"
                       >
-                        <!-- The interactive button is the native drag source; dragging its parent is suppressed by the nested control. -->
+                        <!-- The visible action button is the native drag source; it also remains the explicit editor action. -->
                         <button
                           type="button"
                           class="weekly-dispatch-lesson-open"
@@ -5172,8 +5288,8 @@ function handleError(caught: unknown): void {
                     :data-resource-id="vehicle.id"
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
-                    @dragenter.capture.prevent="allowLessonDrop"
-                    @dragover.capture.prevent="allowLessonDrop"
+                    @dragenter.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, vehicle.id, 'vehicle')"
+                    @dragover.capture.prevent="trackWeeklyDispatchDropTarget($event, day.key, vehicle.id, 'vehicle')"
                     @drop.prevent="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
@@ -5226,7 +5342,7 @@ function handleError(caught: unknown): void {
                         class="weekly-dispatch-lesson"
                         :data-lesson-id="item.source_id"
                       >
-                        <!-- The interactive button is the native drag source; dragging its parent is suppressed by the nested control. -->
+                        <!-- The visible action button is the native drag source; it also remains the explicit editor action. -->
                         <button
                           type="button"
                           class="weekly-dispatch-lesson-open"
@@ -7444,7 +7560,9 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-day p { margin:8px 0; color:#64748b; font-size:11px; }
 .weekly-dispatch-lesson { display:grid; gap:3px; width:100%; margin:4px 0; padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; text-align:left; font:inherit; font-size:11px; cursor:pointer; }
 .weekly-dispatch-lesson-open[draggable='true'] { -webkit-user-drag: element; user-select: none; }
+.weekly-dispatch-lesson[draggable='true'] { -webkit-user-drag: element; user-select: none; }
 .weekly-dispatch-lesson-open { display:grid; gap:3px; width:100%; padding:0; border:0; background:transparent; color:inherit; text-align:left; font:inherit; cursor:pointer; }
+.weekly-dispatch-lesson.weekly-dispatch-lesson-open { padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; }
 .weekly-dispatch-lesson span { overflow-wrap:anywhere; }
 .weekly-dispatch-quick-create { min-height:36px; width:100%; margin-top:5px; padding:6px 8px; border:1px dashed #b78d19; border-radius:7px; background:#fffdf5; color:#6c550b; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
 .weekly-dispatch-quick-create:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }

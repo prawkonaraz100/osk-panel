@@ -100,6 +100,36 @@ final class AuditOutboxFoundationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 1);
     }
 
+    public function test_student_owner_audit_allows_tenant_membership_reference_without_raw_sensitive_data(): void
+    {
+        $actor = FoundationSchema::actor();
+        $ownerMembershipId = FoundationSchema::member($actor['organization_id']);
+        $requestId = (string) Str::uuid7();
+
+        DB::transaction(function () use ($actor, $ownerMembershipId, $requestId): void {
+            app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                $actor['organization_id'],
+                $actor['membership_id'],
+                $actor['user_id'],
+                'student.owner_assigned',
+                'student',
+                (string) Str::uuid7(),
+                $requestId,
+                ['fields' => ['owner_membership_id'], 'owner_membership_id' => null],
+                ['fields' => ['owner_membership_id'], 'owner_membership_id' => $ownerMembershipId],
+            );
+        });
+
+        $audit = DB::table('audit_logs')->where('action', 'student.owner_assigned')->firstOrFail();
+        $before = json_decode((string) $audit->before_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        $after = json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['fields' => ['owner_membership_id'], 'owner_membership_id' => null], $before);
+        $this->assertSame(['fields' => ['owner_membership_id'], 'owner_membership_id' => $ownerMembershipId], $after);
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->assertDatabaseCount('domain_events', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
     public function test_pesel_changed_is_a_safe_field_name_marker_but_raw_pesel_is_rejected(): void
     {
         $actor = FoundationSchema::actor();

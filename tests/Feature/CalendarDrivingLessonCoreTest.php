@@ -136,7 +136,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         );
         $this->assertSame($beforeSessions, DB::table('training_sessions')->count());
         $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')->count());
-        $this->assertSame($lesson['source_id'], DB::table('training_sessions')->orderBy('created_at')->value('id'));
+        $this->assertSame(1, DB::table('training_sessions')->where('id', $lesson['source_id'])->count());
 
         $adjacent = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
             ->postJson('/api/v1/calendar/driving-lessons/preflight', [
