@@ -242,7 +242,6 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(12, DB::table('calendar_resource_claims')->count());
     }
 
-
     public function test_series_has_persistent_tenant_scoped_identity_and_canonical_occurrence_links(): void
     {
         $fixture = $this->fixture();
@@ -338,23 +337,22 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(0, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_rescheduled')->count());
     }
 
-
     public function test_completed_series_occurrence_is_immutable_and_rolls_back_other_selected_updates(): void
     {
         $fixture = $this->fixture();
         $created = $this->createFutureSeries($fixture, 2);
         $completed = $created['created'][0];
         $sessionId = $fixture['actor']['session_id'];
-        \Carbon\Carbon::setTestNow('2027-01-10T12:00:00+01:00');
+        Carbon::setTestNow('2027-01-10T12:00:00+01:00');
         try {
-            $attendance = app(\App\Modules\CalendarTraining\TrainingSessionService::class)->recordAttendance(
+            $attendance = app(TrainingSessionService::class)->recordAttendance(
                 $sessionId, $completed['id'], 'present', (string) Str::uuid7(), '"v1"',
             );
-            app(\App\Modules\CalendarTraining\TrainingSessionService::class)->complete(
+            app(TrainingSessionService::class)->complete(
                 $sessionId, $completed['id'], (string) Str::uuid7(), '"v'.(int) $attendance['session_version'].'"',
             );
         } finally {
-            \Carbon\Carbon::setTestNow();
+            Carbon::setTestNow();
         }
 
         $planned = $created['created'][1];
@@ -416,12 +414,11 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(1, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_cancelled')->count());
     }
 
-
     public function test_series_reschedule_rechecks_course_lifecycle_state_at_preview_and_confirmation(): void
     {
         $fixture = $this->fixture();
         $created = $this->createFutureSeries($fixture, 2);
-        app(\App\Modules\StudentsCourses\CourseEnrollmentService::class)->interrupt(
+        app(CourseEnrollmentService::class)->interrupt(
             $fixture['actor']['session_id'], $fixture['course']['id'], 'Przerwa w szkoleniu', (string) Str::uuid7(), '"v1"',
         );
         $lesson = $created['created'][0];
@@ -492,8 +489,6 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertFalse(DB::table('membership_permission_scopes')->where('membership_id', $fixture['actor']['membership_id'])->where('permission_code', 'training_sessions.cancel')->exists());
     }
 
-
-
     public function test_parallel_series_confirmation_with_same_idempotency_key_commits_one_effect(): void
     {
         $fixture = $this->fixture();
@@ -526,7 +521,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
                     $key,
                     $payload,
                     function () use ($fixture, $created, $updates, $requestId): array {
-                        $body = app(\App\Modules\CalendarTraining\RecurringDrivingLessonSeriesService::class)->reschedule(
+                        $body = app(RecurringDrivingLessonSeriesService::class)->reschedule(
                             $fixture['actor']['session_id'], $created['series_id'], 1, $updates, $requestId,
                         );
                         return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $created['series_id'], 'body' => $body];
@@ -549,7 +544,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             $key,
             $payload,
             function () use ($fixture, $created, $updates, $requestId): array {
-                $body = app(\App\Modules\CalendarTraining\RecurringDrivingLessonSeriesService::class)->reschedule(
+                $body = app(RecurringDrivingLessonSeriesService::class)->reschedule(
                     $fixture['actor']['session_id'], $created['series_id'], 1, $updates, $requestId,
                 );
                 return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $created['series_id'], 'body' => $body];
@@ -603,6 +598,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             ->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
         $response->assertCreated();
+
 
         return $response->json();
     }

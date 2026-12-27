@@ -31,6 +31,7 @@ final class Stage5CalendarRecurringSeriesMigrationPlan
     private const AUTHORITY_BLOB = 'a2421835d155e8f172a74051f18e7ba81671cf9f';
 
     private const HELPER_BLOB = 'cc51b98b08b3cb16670ddf16ffa3771866580693';
+
     /** @var array<string,mixed> */
     private array $registry;
 

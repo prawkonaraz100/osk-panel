@@ -203,11 +203,13 @@ final class RecurringDrivingLessonSeriesService
             if (! $this->editable($row)) {
                 $result['reason'] = 'Only future planned occurrences without attendance or terminal lifecycle may be changed.';
                 $results[] = $result;
+
                 continue;
             }
             if ((int) $row->version !== (int) $update['version']) {
                 $result['reason'] = 'stale_version';
                 $results[] = $result;
+
                 continue;
             }
             if ($operation === 'reschedule') {
@@ -265,13 +267,14 @@ final class RecurringDrivingLessonSeriesService
     }
 
     /** @param list<array<string,mixed>> $updates
-     *  @return array<string,mixed>
+     * @return array<string,mixed>
      */
     public function reschedule(string $sessionId, string $seriesId, int $expectedSeriesVersion, array $updates, string $requestId): array
     {
         $this->assertSchemaReady();
         $membership = $this->scopeAuthorizer->membership($sessionId);
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
+
 
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
@@ -318,7 +321,7 @@ final class RecurringDrivingLessonSeriesService
     }
 
     /** @param list<array<string,mixed>> $updates
-     *  @return array<string,mixed>
+     * @return array<string,mixed>
      */
     public function cancelOccurrences(string $sessionId, string $seriesId, int $expectedSeriesVersion, array $updates, string $reason, string $requestId): array
     {
@@ -329,6 +332,7 @@ final class RecurringDrivingLessonSeriesService
         }
         $membership = $this->scopeAuthorizer->membership($sessionId);
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
+
 
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $reason, $requestId, $membership): array {
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
@@ -502,7 +506,9 @@ final class RecurringDrivingLessonSeriesService
                         $result['reason'] = 'resource_or_document_conflict';
                     }
                 } catch (ResourceDomainException $exception) {
-                    if ($exception->httpStatus !== 409) throw $exception;
+                    if ($exception->httpStatus !== 409) {
+                        throw $exception;
+                    }
                     $result['reason'] = 'course_or_domain_state_conflict';
                     $result['message'] = $exception->getMessage();
                 }
@@ -592,6 +598,7 @@ final class RecurringDrivingLessonSeriesService
         $editable = $this->editable($row);
         $reason = $editable ? null : ((string) $row->status !== 'planned' ? 'terminal_or_completed' :
             (CarbonImmutable::parse((string) $row->starts_at)->lessThanOrEqualTo(now()) ? 'past_occurrence' : 'attendance_already_recorded'));
+
         return [
             'training_session_id' => (string) $row->id, 'occurrence_date' => (string) $row->occurrence_date,
             'starts_at' => (string) $row->starts_at, 'ends_at' => (string) $row->ends_at,

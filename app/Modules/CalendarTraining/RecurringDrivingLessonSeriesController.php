@@ -133,6 +133,7 @@ final class RecurringDrivingLessonSeriesController
         $input = $request->all();
         $allowedRoots = array_values(array_unique(array_map(static function (string $key): string {
             $dot = strpos($key, '.');
+
             return $dot === false ? $key : substr($key, 0, $dot);
         }, array_keys($rules))));
         $unknown = array_values(array_diff(array_keys($input), $allowedRoots));

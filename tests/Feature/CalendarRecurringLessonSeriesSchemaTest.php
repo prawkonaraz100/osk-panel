@@ -26,7 +26,7 @@ final class CalendarRecurringLessonSeriesSchemaTest extends TestCase
         $this->assertSame(1, $plan->nodeCount());
         $this->assertSame(1, $plan->implementedNodeCount());
         $this->assertSame(3, $plan->implementedStepCount());
-        $this->assertArrayHasKey('migration:stage5:calendar-recurring-series:controlled', \Illuminate\Support\Facades\Artisan::all());
+        $this->assertArrayHasKey('migration:stage5:calendar-recurring-series:controlled', Artisan::all());
         $this->assertTrue(Schema::hasTable('recurring_driving_lesson_series'));
         $this->assertTrue(Schema::hasTable('recurring_driving_lesson_series_occurrences'));
         $this->assertTrue(Schema::hasTable('recurring_driving_lesson_series_events'));
