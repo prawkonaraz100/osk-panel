@@ -294,6 +294,12 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $replay = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', $key)
             ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', $body);
         $replay->assertOk()->assertExactJson($first->json());
+        $differentPayload = $updates;
+        $differentPayload[0]['starts_at'] = CarbonImmutable::parse($differentPayload[0]['starts_at'])->addMinutes(30)->toIso8601String();
+        $differentPayload[0]['ends_at'] = CarbonImmutable::parse($differentPayload[0]['ends_at'])->addMinutes(30)->toIso8601String();
+        $reusedKey = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lesson-series/'.$created['series_id'].'/changes', ['expected_series_version' => 1, 'updates' => $differentPayload]);
+        $reusedKey->assertStatus(409);
         $this->assertSame(2, DB::table('training_sessions')->whereIn('id', array_column($updates, 'training_session_id'))->where('version', 2)->count());
         $this->assertSame(2, DB::table('recurring_driving_lesson_series_events')->where('series_id', $created['series_id'])->where('event_type', 'occurrence_rescheduled')->count());
         $this->assertSame(2, (int) DB::table('recurring_driving_lesson_series')->where('id', $created['series_id'])->value('version'));
