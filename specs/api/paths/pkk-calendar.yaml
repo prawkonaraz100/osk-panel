@@ -476,6 +476,7 @@ paths:
     post:
       tags: [Calendar, Training]
       operationId: calendarDrivingLessonsBulkCopy
+      x-runtime-status: implemented
       x-requirement-id: calendar.driving_lessons.bulk_copy
       x-permission: training_sessions.create
       description: Creates a complete copied instructor day as new planned practical TrainingSessions in one transaction. Each course, instructor, vehicle, location, document rule and shared resource claim is revalidated by the canonical training-session create command. Any failure rolls back every new lesson. Attendance, completion, training-hour ledger, lifecycle and audit history are never copied. Explicit permission is required; default-deny.
@@ -548,6 +549,7 @@ paths:
     post:
       tags: [Calendar, Training]
       operationId: calendarDrivingLessonsBulkReschedule
+      x-runtime-status: implemented
       x-requirement-id: calendar.driving_lessons.bulk_reschedule
       x-permission: training_sessions.edit
       parameters:
@@ -595,6 +597,7 @@ paths:
     post:
       tags: [Calendar, Training]
       operationId: calendarDrivingLessonsBulkAssign
+      x-runtime-status: implemented
       x-requirement-id: calendar.driving_lessons.bulk_assign
       x-permission: training_sessions.edit
       parameters:
@@ -640,6 +643,7 @@ paths:
     post:
       tags: [Calendar, Training]
       operationId: calendarDrivingLessonsBulkCancel
+      x-runtime-status: implemented
       x-requirement-id: calendar.driving_lessons.bulk_cancel
       x-permission: training_sessions.cancel
       parameters:
@@ -683,6 +687,7 @@ paths:
     post:
       tags: [Calendar, Training]
       operationId: calendarDrivingLessonsBulkComplete
+      x-runtime-status: implemented
       x-requirement-id: calendar.driving_lessons.bulk_complete
       x-permission: training_sessions.edit
       parameters:
