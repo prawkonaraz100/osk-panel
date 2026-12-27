@@ -1268,6 +1268,10 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->where('membership_id', $actor['membership_id'])
             ->where('permission_code', 'courses.cancel')
             ->update(['granted' => false]);
+        $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'cancel_course', 'subject_type' => 'student', 'selection_mode' => 'all_segment',
+            'reason' => 'Brak grantu ma blokować także podgląd',
+        ])->assertForbidden();
         $this->withSession($session)->postJson('/api/v1/sales/office-segments/'.$segment['id'].'/bulk-actions', [
             'preview_token' => $deniedPreview['preview_token'], 'confirm_count' => 2,
             'reason' => 'Grant ma być sprawdzony ponownie',
