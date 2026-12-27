@@ -495,7 +495,7 @@ final class RecurringDrivingLessonSeriesService
     }
 
     /**
-     * @param list<array<string,mixed>> $updates
+     * @param  list<array<string,mixed>>  $updates
      */
     private function assertSelection(array $updates): void
     {
