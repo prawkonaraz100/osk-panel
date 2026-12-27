@@ -1327,6 +1327,13 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $this->assertSame($assignee['membership_id'], DB::table('students')->where('id', $withoutCourse['id'])->value('owner_membership_id'));
         $this->assertSame($assignee['membership_id'], DB::table('students')->where('id', $withCourses['id'])->value('owner_membership_id'));
+        $segmentProjection = $this->withSession($session)->getJson('/api/v1/sales/office-segments?subject_type=student&saved_segment_id='.$segment['id'])
+            ->assertOk()->json();
+        $this->assertCount(2, $segmentProjection['data']);
+        $this->assertEqualsCanonicalizing([$withoutCourse['id'], $withCourses['id']], array_column($segmentProjection['data'], 'id'));
+        foreach ($segmentProjection['data'] as $studentRow) {
+            $this->assertSame($assignee['membership_id'], $studentRow['owner_membership_id']);
+        }
         $this->assertSame(2, DB::table('course_enrollments')->where('student_id', $withCourses['id'])->whereNull('owner_membership_id')->count());
         $this->assertCount(2, $report['results']);
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'student.owner_assigned')->count());

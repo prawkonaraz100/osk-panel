@@ -71,3 +71,10 @@ Implementation update: lead owner assignment and allowed lead-status transitions
 - Uprawnienia pozostają odrębne dla obu typów. Panel leadów wymaga jawnego widoku segmentów i leadów oraz odpowiedniego grantu akcji. Przypisanie właściciela kursanta wymaga łącznie `courses.edit`, `staff.view` i `crm_office_segment_actions.execute_students`; zmiana etapu wymaga `courses.stage.change` oraz `execute_students`. Brak któregokolwiek grantu usuwa odpowiednią opcję i sekcję z DOM.
 - Panel odświeża listę segmentów po zapisaniu lub zmianie definicji w panelach zarządzania segmentami. Dotychczasowe widoki zarządzania filtrami pozostają rozdzielone, ale akcje masowe są wspólne.
 - Test kursantów obejmujących 251 kursów symuluje przerwanie procesu po zatwierdzeniu pierwszej partii 50 rekordów: stan trwały pozostaje `running`, a wznowienie odzyskuje kolejne partie bez ponownego wykonania już zatwierdzonych efektów. Osobne testy pokrywają jawne pauzowanie oraz równoległą idempotencję.
+
+
+## Course interruption and Student-record ownership completion
+
+The office bulk-action contract now exposes course interruption and resumption as separate versioned domain commands. Both require non-empty reasons and distinct organization grants (`courses.interrupt`, `courses.resume`); the commands append lifecycle history and audit events, and bulk execution rechecks the action grant before processing each resumable batch.
+
+Student ownership is persisted on `students.owner_membership_id`, separately from the retained course-enrollment owner field. The Stage-5 migration is registered as `2026_12_27_000008_add_student_owner_membership`. The office bulk action `assign_student_record_owner` targets unique Student IDs, including students with no enrollment and students with multiple enrollments, and requires `students.owner.assign` plus `staff.view`. The unfiltered office student segment projection includes one row per Student and presents the Student-level owner.
