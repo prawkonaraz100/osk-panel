@@ -6,6 +6,7 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 final class RecurringDrivingLessonSeriesService
@@ -20,6 +21,7 @@ final class RecurringDrivingLessonSeriesService
      */
     public function create(string $sessionId, array $input, string $requestId): array
     {
+        $this->assertSchemaReady();
         $membership = $this->scopeAuthorizer->membership($sessionId);
         $organizationId = $membership['organization_id'];
         $zone = CalendarOrganizationTimezone::forOrganization($organizationId);
@@ -130,6 +132,7 @@ final class RecurringDrivingLessonSeriesService
     /** @return list<array<string,mixed>> */
     public function list(string $sessionId): array
     {
+        $this->assertSchemaReady();
         $membership = $this->scopeAuthorizer->membership($sessionId);
         $rows = DB::table('recurring_driving_lesson_series')
             ->where('organization_id', $membership['organization_id'])
@@ -165,6 +168,7 @@ final class RecurringDrivingLessonSeriesService
     /** @return array<string,mixed> */
     public function show(string $sessionId, string $seriesId): array
     {
+        $this->assertSchemaReady();
         $membership = $this->scopeAuthorizer->membership($sessionId);
         $series = $this->seriesRow($membership['organization_id'], $seriesId);
         $occurrences = $this->occurrenceRows($membership['organization_id'], $seriesId);
@@ -180,6 +184,7 @@ final class RecurringDrivingLessonSeriesService
      */
     public function preview(string $sessionId, string $seriesId, string $operation, array $updates, ?string $reason = null): array
     {
+        $this->assertSchemaReady();
         $membership = $this->scopeAuthorizer->membership($sessionId);
         $series = $this->seriesRow($membership['organization_id'], $seriesId);
         $results = [];
@@ -262,6 +267,7 @@ final class RecurringDrivingLessonSeriesService
      */
     public function reschedule(string $sessionId, string $seriesId, int $expectedSeriesVersion, array $updates, string $requestId): array
     {
+        $this->assertSchemaReady();
         $membership = $this->scopeAuthorizer->membership($sessionId);
         usort($updates, static fn (array $left, array $right): int => strcmp((string) $left['training_session_id'], (string) $right['training_session_id']));
         return DB::transaction(function () use ($sessionId, $seriesId, $expectedSeriesVersion, $updates, $requestId, $membership): array {
@@ -313,6 +319,7 @@ final class RecurringDrivingLessonSeriesService
      */
     public function cancelOccurrences(string $sessionId, string $seriesId, int $expectedSeriesVersion, array $updates, string $reason, string $requestId): array
     {
+        $this->assertSchemaReady();
         $reason = trim($reason);
         if ($reason === '' || mb_strlen($reason) > 1000) {
             throw ResourceDomainException::rule('A non-empty cancellation reason of at most 1000 characters is required.');
@@ -353,6 +360,16 @@ final class RecurringDrivingLessonSeriesService
 
             return ['series_id' => $seriesId, 'series_version' => (int) $series->version + 1, 'cancelled_count' => count($results), 'cancelled' => $results];
         });
+    }
+
+
+    private function assertSchemaReady(): void
+    {
+        foreach (['recurring_driving_lesson_series', 'recurring_driving_lesson_series_occurrences', 'recurring_driving_lesson_series_events'] as $table) {
+            if (! Schema::hasTable($table)) {
+                throw ResourceDomainException::conflict('Recurring driving lesson series are unavailable until the controlled Stage-5 migration is applied.');
+            }
+        }
     }
 
     /** @return list<\stdClass> */
