@@ -198,11 +198,7 @@ async function confirmChanges(): Promise<void> {
     >
       Zarządzaj seriami jazd
     </button>
-    <div
-      v-if="open"
-      class="series-manager-backdrop"
-      role="presentation"
-    >
+    <div v-if="open" class="series-manager-backdrop" role="presentation">
       <section
         class="series-manager-dialog"
         role="dialog"
@@ -228,20 +224,13 @@ async function confirmChanges(): Promise<void> {
             ×
           </button>
         </header>
-
         <p v-if="listBusy" role="status">
           Ładowanie serii…
         </p>
-        <p
-          v-else-if="series.length === 0"
-          class="series-manager-empty"
-        >
+        <p v-else-if="series.length === 0" class="series-manager-empty">
           Brak zapisanych serii jazd.
         </p>
-        <label
-          v-else
-          class="series-manager-picker"
-        >
+        <label v-else class="series-manager-picker">
           Wybierz serię
           <select
             :value="selectedSeriesId"
@@ -259,7 +248,6 @@ async function confirmChanges(): Promise<void> {
             </option>
           </select>
         </label>
-
         <p v-if="detailBusy" role="status">
           Ładowanie wystąpień…
         </p>
@@ -286,10 +274,7 @@ async function confirmChanges(): Promise<void> {
                 </option>
               </select>
             </label>
-            <label
-              v-if="operation === 'cancel'"
-              class="series-manager-reason"
-            >
+            <label v-if="operation === 'cancel'" class="series-manager-reason">
               Powód anulowania
               <textarea
                 v-model="reason"
@@ -320,16 +305,10 @@ async function confirmChanges(): Promise<void> {
                   <strong>{{ item.occurrence_date }}</strong> · {{ item.status }} · v{{ item.version }}
                 </span>
               </label>
-              <p
-                v-if="!item.editable"
-                class="series-manager-immutable"
-              >
+              <p v-if="!item.editable" class="series-manager-immutable">
                 Historia bez zmian: {{ item.immutable_reason }}
               </p>
-              <div
-                v-else
-                class="series-manager-draft"
-              >
+              <div v-else class="series-manager-draft">
                 <label>
                   Od
                   <input
@@ -464,7 +443,6 @@ async function confirmChanges(): Promise<void> {
             </p>
           </div>
         </template>
-
         <p
           v-if="error"
           class="series-manager-error"
@@ -505,22 +483,6 @@ async function confirmChanges(): Promise<void> {
           >
             Zamknij
           </button>
-        </footer>
-      </section>
-    </div>
-  </section>
-</template>
-
-        <p v-if="error" class="series-manager-error" role="alert">{{ error }}</p>
-        <p v-if="notice" class="series-manager-notice" role="status">{{ notice }}</p>
-        <footer>
-          <button type="button" class="button secondary" :disabled="!detail || selected.length === 0 || previewBusy || saving" @click="previewChanges">
-            {{ previewBusy ? 'Sprawdzanie…' : 'Sprawdź wybrane terminy' }}
-          </button>
-          <button type="button" class="button" data-testid="confirm-recurring-series-change" :disabled="!canConfirm || saving || previewBusy" @click="confirmChanges">
-            {{ saving ? 'Zapisywanie…' : 'Potwierdź i wykonaj' }}
-          </button>
-          <button type="button" class="button secondary" :disabled="saving || previewBusy" @click="open = false">Zamknij</button>
         </footer>
       </section>
     </div>
