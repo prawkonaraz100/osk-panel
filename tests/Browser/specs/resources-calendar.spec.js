@@ -7692,8 +7692,8 @@ test.describe('A17 calendar ICS projections use the OSK timezone', () => {
     const exported = await exportResponsePending
     expect(exported.status()).toBe(200)
     const exportUrl = new URL(exported.url())
-    expect(exportUrl.searchParams.get('from')).toBe('2026-12-01')
-    expect(exportUrl.searchParams.get('to')).toBe('2026-12-31')
+    expect(exportUrl.searchParams.get('from')).toBe('2027-01-01')
+    expect(exportUrl.searchParams.get('to')).toBe('2027-01-31')
     const download = await downloadPending
     const exportBody = await readFile(await download.path(), 'utf8')
     expect(exportBody).toContain('DTSTART:20270120T070000Z')

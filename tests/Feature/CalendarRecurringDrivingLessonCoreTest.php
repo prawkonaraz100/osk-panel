@@ -541,6 +541,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
                             $fixture['actor']['session_id'], $created['series_id'], 1, $updates, $requestId,
                         );
 
+
                         return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $created['series_id'], 'body' => $body];
                     },
                 );
@@ -564,6 +565,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
                 $body = app(RecurringDrivingLessonSeriesService::class)->reschedule(
                     $fixture['actor']['session_id'], $created['series_id'], 1, $updates, $requestId,
                 );
+
 
                 return ['status' => 200, 'resource_type' => 'training_session_series', 'resource_id' => $created['series_id'], 'body' => $body];
             },
