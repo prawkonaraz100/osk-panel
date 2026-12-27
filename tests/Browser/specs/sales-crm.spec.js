@@ -3814,6 +3814,8 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   expect(salesPermissionHints).toContain('staff.view')
   expect(salesPermissionHints).toContain('crm_office_segment_actions.execute_students')
   expect(salesPermissionHints).toContain('courses.stage.change')
+  expect(salesPermissionHints).toContain('courses.cancel')
+  expect(salesPermissionHints).toContain('courses.restore')
 
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
@@ -3933,6 +3935,37 @@ test('chromium shared office bulk panel runs student owner and stage actions wit
   const refreshedSegment = await page.request.get('/api/v1/sales/office-segments?subject_type=student&saved_segment_id=' + segmentId, { headers })
   expect(refreshedSegment.status()).toBe(200)
   expect((await refreshedSegment.json()).data.map(row => row.stage)).toEqual(['theory', 'theory'])
+
+  // Exercise the course lifecycle status action through the same shared office panel.
+  // One course is cancelled before preview, so the confirmed batch must persist one
+  // success and one per-record conflict rather than failing atomically.
+  const secondCourseBeforeCancel = await page.request.get('/api/v1/course-enrollments/' + courseIds[1], { headers })
+  expect(secondCourseBeforeCancel.status()).toBe(200)
+  const secondCourseVersion = (await secondCourseBeforeCancel.json()).version
+  const preCancelled = await page.request.post('/api/v1/course-enrollments/' + courseIds[1] + '/cancel', {
+    headers: { ...headers, 'Idempotency-Key': randomUUID(), 'If-Match': '"v' + secondCourseVersion + '"' },
+    data: { reason: 'Konflikt przygotowany do testu mieszanych wyników' },
+  })
+  expect(preCancelled.status()).toBe(200)
+
+  await sharedActions.getByLabel('Operacja').selectOption('cancel_course')
+  await sharedActions.getByLabel('Powód anulowania (wymagany)').fill('Masowe anulowanie po kontroli biura')
+  const cancelPreview = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions/preview', 'POST')
+  await sharedActions.getByRole('button', { name: 'Przygotuj podgląd operacji' }).click()
+  expect((await cancelPreview).status()).toBe(200)
+  await expect(sharedActions.getByRole('dialog')).toContainText('Dokładny zakres: 2 rekordów')
+  await sharedActions.getByRole('checkbox', { name: /Potwierdzam operację dla dokładnie 2 rekordów/ }).check()
+  const cancelExecution = responseFor(page, '/api/v1/sales/office-segments/' + segmentId + '/bulk-actions', 'POST')
+  await sharedActions.getByRole('button', { name: 'Potwierdź i wykonaj', exact: true }).click()
+  expect((await cancelExecution).status()).toBe(200)
+  const cancelReport = await (await cancelExecution).json()
+  expect(cancelReport).toMatchObject({ total_count: 2, success_count: 1, conflict_count: 1, failure_count: 0, status: 'completed', processed_count: 2 })
+  expect(cancelReport.results.map(result => result.status).sort()).toEqual(['conflict', 'success'])
+  for (const courseId of courseIds) {
+    const course = await page.request.get('/api/v1/course-enrollments/' + courseId, { headers })
+    expect(course.status()).toBe(200)
+    expect((await course.json()).cancelled_at).toBeTruthy()
+  }
 })
 
 test('chromium shared office bulk panel executes whole-segment lead follow-up with exact preview', async ({ page }) => {
