@@ -72,7 +72,7 @@
       "phase": "expand",
       "migration_file": "database/migrations/stage5/crm-office-bulk-actions/expand/S5CRM-OFFICE-BULK-ACTIONS/2026_12_27_000009_extend_course_lifecycle_resume_event_catalog.php",
       "migration_name": "2026_12_27_000009_extend_course_lifecycle_resume_event_catalog",
-      "file_git_blob": "6d39ac2877d2909b74ca51d1af7a842771709238",
+      "file_git_blob": "c6ab08f5295b5e9855f278e98d04cbdd84252848",
       "restart_classification": "manual_review",
       "safe_down": false
     },
